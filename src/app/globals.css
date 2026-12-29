@@ -1166,7 +1166,7 @@ h3.arq-cap { padding-inline: 0; }
 .kdx .rep-tbl tbody th.num { text-align: right; font-family: var(--font-num); }
 .kdx .rep-tbl td, .kdx .rep-tbl tbody th { vertical-align: top; }
 .kdx-sin_comprar .kdx-estado { font-weight: 700; color: var(--color-danger); }
-.kdx-por_venir, .kdx-fuera { color: var(--color-ink-mute); }
+.kdx-por_venir, .kdx-fuera, .kdx-cubierta { color: var(--color-ink-mute); }
 .kdx-usuario { overflow-wrap: anywhere; }
 .kdx-semanas, .kdx-nota { min-width: 16ch; }
 .kdx .etq { white-space: nowrap; }

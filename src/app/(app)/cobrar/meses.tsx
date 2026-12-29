@@ -20,7 +20,7 @@ export function MesesCamioneta({ ref, meses, marcadas, precioDe, activas, alMarc
             const n = m.libres.filter((s) => marcadas.has(s.lunes)).length;
             const todas = m.libres.length > 0 && n === m.libres.length;
             const pagado = m.pagadas === m.total;
-            const incompleto = m.semanas < m.total && `${m.semanas} de ${cuantas(m.total, "semanas")}; el resto se cobra más adelante`;
+            const incompleto = !m.pasada && m.semanas < m.total && `${m.semanas} de ${cuantas(m.total, "semanas")}; el resto se cobra más adelante`;
             const fijo = m.libres.length > 0 && m.libres.every((s) => s.exigida); // obligatorias: no se pueden quitar
             const bloqueadas = m.semanas - m.pagadas - m.libres.length;
             const detalle = pagado ? `${cuantas(m.total, "semanas")} · pagado`
