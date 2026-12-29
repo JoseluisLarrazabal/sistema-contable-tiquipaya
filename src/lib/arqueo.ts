@@ -22,11 +22,14 @@ export function totalContado(cortes: number[], cantidades: string[]): number {
 
 
 // Objeto para registrar_conteo: {"200": 3, "0.5": 2}. Solo cortes con cantidad.
+export const SIN_CANTIDADES = "Escribe cuántos billetes y monedas hay en la caja. Si está vacía, escribe 0.";
+
 export function armarCortes(cortes: number[], cantidades: string[]): Record<string, number> {
   const o: Record<string, number> = {};
   cortes.forEach((c, i) => {
-    const n = parsearCantidad(cantidades[i] ?? "") ?? 0;
-    if (n > 0) o[String(c)] = n;
+    const t = (cantidades[i] ?? "").trim();
+    const n = parsearCantidad(t);
+    if (t !== "" && n !== null) o[String(c)] = n; // un 0 escrito viaja: la acción distingue «caja vacía» de «no se contó»
   });
   return o;
 }

@@ -7,7 +7,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, SIN_CANTIDADES, textoDiferencia, totalContado } from "@/lib/arqueo";
 import { avisoPosterior } from "@/lib/cierre";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
@@ -30,6 +30,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   const [justificar, setJustificar] = useState(false);
   const [just, setJust] = useState("");
   const [error, setError] = useState("");
+  const [preguntaCero, setPreguntaCero] = useState(false); // se contó cero y el sistema espera dinero
   const [motivo, setMotivo] = useState("");
   const [exigido, setExigido] = useState(false); // la base pidió el motivo aunque esta pantalla no lo sabía
   const pideMotivo = datos.pide_motivo || exigido;
@@ -80,6 +81,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   function cambiar(i: number, v: string) {
     const nuevo = cant.map((x, j) => (j === i ? v : x));
     setCant(nuevo);
+    setPreguntaCero(false);
     try { if (nuevo.every((x) => x === "")) sessionStorage.removeItem(guardado); else sessionStorage.setItem(guardado, JSON.stringify(nuevo)); } catch { /* sin almacenamiento */ }
     clave.current = crypto.randomUUID();
   }
@@ -89,9 +91,12 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
     if (i + 1 < casillas) refs.current[i + 1]?.focus();
     else guardarRef.current?.focus();
   }
-  const guardar = () => {
+  const guardar = (vacia = false) => {
+    setPreguntaCero(false);
+    if (cant.every((x) => x.trim() === "")) { setError(SIN_CANTIDADES); refs.current[0]?.focus(); return; }
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
     if (pideMotivo && motivo.trim().length < 3) { setError("Esta caja ya se contó: escribe el motivo del nuevo conteo (al menos 3 letras)."); motivoRef.current?.focus(); return; }
+    if (!vacia && total === 0 && cents(datos.esperado) > 0) { setError(""); setPreguntaCero(true); return; }
     conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : "", armarCortes(cortesUsd, cant.slice(nCaja))), olvidar));
   };
   const cerrar = () => {
@@ -140,6 +145,9 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
       {!soloLectura && <div className="arq-izq">
         <div className="sec-head"><h2 id="arq-cont" className="sec">{conteo ? "Conteo guardado" : `Contar ${datos.caja.nombre}`}</h2>
           {u && !conteo && <span className="hint">Último arqueo cerrado: {fecha(u.fecha)} {u.hora}</span>}</div>
+        {!conteo && !datos.precierre && (
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>No hay un precierre abierto: este conteo vale como control. Para cerrar el día hay que contar de nuevo después de su precierre{veCierre ? <>, en <Link href="/caja/cierre" className="enlace">Cierre del día</Link></> : null}.</span></p>
+        )}
         {datos.precierre && (
           <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>El día {fecha(datos.precierre)} está en precierre: se cuenta contra el saldo de ese día.{veCierre && <> Con el arqueo cerrado, sigue en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>.</>}</span></p>
         )}
@@ -176,7 +184,15 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
                     onChange={(e) => { setMotivo(e.target.value); clave.current = crypto.randomUUID(); }} placeholder="Ej.: faltó contar un fajo" /></div>
               )}
               <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
-              <button ref={guardarRef} type="submit" className="btn btn-primary btn-big" disabled={pendiente}>
+              {preguntaCero && (
+                <div className="warn eg-dup" role="alert">
+                  <Icono nombre="triangle-alert" />
+                  <span>Contaste {montoMoneda(0, mon)} y el sistema espera {montoMoneda(cents(datos.esperado), mon)}: falta todo el dinero. ¿La caja de verdad está vacía?</span>
+                  <button type="button" className="btn" disabled={pendiente} onClick={() => guardar(true)}>Sí, la caja está vacía: guardar</button>
+                  <button type="button" className="enlace" onClick={() => { setPreguntaCero(false); refs.current[0]?.focus(); }}>Volver a contar</button>
+                </div>
+              )}
+              <button ref={guardarRef} type="submit" className="btn btn-primary btn-big" disabled={pendiente || preguntaCero}>
                 {pendiente ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : "Guardar conteo"}</button>
             </div>
           </form>

@@ -20,6 +20,8 @@ test("totalContado suma en centavos exactos, también con monedas de centavos", 
 test("armarCortes deja solo los cortes con cantidad y la clave como la espera la base", () => {
   assert.deepEqual(armarCortes(BOB, ["", "", "", "", "", "", "", "", "2", "", "1"]), { "0.5": 2, "0.1": 1 });
   assert.deepEqual(armarCortes(BOB, ["1"]), { "200": 1 });
+  assert.deepEqual(armarCortes(BOB, ["", " "]), {}); // nada escrito
+  assert.deepEqual(armarCortes(BOB, ["0"]), { "200": 0 }); // caja vacía: el cero escrito cuenta
 });
 
 test("textoDiferencia dice faltan, sobran o cuadra", () => {

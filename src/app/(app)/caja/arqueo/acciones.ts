@@ -5,7 +5,7 @@ import { ARQUEO } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { mensajeDeError, MENSAJE_GENERICO } from "@/lib/errores";
 import { UUID } from "@/lib/socios-entrada";
-import { MAX_CANTIDAD } from "@/lib/arqueo";
+import { MAX_CANTIDAD, SIN_CANTIDADES } from "@/lib/arqueo";
 
 export type UsuarioMov = { usuario: string; entradas: number | string; salidas: number | string; neto: number | string; operaciones: number; anulaciones: number };
 export type Conteo = {
@@ -34,7 +34,10 @@ export async function guardarConteo(clave: string, caja: string, cortes: Record<
   await exigirRol("CON", "ADM", "AUX", "SEC"); // qué caja puede contar cada quien lo decide la base
   const buenos = (o: unknown) => typeof o === "object" && o !== null && Object.entries(o).every(([k, v]) => /^\d{1,4}(\.\d{1,2})?$/.test(k) && Number.isInteger(v) && v >= 0 && v <= MAX_CANTIDAD);
   if (!UUID.test(clave) || !UUID.test(caja) || !buenos(cortes) || !buenos(cortesUsd) || typeof motivo !== "string") return { ok: false, error: MENSAJE_GENERICO };
-  const { data, error } = await (await crearCliente()).rpc("registrar_conteo", { p_clave: clave, p_caja: caja, p_cortes: cortes, p_motivo: motivo.trim() === "" ? null : motivo, p_cortes_usd: cortesUsd });
+  // Sin ninguna cantidad escrita no se contó nada; los ceros escritos valen y no se guardan.
+  if (Object.keys(cortes).length + Object.keys(cortesUsd).length === 0) return { ok: false, error: SIN_CANTIDADES };
+  const conBilletes = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0));
+  const { data, error } = await (await crearCliente()).rpc("registrar_conteo", { p_clave: clave, p_caja: caja, p_cortes: conBilletes(cortes), p_motivo: motivo.trim() === "" ? null : motivo, p_cortes_usd: conBilletes(cortesUsd) });
   return error ? falla(error) : { ok: true, conteo: data as Conteo };
 }
 
