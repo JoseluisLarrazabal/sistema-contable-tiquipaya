@@ -146,7 +146,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
         <div className="sec-head"><h2 id="arq-cont" className="sec">{conteo ? "Conteo guardado" : `Contar ${datos.caja.nombre}`}</h2>
           {u && !conteo && <span className="hint">Último arqueo cerrado: {fecha(u.fecha)} {u.hora}</span>}</div>
         {!conteo && !datos.precierre && (
-          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>No hay un precierre abierto: este conteo vale como control. Para cerrar el día hay que contar de nuevo después de su precierre{veCierre ? <>, en <Link href="/caja/cierre" className="enlace">Cierre del día</Link></> : null}.</span></p>
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>No hay un precierre abierto: este conteo vale como control y no cierra el día. Para cerrarlo se cuenta de nuevo después del precierre{veCierre ? <>, en <Link href="/caja/cierre" className="enlace">Cierre del día</Link></> : null}.</span></p>
         )}
         {datos.precierre && (
           <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>El día {fecha(datos.precierre)} está en precierre: se cuenta contra el saldo de ese día.{veCierre && <> Con el arqueo cerrado, sigue en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>.</>}</span></p>
