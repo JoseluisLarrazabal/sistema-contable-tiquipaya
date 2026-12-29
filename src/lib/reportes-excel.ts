@@ -22,7 +22,7 @@ export type HojaExcel = { nombre: string; filas: Row[]; anchos: number[]; horizo
 function cabecera(clave: ClaveReporte, desde: string, hasta: string, vacias: number, caja?: string): Row[] {
   const r = REPORTES[clave];
   const rell = Array.from({ length: vacias }, () => texto(""));
-  return [[texto(r.titulo, true), ...rell], [texto(`Periodo: desde ${formatearFecha(desde)} al ${formatearFecha(hasta)}${caja ? ` · Caja: ${caja}` : ""}`), ...rell], []];
+  return [[texto(r.titulo, true), ...rell], [texto(`Periodo: desde ${formatearFecha(desde)} al ${formatearFecha(hasta)}${caja ? ` · ${caja}` : ""}`), ...rell], []];
 }
 
 export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d: Ingresos, caja?: string): HojaExcel {
@@ -54,10 +54,10 @@ export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d
   return { nombre: "Resumen de ingresos", filas, anchos: [12, 40, 9, 15, 15], horizontal: false };
 }
 
-export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte): HojaExcel {
+export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte, caja?: string): HojaExcel {
   const usd = mostrarUsd(d);
   const varias = variasCajas(d);
-  const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0);
+  const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0, caja);
   const monedas = d.cajas.filter((c) => usd || c.moneda === "BOB");
   for (const c of monedas) filas.push([texto(`Saldo inicial ${c.nombre}`, true), num(c.saldo_inicial, FORMATO_BS, true)]);
   filas.push([]);

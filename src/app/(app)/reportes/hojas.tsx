@@ -11,7 +11,7 @@ function Cabecera({ clave, c, children }: { clave: keyof typeof REPORTES; c: Cab
       <div>
         <p className="rep-org">{c.org}</p>
         <h2 className="rep-titulo">{REPORTES[clave].titulo}</h2>
-        <p className="rep-periodo">Periodo: desde {formatearFecha(c.desde)} al {formatearFecha(c.hasta)}{c.caja && ` · Caja: ${c.caja}`}</p>
+        <p className="rep-periodo">Periodo: desde {formatearFecha(c.desde)} al {formatearFecha(c.hasta)}{c.caja && ` · ${c.caja}`}</p>
       </div>
       {children}
     </header>
