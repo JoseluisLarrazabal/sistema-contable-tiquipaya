@@ -39,8 +39,8 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const hoy = hoyIso();
   const [pedidoDesde, pedidoHasta, codigo] = [uno(sp.desde), uno(sp.hasta), uno(sp.articulo) ?? ""];
-  // Sin fechas: el stock de hoy, como siempre. Con ellas, el del rango; no hay tope de días.
-  const p = validarPeriodo(pedidoDesde, pedidoHasta, hoy, Infinity);
+  // Sin fechas: el stock de hoy, como siempre. Con ellas, el del rango (solo «desde»: hasta hoy); no hay tope de días.
+  const p = validarPeriodo(pedidoDesde, pedidoHasta || (pedidoDesde ? hoy : undefined), hoy, Infinity);
   const rango = p.ok && p.explicito ? { desde: p.desde, hasta: p.hasta } : null;
   const args = rango && { p_desde: rango.desde, p_hasta: rango.hasta };
   const supabase = await crearCliente();

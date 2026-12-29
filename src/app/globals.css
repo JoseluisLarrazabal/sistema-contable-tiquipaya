@@ -505,7 +505,7 @@ div.caja-card:hover { background: var(--color-surface); } /* solo se mira: no pa
 .caja-fin { display: flex; flex-direction: column; background: var(--color-ink); color: var(--color-on-ink); padding: 8px 10px; margin-top: auto; font-size: var(--text-sm); border-radius: var(--radius); }
 .caja-fin b { font: 600 20px/1.2 var(--font-num); color: var(--color-accent); overflow-wrap: anywhere; }
 .caja-det { margin-top: 4px; }
-@media (max-width: 760px) { .caja-head .fecha-form { width: 100%; } .fecha-form .input { flex: 1; min-width: 0; } }
+@media (max-width: 760px) { .caja-head .fecha-form { width: 100%; } .fecha-form .input { flex: 1; min-width: 0; } .fecha-form input.fecha-texto { min-width: 8.5em; } }
 .talonario-caja { margin-bottom: 12px; }
 .talonario-datos, .talonario { margin-bottom: 14px; }
 .talonario { max-width: 460px; }

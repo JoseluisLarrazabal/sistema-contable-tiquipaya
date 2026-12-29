@@ -59,7 +59,7 @@ export function HojaStock(p: Props) {
           </tr>
         </tfoot>
       </table>
-      <p className="hint">Valores al costo, no al precio de venta.{rango && " Lo registrado y anulado entre esas fechas no cuenta; anular algo anterior sí entra o sale."}</p>
+      <p className="hint">Valores al costo, no al precio de venta.{rango && " No aparece lo que se registró y se anuló dentro del periodo. Si se anula algo de antes, cuenta como entrada o salida."}</p>
       <footer className="rep-pie">Emitido el {p.emitido} · {p.usuario}</footer>
     </article>
   );
