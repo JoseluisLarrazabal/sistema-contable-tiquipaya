@@ -9,6 +9,7 @@ import { ahoraEmision, leerEntrada, MAX_ASIENTOS_EXCEL, mensajeLibro, nombreVehi
 import { AJUSTE_ANCHO, hojaDatosDiario, hojaDatosSumas, hojaDiario, hojasMayor, hojaSubcuentas, hojaSumas } from "@/lib/libros-excel";
 import { hoyIso } from "@/lib/fechas";
 import { leerDiarioEntero, leerLibro } from "../datos";
+import { mensajeDeError } from "@/lib/errores";
 
 // Descarga de un libro en .xlsx. Mismo control que la página: sesión, rol de lectura y periodo válido; la base vuelve a exigir el rol.
 export async function GET(request: NextRequest) {
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   if (!lectura.ok) {
     if (lectura.codigo === "42501") return respuestaTexto("Tu rol no tiene acceso a los libros.", 403);
     if (lectura.codigo === "57014") return respuestaTexto(mensajeLibro(lectura).mensaje, 413);
-    if (lectura.codigo === "P0001" || lectura.codigo === "P0002") return respuestaTexto(lectura.mensaje, 400);
+    if (lectura.codigo === "P0001" || lectura.codigo === "P0002") return respuestaTexto(mensajeDeError({ code: lectura.codigo, message: lectura.mensaje }).mensaje, 400);
     console.error(`libro ${e.libro}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
     return respuestaTexto("No se pudo generar el libro. Intenta de nuevo.", 500);
   }

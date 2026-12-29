@@ -29,3 +29,6 @@ function presentar(m: string) {
     .replace(/\b(Bs|USD) (-?\d+)[.,](\d{1,2})(?![.,]?\d)/g, (_, mon, ent, dec) => `${mon} ${formatearMonto(aCentavos(Number(`${ent}.${dec}`)))}`); // lo ya formateado no se toca
   return t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?…:][»")]?$/.test(t) ? "" : ".");
 }
+
+// Quita el «recarga los datos» (la pantalla ya lo hizo) y el punto final: quien lo muestra sigue la frase con «. ».
+export const sinRecarga = (m: string) => m.replace(/[:.]?\s*Recarga los datos( y (vuelve a registrar|elige otro))?\.?/i, "").trim().replace(/\.$/, "");

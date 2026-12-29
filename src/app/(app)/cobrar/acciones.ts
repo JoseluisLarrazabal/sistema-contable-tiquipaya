@@ -8,6 +8,7 @@ import type { ReciboImpreso } from "@/lib/impresion";
 import { motivoDeRpc } from "@/lib/envio-servidor";
 import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
 import { leerCajas, type CajaCobro } from "@/lib/cajas-cobro";
+import { mensajeDeError } from "@/lib/errores";
 
 export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro; cajas: CajaCobro[] | null } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
 
@@ -38,7 +39,7 @@ export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro,
   const [rpc, args] = conPapel(...llamadaDeCobro(clave, vehiculo, envio), papel);
   const { data, error } = await supabase.rpc(rpc, args);
   if (error) {
-    if (error.code === "P0001" || error.code === "P0002") return { ok: false, motivo: "negocio", mensaje: error.message.charAt(0).toUpperCase() + error.message.slice(1) };
+    if (error.code === "P0001" || error.code === "P0002") return { ok: false, motivo: "negocio", mensaje: mensajeDeError(error).mensaje };
     return { ok: false, motivo: motivoDeRpc(error) };
   }
   return { ok: true, cobro: data as Cobro };
@@ -75,7 +76,7 @@ export async function imprimirRecibos(destino: { operaciones: string[] } | { gru
 }
 
 function fallaImpresion(e: { code?: string; message: string }): RespuestaImpresion {
-  if (e.code === "P0001") return { ok: false, motivo: "negocio", mensaje: e.message };
+  if (e.code === "P0001") return { ok: false, motivo: "negocio", mensaje: mensajeDeError(e).mensaje };
   const motivo = motivoDeRpc(e);
   return motivo === "permiso" ? { ok: false, motivo: "negocio", mensaje: "No tienes permiso para imprimir ese recibo." } : { ok: false, motivo };
 }

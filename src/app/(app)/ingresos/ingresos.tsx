@@ -13,6 +13,7 @@ import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recib
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
+import { sinRecarga } from "@/lib/errores";
 import { entradaAEnviar, fondoAEnviar, REPOSICION, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
@@ -40,7 +41,6 @@ const LLAVE = "ingreso-pendiente";
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
 // El servidor pide «recargar» y la pantalla ya lo hizo sola: se quita esa frase de su mensaje.
-const sinRecarga = (m: string) => m.replace(/[:.]?\s*Recarga los datos( y (vuelve a registrar|elige otro))?\.?/i, "").trim();
 
 const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(centavos)}`;
 

@@ -9,6 +9,7 @@ import { hoyIso } from "@/lib/fechas";
 import { leerFiltros, nombreRol, rutaBitacora, textoCambio, type Opciones, type Pagina } from "@/lib/bitacora";
 import { Icono } from "@/components/icono";
 import { FechaTexto } from "@/components/fecha-texto";
+import { mensajeDeError } from "@/lib/errores";
 
 export const metadata = { title: "Bitácora" };
 
@@ -32,7 +33,7 @@ async function Bitacora({ searchParams }: { searchParams: PageProps<"/configurac
   if (fallo) {
     if (fallo.code === "42501") redirect("/sin-acceso");
     if (fallo.code?.startsWith("PGRST30")) redirect("/entrar");
-    if (fallo.code === "P0001") errores.push(`${fallo.message.charAt(0).toUpperCase()}${fallo.message.slice(1)}.`);
+    if (fallo.code === "P0001") errores.push(mensajeDeError(fallo).mensaje);
     else {
       console.error(`bitacora: ${fallo.code ?? ""} ${fallo.message}`);
       errores.push("No se pudo cargar la bitácora. Intenta de nuevo; si sigue igual, avisa a soporte.");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MENSAJE_GENERICO, mensajeDeError, sinInternos } from "./errores.ts";
+import { MENSAJE_GENERICO, mensajeDeError, sinInternos, sinRecarga } from "./errores.ts";
 
 test("reglas de negocio: el mensaje de la BD tal cual", () => {
   assert.deepEqual(mensajeDeError({ code: "P0001", message: "La placa ya existe." }), { mensaje: "La placa ya existe.", esperado: true });
@@ -41,4 +41,10 @@ test("los nombres internos de los usos no se muestran", () => {
   assert.equal(sinInternos("Concepto de la hoja de ruta (uso «hoja»)"), "Concepto de la hoja de ruta");
   assert.equal(mensajeDeError({ code: "P0001", message: "Falta configurar el concepto de ahorro (uso «ahorro»)." }).mensaje, "Falta configurar el concepto de ahorro.");
   assert.doesNotMatch(sinInternos("Aviso: falta un concepto activo con uso «deuda_entrada» o «deuda_salida»."), /_/);
+});
+
+test("sinRecarga: la frase sigue sin punto doble ni «recarga los datos»", () => {
+  const de = (m: string) => sinRecarga(mensajeDeError({ code: "P0001", message: m }).mensaje);
+  assert.equal(de("el precio cambió: recarga los datos y vuelve a registrar"), "El precio cambió");
+  assert.equal(de("el concepto ya no está disponible"), "El concepto ya no está disponible");
 });

@@ -6,11 +6,12 @@ import { ahoraEmision, textoEmision } from "@/lib/libros";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
 import { Icono } from "@/components/icono";
+import { mensajeDeError } from "@/lib/errores";
 
 export function fallaDeInforme(error: { code?: string; message: string }, funcion: string): string {
   if (error.code === "42501") redirect("/sin-acceso");
   if (error.code?.startsWith("PGRST30")) redirect("/entrar");
-  if (error.code === "P0001") return error.message;
+  if (error.code === "P0001") return mensajeDeError(error).mensaje;
   console.error(`${funcion}: ${error.code ?? ""} ${error.message}`);
   return "No se pudo cargar el reporte. Intenta de nuevo; si sigue igual, avisa a soporte.";
 }

@@ -19,6 +19,7 @@ import { leerTodo as leerIngresos } from "../../ingresos/datos";
 import { leerVenta } from "../../vender/datos";
 import { Vender } from "../../vender/vender";
 import { Talonario } from "./papel";
+import { mensajeDeError } from "@/lib/errores";
 
 export const metadata = { title: "Contingencia" };
 
@@ -53,7 +54,7 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
     else {
       // Sin vehículo, la base solo dice si a esa fecha se le puede registrar algo.
       const { error } = await (await crearCliente()).rpc("contingencia_vehiculo", { p_fecha: fecha, p_vehiculo: null });
-      if (error?.code === "P0001") falla = error.message;
+      if (error?.code === "P0001") falla = mensajeDeError(error).mensaje;
       else if (error) { console.error(`contingencia_vehiculo: ${error.code ?? ""} ${error.message}`); falla = "No se pudo comprobar la fecha. Vuelve a intentarlo."; }
     }
   }
