@@ -186,6 +186,15 @@ test("gestiones, fondos, cajas, bancos y cuentas de deudas que la base rechazar�
   assert.match(errores(mas(caja("C1"), "cuenta_deuda;11;;cobrar;;;;;;;listo;;")), /la cuenta 11 es de una caja o banco/);
 });
 
+test("una cuenta «rendir» se marca por cobrar y con sus deudas rindiéndose", () => {
+  const conAnticipo = plan.replace("4,INGRESOS", "12,Fondos a rendir,deudora,activo,true,false,BOB,,1,2,true\n4,INGRESOS");
+  const d = leerConfiguracion({ plan: conAnticipo, catalogos: `${catalogos}\ncuenta_deuda;12;;rendir;;;;;;;listo;;`, conceptos: CAB });
+  const paso = (base) => planificar(d, { ...vacia, ...base }).find((p) => p.que.startsWith("cuenta de deudas"));
+  assert.deepEqual(paso({}).llamadas, [{ rpc: "marcar_cuenta_deuda", args: { p_cuenta: "12", p_tipo: "cobrar", p_rinde: true } }]);
+  assert.equal(paso({ cuentasDeuda: [{ cuenta_codigo: "12", tipo: "cobrar", rinde: true }] }).accion, "igual");
+  assert.equal(paso({ cuentasDeuda: [{ cuenta_codigo: "12", tipo: "cobrar", rinde: false }] }).accion, "distinto");
+});
+
 test("avisa los usos sin concepto, lo que rige después de hoy y los números de cuenta para cotejar", () => {
   const banco = "banco;B1;Banco;general;11;BOB;Banco de prueba;1234567890123456;;;listo;;";
   const avisos = leerConfiguracion({ plan, catalogos: `${catalogos}\n${banco}`, conceptos: [CAB, hoja].join("\n") }, "2025-12-31").avisos.join("\n");

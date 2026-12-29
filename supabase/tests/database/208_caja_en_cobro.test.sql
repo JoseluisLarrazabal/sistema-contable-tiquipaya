@@ -11,7 +11,7 @@ insert into quien values ('ADM', 'a0000000-0000-0000-0000-00000000000a'), ('CON'
   ('AUX', 'a0000000-0000-0000-0000-00000000000d'), ('SEC', 'a0000000-0000-0000-0000-000000000002'), ('ADM-B', 'b0000000-0000-0000-0000-00000000000b');
 grant select on quien to authenticated;
 insert into auth.users (id, email) select id, lower(rol) || '@test.local' from quien;
-insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
+insert into app.org (id, nombre, created_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A', '2026-01-01'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B', '2026-01-01'); -- antes de la gestión que se cobra
 insert into app.usuario_rol (org_id, user_id, rol)
 select case when rol like '%-B' then 'bbbbbbbb-0000-0000-0000-000000000001' else 'aaaaaaaa-0000-0000-0000-000000000001' end::uuid, id, split_part(rol, '-', 1)::app.rol from quien;
 
