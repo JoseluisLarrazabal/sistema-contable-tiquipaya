@@ -297,7 +297,7 @@ begin
     from app.vehiculo ve where ve.org_id = v_org),
   debe as (
     select v.id as vehiculo_id, a.gestion, a.semana, a.lunes as desde, a.lunes as hasta
-    from veh v cross join lateral app.frecuencias_atrasadas(v_org, v.id, v_hoy + 7) a
+    from veh v cross join lateral app.frecuencias_atrasadas(v_org, v.id, v_hoy, v_hoy + 7) a
     where v.activo and v.modalidad <> 'volqueta'
     union all
     select v.id, a.gestion, null, app.inicio_gestion(v_org, a.gestion), app.inicio_gestion(v_org, a.gestion) + 363
