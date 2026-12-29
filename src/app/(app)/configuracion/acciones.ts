@@ -27,8 +27,7 @@ export const guardarImpresionHoja = accion(async (f, rpc) => {
 export const guardarDelegado = crearAccion("configuracion", "/configuracion", "ADM")(async (f, rpc) => {
   const [hojas, ahorro] = [f.get("hojas") === "si", f.get("ahorro") === "si"];
   await rpc("guardar_delegado_cobro", { p_hojas: hojas, p_ahorro: ahorro });
-  if (ahorro && !hojas) return { ok: "Guardado, pero el ahorro solo se recibe con la hoja: para recibirlo necesita también «Vende hojas de ruta»." };
-  const puede = [hojas && "vende hojas de ruta", ahorro && "recibe ahorro con la hoja"].filter(Boolean).join(" y ");
+  const puede = [hojas && "vende hojas de ruta", ahorro && `recibe ahorro ${hojas ? "con la hoja y por separado" : "por separado"}`].filter(Boolean).join(" y ");
   return { ok: puede ? `Guardado: el delegado ${puede}.` : "Guardado: el delegado solo mira." };
 });
 

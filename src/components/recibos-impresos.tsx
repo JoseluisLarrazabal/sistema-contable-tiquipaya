@@ -234,6 +234,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
       <dl className="eg-doc-datos">
         <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
         {!ahorro && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd></>}
+        {ahorro && r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.movil ? ` · Móvil ${r.movil}` : ""}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
         <dt>Sale de</dt><dd>{r.caja_nombre}</dd>
         {r.tc && <><dt>Tipo de cambio</dt><dd>{tasaRecibo(r)}</dd></>}
         {!ahorro && <><dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd></>}

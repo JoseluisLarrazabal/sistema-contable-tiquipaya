@@ -34,6 +34,7 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, ch
             <span>Derecho al trabajo: paga cada semana a Bolsa Común en lugar de comprar hoja de ruta</span>
           </label>
           {derecho && <CamposDerecho pre={pre} name="derecho_desde" motivo="derecho_motivo" />}
+          {!derecho && <Campo id={`${pre}ahorro`} name="ahorro" className="input num" inputMode="decimal" etiqueta="Ahorro habitual por semana (Bs), opcional" ayuda="Cobrar lo propone al vender sus hojas." />}
         </>
       )}
       {alta && <Fecha id="desde" hoy={alta} etiqueta="Vigente desde"

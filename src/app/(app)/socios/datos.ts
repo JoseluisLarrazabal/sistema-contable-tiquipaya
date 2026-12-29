@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Linea } from "./campos";
-import type { Ahorrado, Movimiento } from "../ahorros/acciones";
+import type { Movimiento, Saldo } from "../ahorros/acciones";
 import { hoyIso } from "@/lib/fechas";
 import { UUID } from "@/lib/socios-entrada";
 import { deudaDe, leerDatosCobro } from "@/lib/cobro-vehiculo";
@@ -43,9 +43,10 @@ export async function fichaPersona(id: string) {
   ]);
   const persona = ok(p) as Persona | null;
   if (!persona) notFound();
-  // El saldo va aparte del resto: si la persona no existe, la función falla en vez de responder vacío.
-  const [saldo, movs] = await Promise.all([sb.rpc("ahorro_de_persona", { p_persona: id }), sb.rpc("ahorro_movimientos", { p_persona: id })]);
-  const ahorrado = (ok(saldo) ?? []) as Ahorrado;
+  // El ahorro se lee aparte: recién con la persona confirmada.
+  const [saldo, movs] = await Promise.all([sb.rpc("ahorro_por_vehiculo", { p_persona: id }), sb.rpc("ahorro_movimientos", { p_persona: id })]);
+  // PGRST202: los minutos entre publicar el código y aplicar la migración.
+  const ahorrado = ((saldo.error?.code === "PGRST202" ? null : ok(saldo)) ?? []) as Saldo[];
   const movimientos = (ok(movs) ?? []) as Movimiento[];
   const vehiculos = (ok(v) ?? []) as Vehiculo[];
   // Los que ya no son suyos, con la placa que tenían entonces. Los de baja que terminaron con esta persona van en la tabla de vehículos.

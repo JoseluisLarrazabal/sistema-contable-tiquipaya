@@ -63,8 +63,8 @@ grant execute on function pg_temp.lista(text), pg_temp.guardar(text, text) to au
 
 -- ============================================================ guardar, cambiar, quitar
 select pg_temp.como('AUX');
-select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null, 'inicio', '2027-01-04', 'desde', null, 'puede', true, 'otro', false),
-  'sin habitual: el titular, desde cuándo cuenta, que puede registrar ahorro y que no tiene otra hoja de ruta (la radiomóvil no cuenta)');
+select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null, 'inicio', '2027-01-04', 'desde', null, 'puede', true),
+  'sin habitual: el titular, desde cuándo cuenta y que puede registrar ahorro');
 select is(public.guardar_ahorro_habitual(pg_temp.v('ana'), 10), null, 'la auxiliar lo pone');
 select is((public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual' ->> 'importe')::numeric, 10.00, 'la ventanilla recibe el habitual del titular');
 select ok(not public.cobro_vehiculo(pg_temp.v('radio')) ? 'habitual', 'una radiomóvil no lleva ahorro con el cobro: no se propone');
@@ -84,20 +84,18 @@ select is(array(select pg_temp.guardar('ana', m) from unnest(array['0', '-5', '0
   array_fill('P0001: El ahorro habitual va de 0,10 a 999.999,99, con dos decimales como máximo.'::text, array[7]), 'importe inválido: se rechaza');
 select is(pg_temp.guardar('ana', '0.10'), 'ok', 'el mínimo del recibo vale');
 select is(pg_temp.guardar('ana', '12'), 'ok', 'y vuelve a 12');
-select matches(pg_temp.err($$select public.guardar_ahorro_habitual(null, 10)$$), '^P0001: Elige al socio', 'sin socio');
+select matches(pg_temp.err($$select public.guardar_ahorro_habitual(null, 10)$$), '^P0001: Elige el vehículo', 'sin socio ni vehículo');
 select is(pg_temp.guardar('prov', null), 'ok', 'quitar a quien no tiene no hace nada');
 select is((select count(*)::int from public.ahorro_habitual_lista(p_persona => pg_temp.v('prov'))), 0, 'ni le crea una fila');
 
 -- ============================================================ al registrar a la persona
-insert into ids select 'nueva', public.registrar_persona_con_ahorro('S-003', 'Carla Ficticia', null, 'natural', null, null, 8);
-select is((select importe from public.ahorro_habitual_lista(p_persona => pg_temp.v('nueva'))), 8.00, 'al registrar, con su habitual');
+select matches(pg_temp.err($$select public.registrar_persona_con_ahorro('S-003', 'Carla Ficticia', null, 'natural', null, null, 8)$$),
+  '^P0001: El ahorro habitual ahora se pone en la ficha de cada vehículo', 'en el alta no hay vehículo: ya no se pone');
 insert into ids select 'sin', public.registrar_persona_con_ahorro('S-004', 'Dino Ficticio', null, 'natural', null, null, null);
 select is((select count(*)::int from public.ahorro_habitual_lista(p_persona => pg_temp.v('sin'))), 0, 'vacío: no se guarda nada');
-select matches(pg_temp.err($$select public.registrar_persona_con_ahorro('S-005', 'Eva Ficticia', null, 'natural', null, null, 0.05)$$), '^P0001: El ahorro habitual va de', 'con un monto que no vale');
-select is((select count(*)::int from public.v_personas where codigo = 'S-005'), 0, 'tampoco se crea la persona');
+select is((select count(*)::int from public.v_personas where codigo = 'S-003'), 0, 'tampoco se crea la persona');
 select pg_temp.como('AUX');
 select matches(pg_temp.err($$select public.registrar_persona_con_ahorro('S-006', 'Fito Ficticio', null, 'natural', null, null, 5)$$), '^42501: ', 'quien no registra personas no entra por aquí');
-select is(public.guardar_ahorro_habitual(pg_temp.v('nueva'), null), 8.00, 'quitado para seguir con las listas');
 
 -- ============================================================ desde cuándo se propone
 reset role;
@@ -148,7 +146,7 @@ select is(pg_temp.lista('%'), '', 'un comodín se busca como texto');
 select is((select total::int from public.ahorro_habitual_lista() limit 1), 2, 'dice cuántos hay en total');
 select is((select count(*)::int from public.ahorro_habitual_lista(p_pagina => 2)), 0, 'la segunda página de dos socios está vacía');
 select is((select count(*)::int from public.ahorro_habitual_lista(p_pagina => 2000000000)), 0, 'una página enorme no falla');
-select is((select placas from public.ahorro_habitual_lista(p_persona => pg_temp.v('ana'))), '1001ABC 2001RDM', 'con las placas de sus vehículos');
+select is((select placas from public.ahorro_habitual_lista(p_persona => pg_temp.v('ana'))), '1001ABC', 'con la placa del vehículo que ahorra');
 
 -- ============================================================ responsables y sus cajas
 select is((select string_agg(concat_ws(' ', email, rol, propio, caja_ingresos, caja_ahorro), ' | ') from public.ahorro_responsables()),
@@ -173,7 +171,7 @@ select pg_temp.como('CON');
 select is((select count(*)::int from public.v_bitacora where tabla = 'ahorro_habitual' and accion = 'UPDATE'
              and antes ->> 'persona_id' = pg_temp.v('ana')::text and antes ->> 'importe' is not null and despues ->> 'importe' is null
              and actor = (select id from quien where rol = 'SEC')), 1, 'quitarlo queda en la bitácora, con quién y cuánto era');
-select ok((select count(*) from public.v_bitacora where tabla = 'ahorro_habitual' and accion = 'INSERT') = 3, 'y el alta de cada socio');
+select ok((select count(*) from public.v_bitacora where tabla = 'ahorro_habitual' and accion = 'INSERT') = 2, 'y el alta de cada vehículo');
 select matches(public.bitacora(p_modulo => 'Cajas y recibos')::text, 'Ahorro habitual', 'sale con su nombre en la pantalla de bitácora');
 reset role;
 select matches(pg_temp.err($$delete from app.ahorro_habitual$$), '^P0001: no se borran registros', 'las filas no se borran');
@@ -201,12 +199,14 @@ select public.asignar_caja((select id from quien where rol = 'AUX'), 'ahorro', '
 select pg_temp.como('AUX');
 select is(pg_temp.hab('puede'), 'true', 'con su caja asignada, sí');
 select pg_temp.como('ADM');
-select is(pg_temp.hab('otro'), 'false', 'todavía una sola hoja de ruta');
 insert into ids select 'v3', public.registrar_vehiculo('V3', 'hoja_ruta', null, '1003ABC', pg_temp.v('ana'), '2027-01-01');
-select is(pg_temp.hab('otro'), 'true', 'el titular tiene otro vehículo de hoja de ruta');
+select is((public.cobro_vehiculo(pg_temp.v('v3')) -> 'habitual' -> 'importe'), 'null'::jsonb, 'cada vehículo tiene su habitual: el nuevo empieza sin monto');
+select matches(pg_temp.err(format('select public.guardar_ahorro_habitual(%L, 5)', pg_temp.v('ana'))), '^P0001: El ahorro habitual va por vehículo', 'con dos vehículos, sin decir cuál no se guarda');
 select public.transferir_vehiculo(pg_temp.v('v1'), pg_temp.v('beto'), '2027-06-01', 'Venta ficticia');
 select is(pg_temp.hab('persona'), pg_temp.v('beto')::text, 'transferido: propone lo del titular nuevo');
-select is(pg_temp.hab('importe')::numeric, 25.00, 'con su monto');
+select is(pg_temp.hab('importe'), null, 'sin heredar el monto del anterior');
+select public.guardar_ahorro_habitual(null, 25, pg_temp.v('v1'));
+select is(pg_temp.hab('importe')::numeric, 25.00, 'con el que se le pone en ese vehículo');
 select pg_temp.como('AUX');
 select is(pg_temp.hoja('2027-06-21', 25), 'ok', 'cobra la hoja con el ahorro propuesto');
 reset role;

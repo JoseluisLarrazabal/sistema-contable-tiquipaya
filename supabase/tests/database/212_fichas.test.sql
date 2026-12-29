@@ -20,7 +20,6 @@ begin execute p; set constraints all immediate; set constraints all deferred; re
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
 create function pg_temp.v(p text) returns uuid language sql as $$ select v from ids where k = p $$;
-create function pg_temp.habitual(p uuid) returns numeric language sql security definer as $$ select importe from app.ahorro_habitual where persona_id = p $$;
 -- Cuántos cambios de la bitácora de personas nombran la fecha de nacimiento, por la consulta y por la vista.
 create function pg_temp.en_bitacora() returns text language sql as $$
   select (select count(*) from jsonb_array_elements(public.bitacora(p_limite => 200) -> 'filas') f, jsonb_array_elements(f -> 'cambios') c
@@ -31,12 +30,13 @@ set local role authenticated;
 
 -- ============================================================ persona
 select pg_temp.como('CON');
-insert into ids select 'ana', public.registrar_persona_con_ahorro('P-1', 'Ana Ficticia', '111', 'natural', null, 'Calle Falsa 1', 20, '1990-05-04', 'Traspaso');
+insert into ids select 'ana', public.registrar_persona_con_ahorro('P-1', 'Ana Ficticia', '111', 'natural', null, 'Calle Falsa 1', null, '1990-05-04', 'Traspaso');
 select results_eq($$select fecha_nacimiento, tipo_ingreso, direccion from public.v_personas where id = pg_temp.v('ana')$$,
-  $$values ('1990-05-04'::date, 'Traspaso', 'Calle Falsa 1')$$, 'el alta con ahorro guarda nacimiento, tipo de ingreso y dirección');
-select is(pg_temp.habitual(pg_temp.v('ana')), 20.00, 'y el ahorro va a app.ahorro_habitual (AHO-06)');
-select lives_ok($$select public.registrar_persona_con_ahorro('P-2', 'Beto Ficticio', '222', 'natural', null, null, 5)$$,
-  'la llamada de la web publicada (7 datos) sigue funcionando');
+  $$values ('1990-05-04'::date, 'Traspaso', 'Calle Falsa 1')$$, 'el alta guarda nacimiento, tipo de ingreso y dirección');
+select matches(pg_temp.err($$select public.registrar_persona_con_ahorro('P-2', 'Beto Ficticio', '222', 'natural', null, null, 5)$$),
+  'ahora se pone en la ficha de cada vehículo', 'en el alta ya no hay ahorro habitual (AHO-06 va por vehículo)');
+select lives_ok($$select public.registrar_persona_con_ahorro('P-2', 'Beto Ficticio', '222', 'natural', null, null, null)$$,
+  'la llamada de la web publicada (7 datos), sin monto, sigue funcionando');
 insert into ids select 'beto', id from public.v_personas where codigo = 'P-2';
 select lives_ok($$select public.guardar_persona(p_id => pg_temp.v('ana'), p_codigo => null, p_nombre => 'Ana Ficticia', p_documento => '111', p_tipo => 'natural', p_telefono => '700', p_direccion => 'Calle Falsa 2')$$,
   'editar como la web publicada');

@@ -125,7 +125,7 @@ select pg_temp.como('SEC');
 select is((select array_agg(importe order by importe) from public.ahorro_movimientos(pg_temp.v('beto'))), array[-50.00, 50.00], 'los movimientos muestran el ahorro y su devolución');
 select is(public.devolucion_ahorros() -> 'devuelto', '[{"moneda": "BOB", "total": 50.00, "cantidad": 1}]'::jsonb, 'la campaña lleva la cuenta de lo devuelto');
 select is((select (x - 'operacion_id' - 'numero')::text from jsonb_array_elements(public.devolucion_ahorros() -> 'hechas') x),
-  jsonb_build_object('fecha', '2027-06-16', 'serie', 'AH', 'persona', 'Beto Ficticio', 'moneda', 'BOB', 'total', 50.00, 'glosa', 'Devolución de ahorros, campaña 2027', 'anulado', false)::text, 'y la lista de las hechas');
+  jsonb_build_object('fecha', '2027-06-16', 'serie', 'AH', 'persona', 'Beto Ficticio', 'moneda', 'BOB', 'total', 50.00, 'glosa', 'Devolución de ahorros, campaña 2027', 'anulado', false, 'placa', null)::text, 'y la lista de las hechas');
 
 -- ============================================================ recibo
 create temp table imp as select public.imprimir_recibos(array[pg_temp.v('d-beto')]) -> 0 as r;

@@ -932,7 +932,7 @@ h3.arq-cap { padding-inline: 0; }
 .fr-fila { cursor: pointer; }
 .fr-fila:hover { background: var(--color-accent-weak); }
 .fr .rep-tbl tbody :is(th, td) { vertical-align: top; }
-@media screen and (max-width: 560px) { .fr .c-opc { display: none; } }
+@media screen and (max-width: 560px) { .fr .c-opc, .tbl .c-opc { display: none; } }
 @media (pointer: coarse) { .sec-lado .enlace, .fr .rep-tbl a { display: inline-flex; align-items: center; min-height: 44px; } }
 /* Libros contables (CTB-06): la hoja es la de los reportes (.rep-*); aquí solo lo propio de los libros. */
 /* Los colores de los tres libros, en un solo sitio (los del Excel: COLORES en lib/libros-excel.ts). */

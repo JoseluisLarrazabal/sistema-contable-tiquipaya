@@ -7,19 +7,21 @@ import { AnularRecibos } from "@/components/anular-recibos";
 import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { AjustarImpresion } from "@/components/recibos-impresos";
 import { Icono } from "@/components/icono";
-import { formatearFecha } from "@/lib/buscar";
+import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import type { Referencia } from "@/lib/envio-pendiente";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
-import { DEVOLUCION_VACIA, filtrarSocios, MONEDA_TEXTO, MOTIVOS_DEVOLUCION, validarDevolucion, type EntradaDevolucion, type Moneda } from "@/lib/tesoreria-entrada";
+import { DEVOLUCION_VACIA, estadoDelVehiculo, filtrarSocios, MONEDA_TEXTO, MOTIVOS_DEVOLUCION, validarDevolucion, vehiculoDelAhorro, type EntradaDevolucion, type Moneda } from "@/lib/tesoreria-entrada";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { useImprimir } from "../../cuentas/use-imprimir";
-import { consultarDevolucion, registrarDevolucion, type Devuelto } from "./acciones";
+import { consultarAhorro, type Recibo } from "../acciones";
+import { registrarDevolucion } from "./acciones";
 import { EntraA, useCajas } from "../../caja/entra-a";
 import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
-type Socio = { persona_id: string; persona: string; codigo: string; moneda: Moneda; saldo: number | string };
-type Hecha = { operacion_id: string; fecha: string; serie: string; numero: number; persona: string; moneda: Moneda; total: number | string; glosa: string | null; anulado: boolean };
+// Un renglón por persona y vehículo; anterior: hoy el vehículo es de otra persona; baja: dado de baja.
+type Socio = { persona_id: string; persona: string; codigo: string; vehiculo_id: string | null; placa: string | null; movil: string | null; linea: string | null; anterior: boolean; baja: boolean; moneda: Moneda; saldo: number | string };
+type Hecha = { operacion_id: string; fecha: string; serie: string; numero: number; persona: string; moneda: Moneda; total: number | string; glosa: string | null; anulado: boolean; placa: string | null };
 export type Datos = {
   hoy: string;
   campana: { desde: string; hasta: string; comunicado: string; abierta: boolean } | null;
@@ -31,6 +33,7 @@ export type Datos = {
 const monto = (centavos: number, m: Moneda) => `${MONEDA_TEXTO[m]} ${formatearMonto(centavos)}`;
 const dinero = (v: number | string, m: Moneda) => monto(aCentavos(Number(v)), m);
 const recibo = (serie: string, n: number) => `${serie} ${String(n).padStart(6, "0")}`;
+const deQue = (s: Socio) => `${vehiculoDelAhorro(s)}${estadoDelVehiculo(s) && ` (${estadoDelVehiculo(s)})`}`;
 
 export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: string; rol: Rol; datos: Datos | null; cajas: CajaCobro[] | null }) {
   const ir = useRouter();
@@ -42,11 +45,11 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
   const anticipa = rol === "CON"; // venta de la línea o salud, con carta
   const puede = !soloMira(rol) && (abierta || anticipa);
 
-  const envio = useEnvio<EntradaDevolucion, Devuelto>({
+  const envio = useEnvio<EntradaDevolucion, Recibo>({
     llave: "devolucion-pendiente", usuario, vacia: DEVOLUCION_VACIA, que: "la devolución",
     validar: (e) => validarDevolucion(e),
     registrar: registrarDevolucion,
-    consultar: consultarDevolucion,
+    consultar: consultarAhorro,
     trasDescartar: "importe",
     alRechazar: () => ir.refresh(), // el saldo o la campaña pudieron cambiar en otro puesto
     alRestaurar: setElegido,
@@ -54,7 +57,7 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
   const importe = parsearMonto(f.importe);
   const moneda = f.moneda as Moneda;
-  const socio = datos?.socios.find((s) => s.persona_id === f.persona && s.moneda === f.moneda);
+  const socio = datos?.socios.find((s) => s.persona_id === f.persona && (s.vehiculo_id ?? "") === f.vehiculo && s.moneda === f.moneda);
   const anulado = !!doc && (doc.anulado || !!datos?.hechas.some((h) => h.operacion_id === doc.operacion_id && h.anulado));
   const cajas = useCajas(leidas);
   const caja = fase === "edicion" ? cajaElegida(cajas, "ahorro", f.moneda, f.caja) : f.caja;
@@ -65,7 +68,7 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
       envio.nuevo();
       imp.limpiar();
       setElegido(ref);
-      poner({ persona: s.persona_id, moneda: s.moneda, importe: formatearMonto(aCentavos(Number(s.saldo))).replaceAll(".", ""), tipo: abierta ? "ordinaria" : "anticipada" });
+      poner({ persona: s.persona_id, vehiculo: s.vehiculo_id ?? "", moneda: s.moneda, importe: formatearMonto(aCentavos(Number(s.saldo))).replaceAll(".", ""), tipo: abierta ? "ordinaria" : "anticipada" });
     });
     envio.recordar(ref);
     document.getElementById("dev-t")?.focus();
@@ -95,6 +98,7 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
       {elegido && (
         <div className="caja">
           <h2 className="sec" id="dev-t" tabIndex={-1}>Devolver a {elegido.nombre}</h2>
+          {socio && <p className="hint">{socio.vehiculo_id ? "Ahorro del vehículo " : ""}{deQue(socio)}</p>}
           {fase === "hecho" && doc ? (
             <div role="status" className="cta-hecho">
               <p className={anulado ? "ok-pagina avisomsg" : "ok-pagina okmsg"}><Icono nombre={anulado ? "triangle-alert" : "check"} /><span>{anulado
@@ -154,23 +158,24 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
           {totales.size > 0 && (
             <>
               <div className="field kdx-buscar">
-                <label htmlFor="dev-filtro">Buscar socio en la lista</label>
-                <input id="dev-filtro" className="input" type="search" autoComplete="off" placeholder="Nombre o código" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+                <label htmlFor="dev-filtro">Buscar en la lista</label>
+                <input id="dev-filtro" className="input" type="search" autoComplete="off" placeholder="Nombre, código, placa o móvil" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
               </div>
               <p className="sr" role="status">{filtro.trim() ? `${socios.length} en la lista` : ""}</p>
               <div className="recent" role="region" aria-labelledby="dev-socios" tabIndex={0}>
                 <table className="tbl cta-tabla cta-mov" aria-labelledby="dev-socios">
-                  <thead><tr><th scope="col">Socio</th><th scope="col">Código</th><th scope="col" className="num">Ahorrado</th>{puede && <th scope="col"><span className="sr">Acciones</span></th>}</tr></thead>
+                  <thead><tr><th scope="col">Socio</th><th scope="col" className="c-opc">Código</th><th scope="col">Vehículo</th><th scope="col" className="num">Ahorrado</th>{puede && <th scope="col"><span className="sr">Acciones</span></th>}</tr></thead>
                   <tbody>
                     {socios.map((s) => (
-                      <tr key={`${s.persona_id}-${s.moneda}`}>
+                      <tr key={`${s.persona_id}-${s.vehiculo_id}-${s.moneda}`}>
                         <td className="cut" title={s.persona}>{s.persona}</td>
-                        <td>{s.codigo}</td>
+                        <td className="c-opc">{s.codigo}</td>
+                        <td className="cut">{deQue(s)}</td>
                         <td className="num">{dinero(s.saldo, s.moneda)}</td>
-                        {puede && <td><button type="button" className="enlace" disabled={fase === "enviando" || fase === "pendiente"} aria-label={`Devolver a ${s.persona} su ahorro en ${s.moneda === "USD" ? "dólares" : "bolivianos"}`} onClick={() => elegir(s)}>Devolver</button></td>}
+                        {puede && <td><button type="button" className="enlace" disabled={fase === "enviando" || fase === "pendiente"} aria-label={`Devolver a ${s.persona} su ahorro en ${s.moneda === "USD" ? "dólares" : "bolivianos"}, ${deQue(s)}`} onClick={() => elegir(s)}>Devolver</button></td>}
                       </tr>
                     ))}
-                    {socios.length === 0 && <tr><td colSpan={puede ? 4 : 3} className="vacio">Nadie con ese nombre o código tiene ahorro por devolver.</td></tr>}
+                    {socios.length === 0 && <tr><td colSpan={puede ? 5 : 4} className="vacio">Nadie con ese dato tiene ahorro por devolver.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -188,7 +193,7 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
                   <tr key={h.operacion_id} className={h.anulado ? "void" : undefined}>
                     <td className="num">{formatearFecha(h.fecha)}</td>
                     <td className="num">{recibo(h.serie, h.numero)}{h.anulado && <span className="tag-void">Anulado</span>}</td>
-                    <td className="cut" title={h.persona}>{h.persona}</td>
+                    <td className="cut" title={h.persona}>{h.persona}{h.placa && <span className="hint"> {formatearPlaca(h.placa)}</span>}</td>
                     <td className="cta-que">{h.glosa}</td>
                     <td className="num">{dinero(h.total, h.moneda)}</td>
                     <td>

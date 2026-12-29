@@ -271,20 +271,21 @@ comprobar "(o) con el cobro en curso, la anulación espera y se rechaza" "ok fai
 grep -q "anula primero esas hojas" "$OUT/o2.err" && ok "(o) y pide anular antes las hojas" || fallo "(o) otro motivo: $(cat "$OUT/o2.err")"
 
 # (q) devolver dos veces el mismo ahorro, desde dos cajas; (r) anular un ahorro mientras se devuelve
-ahorrar() { hacer "$1" "select public.registrar_ahorro('$2', jsonb_build_object('persona_id', '$3', 'importe', $4, 'moneda', 'BOB'))"; }
-devolver() { echo "select public.registrar_devolucion_ahorro('$1', jsonb_build_object('persona_id', '$T2', 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"; }
+# $5: el vehículo (sin él, «Sin vehículo»). q y r van sobre el de T2: el tope se prueba por vehículo.
+ahorrar() { hacer "$1" "select public.registrar_ahorro('$2', jsonb_strip_nulls(jsonb_build_object('persona_id', '$3', 'importe', $4, 'moneda', 'BOB', 'vehiculo_id', nullif('${5:-}', ''))))"; }
+devolver() { echo "select public.registrar_devolucion_ahorro('$1', jsonb_build_object('persona_id', '$T2', 'vehiculo_id', '$(vid 16)', 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"; }
 q -c "insert into app.persona (id, org_id, codigo, nombre, tipo) values ('$T2','$ORG','T2','Titular dos','natural');
       insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 16)', '$ORG', 'V16', 'hoja_ruta');
       insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 16)', '$T2', current_date - 400);" >/dev/null
 hacer $ADM "select public.asignar_caja('$ADM', 'ahorro', 'BOB', 'AA')"
-# (q, r, s) parten de ahorros sueltos anteriores a la regla «solo con la hoja»: se admiten solo mientras corre este guion (limpiar lo cierra).
+# (q, r, s) necesitan también ahorros sin vehículo: se admiten solo mientras corre este guion (limpiar lo cierra).
 q -c "$(suelto true)" >/dev/null
 hacer $CON "select public.guardar_campana_ahorro('$HOY', '$HOY', 'Comunicado de prueba')"
-ahorrar $CON q-1 $T2 30; ahorrar $ADM q-2 $T1 100
+ahorrar $CON q-1 $T2 30 "$(vid 16)"; ahorrar $ADM q-2 $T1 100
 carrera q $CON "$(devolver q-3)" q-3 $ADM "$(devolver q-4)" q-4
 comprobar "(q) se devuelve una sola vez" "ok fail" "$(resultados q)"
 grep -q "El socio tiene ahorrado Bs 0.00" "$OUT/q2.err" && ok "(q) y la segunda dice que ya no tiene ahorro" || fallo "(q) otro motivo: $(cat "$OUT/q2.err")"
-ahorrar $CON r-1 $T2 30
+ahorrar $CON r-1 $T2 30 "$(vid 16)"
 DEP=$(q -c "select id from app.operacion where org_id = '$ORG' and idempotency_key = 'ahorro:r-1'")
 carrera r $CON "$(devolver r-2)" r-2 $ADM "select public.anular_recibos(array['$DEP']::uuid[], 'ahorro mal cargado')" anula-r
 comprobar "(r) devuelto, el ahorro ya no se anula" "ok fail" "$(resultados r)"
@@ -302,7 +303,7 @@ SEGUNDO=$(q -c "select persona_id from app.operacion where org_id = '$ORG' and g
 ahorrar $ADM s-1 "$SEGUNDO" 30
 cruce s "select 1 from app.serie where org_id = '$ORG' and codigo = 'AS' for no key update" \
   $CON "select public.anular_apertura('$CARGA', 'carga equivocada')" \
-  $ADM "select public.registrar_devolucion_ahorro('s-2', jsonb_build_object('persona_id', '$SEGUNDO', 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"
+  $ADM "select public.registrar_devolucion_ahorro('s-2', jsonb_build_object('persona_id', '$SEGUNDO', 'vehiculo_id', null, 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"
 ambas s "anular la carga y devolver a uno de sus socios a la vez terminan bien"
 
 # (t) una persona con dos cajas: quitarle la elegida mientras cobra en ella, en los dos órdenes, y dos cambios de la habitual a la vez

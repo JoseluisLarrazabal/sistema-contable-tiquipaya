@@ -8,16 +8,16 @@ import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { afiliar, darBajaAfiliacion, darBajaSocio } from "../../acciones";
 import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
-import { bloqueos, deudasAlBaja, fichaPersona, idValido } from "../../datos";
+import { bloqueos, derechoTrabajo, deudasAlBaja, fichaPersona, idValido } from "../../datos";
 import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { FormPersona } from "../formulario";
-import { PonerHabitual, QuitarHabitual } from "../../../ahorros/habitual/poner";
+import { HabitualDeVehiculo } from "../../../ahorros/habitual/de-vehiculo";
 import { ahorroHabitual } from "../../../ahorros/habitual/datos";
-import { textoAhorro } from "@/lib/ahorro-habitual";
 import { rutaLibro } from "@/lib/libros";
-import { formatearBs } from "@/lib/dinero";
+import { aCentavos } from "@/lib/dinero";
+import { vehiculoDelAhorro } from "@/lib/tesoreria-entrada";
 import { monto } from "../../../cuentas/comun";
 
 export const metadata = { title: "Persona" };
@@ -38,11 +38,17 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const { persona: p, codigos, ahorrado, movimientos, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
-  const habitual = await ahorroHabitual(id);
-  // Los de baja siguen en la ficha de quien fue su último titular; bloquear y dar de baja es de los vigentes.
+  const habitual = await ahorroHabitual({ persona: id });
+  // Los de baja siguen en la ficha de quien fue su último titular; bloquear, ahorrar y dar de baja es de los vigentes.
   const actuales = vehiculos.filter((v) => !v.baja_fecha);
+  const deHoja = actuales.filter((v) => v.modalidad === "hoja_ruta");
+  // Con derecho al trabajo desde hoy o antes no se ahorra: ahí no se ofrece el habitual.
+  const conDerecho = await Promise.all(deHoja.map((v) => derechoTrabajo(v.id)));
+  const ahorran = deHoja.filter((_, i) => !(conDerecho[i] && conDerecho[i].desde <= hoy));
+  const totales = new Map<"BOB" | "USD", number>();
+  for (const a of ahorrado) totales.set(a.moneda, (totales.get(a.moneda) ?? 0) + aCentavos(Number(a.saldo)));
   const daBaja = !mira && (actuales.length > 0 || abiertas.length > 0);
-  const porDevolver = ahorrado.filter((a) => Number(a.saldo) > 0).map((a) => monto(a.saldo, a.moneda)).join(" y ");
+  const porDevolver = [...totales].filter(([, c]) => c > 0).map(([m, c]) => monto(c / 100, m)).join(" y ");
   const avisosBaja = daBaja ? [...(await deudasAlBaja(id, actuales)), ...(porDevolver ? [`Tiene ahorro por devolver: ${porDevolver}.`] : [])] : [];
   // La etiqueta y el aviso salen por lo que hoy la alcanza: su bloqueo sin vehículo y los de sus vehículos actuales (no los de uno que ya no es suyo).
   const propios = await bloqueos({ p_persona: id });
@@ -106,16 +112,20 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           <Bloqueos filas={bloqueado} puede={rol === "CON"} persona={p.id} vehiculos={actuales.map((v) => ({ id: v.id, placa: v.placa_actual }))} />
 
           <h2 className="sec">Ahorro</h2>
-          <p className="hint">{ahorrado.length === 0 ? "Sin ahorro registrado." : <>Saldo: {ahorrado.map((a, i) => <span key={a.moneda}>{i > 0 && " · "}<b className="num">{monto(a.saldo, a.moneda)}</b></span>)}</>}</p>
+          <p className="hint">{ahorrado.length === 0 ? "Sin ahorro registrado." : <>Saldo: {[...totales].map(([m, c], i) => <span key={m}>{i > 0 && " · "}<b className="num">{monto(c / 100, m)}</b></span>)}</>}</p>
+          {ahorrado.length > 0 && <ul className="hint">
+            {ahorrado.map((a) => <li key={`${a.vehiculo_id}-${a.moneda}`}>{vehiculoDelAhorro(a)}{a.anterior ? " (ya es de otro titular)" : a.baja && " (dado de baja)"}: <span className="num">{monto(a.saldo, a.moneda)}</span></li>)}
+          </ul>}
           {movimientos.length > 0 && <div className="recent" role="region" aria-label="Últimos movimientos de ahorro" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Últimos movimientos de ahorro</caption>
-              <thead><tr><th scope="col" className="num">Fecha</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th></tr></thead>
+              <thead><tr><th scope="col" className="num">Fecha</th><th scope="col">Recibo</th><th scope="col">Placa</th><th scope="col" className="num">Importe</th></tr></thead>
               <tbody>
                 {movimientos.slice(0, 10).map((m) => (
                   <tr key={m.operacion_id}>
                     <td className="num">{formatearFecha(m.fecha)}</td>
                     <td className="num">{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.anulado && <> <span className="tag-void">Anulado</span></>}</td>
+                    <td className="num">{m.placa ? formatearPlaca(m.placa) : "—"}</td>
                     <td className="num">{m.anulado ? <del>{monto(m.importe, m.moneda)}</del> : monto(m.importe, m.moneda)}</td>
                   </tr>
                 ))}
@@ -126,12 +136,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
 
           {habitual !== undefined && <>
             <h2 className="sec">Ahorro habitual</h2>
-            <p className="hint">{habitual === null ? "Sin ahorro habitual." : <><b className="num">{formatearBs(habitual)}</b> por semana. Cobrar lo propone al vender hojas de ruta.</>}</p>
-            {cobra.ahorro && <details className="acc" name="acciones">
-              <summary>{habitual === null ? "Poner ahorro habitual" : "Cambiar o quitar el ahorro habitual"}</summary>
-              <PonerHabitual elegido={{ persona_id: p.id, nombre: p.nombre, importe: habitual === null ? "" : textoAhorro(habitual) }} />
-              {habitual !== null && <QuitarHabitual persona={p.id} nombre={p.nombre} />}
-            </details>}
+            <p className="hint">{ahorran.length ? "Va por vehículo. Cobrar lo propone al vender sus hojas de ruta." : deHoja.length ? "Con derecho al trabajo no se ahorra." : "No tiene ningún vehículo de hoja de ruta."}</p>
+            {ahorran.map((v) => <HabitualDeVehiculo key={v.id} persona={p.id} vehiculo={v.id} nombre={p.nombre} placa={v.placa_actual ? formatearPlaca(v.placa_actual) : "Sin placa"} importe={habitual.get(v.id)} puede={cobra.ahorro} />)}
           </>}
 
           {codigos.length > 0 && <>
