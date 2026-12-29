@@ -48,6 +48,8 @@ alter table app.derecho_trabajo enable always trigger auditar_upd;
 alter table app.derecho_trabajo enable always trigger auditar_no_truncar;
 alter table app.derecho_trabajo enable always trigger no_borrar;
 
+comment on table app.derecho_trabajo is 'bitacora:{"modulo":"Socios y vehículos","nombre":"Derecho al trabajo","registro":["vehiculo_id","desde"]}';
+
 create view public.v_derecho_trabajo with (security_invoker = true) as
   select vehiculo_id, desde, hasta, motivo, motivo_fin from app.derecho_trabajo;
 revoke all on public.v_derecho_trabajo from public, anon, authenticated;
@@ -81,11 +83,11 @@ language sql stable set search_path = '' as $$
   order by 1, 2
 $$;
 
-create function app.debidas(p_uso text, p_org uuid, p_vehiculo uuid, p_hoy date) returns table (gestion integer, semana integer, lunes date)
-language sql stable set search_path = '' as $$
-  select * from app.derecho_atrasadas(p_org, p_vehiculo, p_hoy) where p_uso = 'derecho_trabajo'
+create function app.debidas(p_uso text, p_org uuid, p_vehiculo uuid, p_hoy date, p_corte date default null)
+returns table (gestion integer, semana integer, lunes date) language sql stable set search_path = '' as $$
+  select * from app.derecho_atrasadas(p_org, p_vehiculo, coalesce(p_corte, p_hoy)) where p_uso = 'derecho_trabajo'
   union all
-  select * from app.frecuencias_atrasadas(p_org, p_vehiculo, p_hoy) where p_uso is distinct from 'derecho_trabajo'
+  select * from app.frecuencias_atrasadas(p_org, p_vehiculo, p_hoy, p_corte) where p_uso is distinct from 'derecho_trabajo'
   order by 1, 2
 $$;
 
@@ -149,7 +151,7 @@ begin
 end $$;
 
 revoke all on function app.es_derecho(uuid, uuid, date), app.semanas_derecho(uuid, uuid, integer), app.derecho_atrasadas(uuid, uuid, date),
-  app.debidas(text, uuid, uuid, date), app.derecho_hoja_pendiente(uuid, uuid, date, date), app.derecho_orden(uuid, uuid, text, date, integer, date)
+  app.debidas(text, uuid, uuid, date, date), app.derecho_hoja_pendiente(uuid, uuid, date, date), app.derecho_orden(uuid, uuid, text, date, integer, date)
   from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- poner y quitar la marca
@@ -368,7 +370,7 @@ select pg_temp.parche('app.semanas_retorno(uuid,uuid,integer,date)',
     -- exento (también el incorporado después) y sin datos no entran');
 
 select pg_temp.parche('public.semanas_sin_comprar(integer,uuid,text)',
-  's.vehiculo_id = v.id and s.lunes <= v_hoy', 's.vehiculo_id = v.id and s.lunes <= v_hoy and not app.es_derecho(v_org, v.id, s.lunes)');
+  'e.vehiculo_id = v.id and e.lunes <= v_hoy', 'e.vehiculo_id = v.id and e.lunes <= v_hoy and not app.es_derecho(v_org, v.id, e.lunes)');
 select pg_temp.parche('public.kardex_vehiculo(uuid,integer)',
   'when vivo.operacion_id is not null then ''comprada''',
   'when vivo.cobro = ''derecho_trabajo'' then ''derecho''
@@ -414,8 +416,8 @@ begin
     'v_frec := p_uso = ''derecho_trabajo'' or p_uso = ''frecuencia_semanal'' and');
   perform pg_temp.parche(v_f, 'l in (select a.lunes from app.frecuencias_atrasadas(v_org, p_vehiculo, v_hoy) a)',
     'l in (select a.lunes from app.debidas(p_uso, v_org, p_vehiculo, v_hoy) a)');
-  perform pg_temp.parche(v_f, 'from app.frecuencias_atrasadas(v_org, p_vehiculo, greatest(v_hoy, v_lunes[cardinality(v_lunes)])) a',
-    'from app.debidas(p_uso, v_org, p_vehiculo, greatest(v_hoy, v_lunes[cardinality(v_lunes)])) a');
+  perform pg_temp.parche(v_f, 'from app.frecuencias_atrasadas(v_org, p_vehiculo, v_hoy, greatest(v_hoy, v_lunes[cardinality(v_lunes)])) a',
+    'from app.debidas(p_uso, v_org, p_vehiculo, v_hoy, greatest(v_hoy, v_lunes[cardinality(v_lunes)])) a');
   perform pg_temp.parche(v_f, 'la frecuencia se paga en orden, desde la semana más antigua'', v_placa, v_i, v_g',
     '% se paga en orden, desde la semana más antigua'', v_placa, v_i, v_g, case when p_uso = ''derecho_trabajo'' then ''el derecho al trabajo'' else ''la frecuencia'' end');
   perform pg_temp.parche(v_f, 'when ''frecuencia_camioneta'' then ''la frecuencia de camionetas'' else',
@@ -479,8 +481,8 @@ begin
     'sv as materialized (select * from app.semanas_vendibles(v_org, v_cobra, v_hoy) x
         where case v_cobra when ''derecho_trabajo'' then app.es_derecho(v_org, v_veh.id, x.lunes)
                            when ''hoja'' then not app.es_derecho(v_org, v_veh.id, x.lunes) else true end),');
-  perform pg_temp.parche(v_f, 'app.frecuencias_atrasadas(v_org, v_veh.id, (select max(sv.lunes) from sv) + 7) where v_cobra <> ''hoja''',
-    'app.debidas(v_cobra, v_org, v_veh.id, (select max(x.lunes) from app.semanas_vendibles(v_org, v_cobra, v_hoy) x) + 7) where v_cobra <> ''hoja''');
+  perform pg_temp.parche(v_f, 'app.frecuencias_atrasadas(v_org, v_veh.id, v_hoy, (select max(sv.lunes) from sv) + 7) where v_cobra <> ''hoja''',
+    'app.debidas(v_cobra, v_org, v_veh.id, v_hoy, (select max(x.lunes) from app.semanas_vendibles(v_org, v_cobra, v_hoy) x) + 7) where v_cobra <> ''hoja''');
   perform pg_temp.parche(v_f, 'if v_cobra <> ''hoja'' and coalesce(v_sin_datos, v_revisar) is null then',
     'if v_cobra = ''derecho_trabajo'' or v_cobra <> ''hoja'' and coalesce(v_sin_datos, v_revisar) is null then');
   perform pg_temp.parche(v_f, 'return app.cobro_vehiculo_habitual(',

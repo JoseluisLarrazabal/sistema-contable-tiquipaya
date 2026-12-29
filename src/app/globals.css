@@ -1183,7 +1183,7 @@ h3.arq-cap { padding-inline: 0; }
 .kdx .rep-tbl tbody th { text-align: left; font-weight: 600; color: var(--color-ink); }
 .kdx .rep-tbl tbody th.num { text-align: right; font-family: var(--font-num); }
 .kdx .rep-tbl td, .kdx .rep-tbl tbody th { vertical-align: top; }
-.kdx-sin_comprar .kdx-estado { font-weight: 700; color: var(--color-danger); }
+.kdx-sin_comprar .kdx-estado, .kdx-derecho_debe .kdx-estado { font-weight: 700; color: var(--color-danger); }
 .kdx-por_venir, .kdx-fuera, .kdx-cubierta { color: var(--color-ink-mute); }
 .kdx-usuario { overflow-wrap: anywhere; }
 .kdx-semanas, .kdx-nota { min-width: 16ch; }
@@ -1213,7 +1213,7 @@ h3.arq-cap { padding-inline: 0; }
   .kdx-niv { font-size: 8.5pt; border: 1pt solid #000; }
   .kdx-resumen, .kdx-niveladas caption { font-size: 8.5pt; }
   .kdx .etq { background: none; border: 0; padding: 0; font-size: 8.5pt; }
-  .kdx-sin_comprar .kdx-estado { text-decoration: underline; }
+  .kdx-sin_comprar .kdx-estado, .kdx-derecho_debe .kdx-estado { text-decoration: underline; }
 }
 
 /* Bitácora (AUD-01): cada cambio es una ficha que se lee de arriba abajo. */

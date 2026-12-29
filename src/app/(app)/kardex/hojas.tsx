@@ -46,6 +46,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
   const que = hoja ? "hojas de ruta" : k.cobra === "frecuencia_semanal" ? "frecuencias semanales" : k.cobra === "frecuencia_camioneta" ? "frecuencias de camionetas" : "la frecuencia anual";
   const u = unidadDe(k.cobra);
   const r = k.resumen;
+  const derecho = k.semanas.filter((s) => s.estado === "derecho" || s.estado === "derecho_debe").length;
   return (
     <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
       <Cabecera c={c} titulo={`Kardex de ${que} · gestión ${k.gestion}`} lineas={[
@@ -58,6 +59,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
           <p className="kdx-resumen">
             <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · {!!r.regularizadas && <><b>{r.regularizadas}</b> nivelada{r.regularizadas === 1 ? "" : "s"} · </>}<b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
             {!!r.cubiertas && <> · <b>{r.cubiertas}</b> que no se deben (del sistema anterior, niveladas o sobre el mínimo)</>}
+            {derecho > 0 && <> · <b>{derecho}</b> con derecho al trabajo</>}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
             {r.anuladas > 0 && <> · <b>{r.anuladas}</b> anuladas, que no cuentan</>}

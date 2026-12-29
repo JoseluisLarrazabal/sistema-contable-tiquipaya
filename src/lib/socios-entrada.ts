@@ -49,6 +49,9 @@ export function fecha(f: FormData, k: string, hoy = hoyIso()): string | null {
   return v;
 }
 
+// El derecho al trabajo puede empezar más adelante: hasta dos meses (la base lo exige igual).
+export const maxDesdeDerecho = () => hoyIso(new Date(Date.now() + 60 * 86_400_000));
+
 export function placa(f: FormData, k: string): string {
   const v = texto(f, k, "Placa", 12, true)!;
   if (!/^[A-Za-z0-9][A-Za-z0-9 -]*$/.test(v) || v.replace(/[^A-Za-z0-9]/g, "").length < 3) throw new Invalida("Placa: usa letras y números (mínimo 3).");

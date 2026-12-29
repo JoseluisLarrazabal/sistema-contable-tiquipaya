@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Linea } from "./campos";
 import type { Ahorrado, Movimiento } from "../ahorros/acciones";
+import { hoyIso } from "@/lib/fechas";
 import { UUID } from "@/lib/socios-entrada";
 
 export const idValido = (id: string) => (UUID.test(id) ? id : notFound());
@@ -70,6 +71,13 @@ export async function nombrePersona(id: string): Promise<{ id: string; texto: st
 export async function autorizacionHojas(id: string): Promise<{ motivo: string } | null> {
   const sb = await crearCliente();
   return (ok(await sb.rpc("cobro_vehiculo", { p_vehiculo: id })) as { autorizacion?: { motivo: string } }).autorizacion ?? null;
+}
+
+// La marca de derecho al trabajo que rige hoy o va a regir (sin hasta: sigue). null: paga hoja de ruta.
+export async function derechoTrabajo(id: string): Promise<{ desde: string; hasta: string | null; motivo: string; motivo_fin: string | null } | null> {
+  const sb = await crearCliente();
+  const marcas = (ok(await sb.from("v_derecho_trabajo").select("desde,hasta,motivo,motivo_fin").eq("vehiculo_id", id).order("desde", { ascending: false })) ?? []) as { desde: string; hasta: string | null; motivo: string; motivo_fin: string | null }[];
+  return marcas.find((m) => m.hasta === null || (m.hasta > hoyIso() && m.hasta > m.desde)) ?? null;
 }
 
 // Hojas previas de un vehículo (v_hojas_previas: las ven ADM, CON, VEN y FIS; AUX recibe vacío).

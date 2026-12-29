@@ -636,6 +636,33 @@ where o.nombre = 'SMTT (desarrollo)'
     reset role;
   end if;
 
+  -- Derecho al trabajo: DEMO-V12 paga cada semana a Bolsa Común en lugar de la hoja de ruta.
+  if exists (select 1 from app.concepto where org_id = v_org and uso = 'derecho_trabajo') then
+    raise notice 'el derecho al trabajo de demostración ya existe';
+  else
+    v_hoy := app.hoy(v_org);
+    v_anio := extract(year from v_hoy)::int;
+    select p.id into v_plan from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde is not null order by p.vigente_desde desc limit 1;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.guardar_cuenta(v_plan, '404', 'Derecho al trabajo', 'acreedora', 'ingreso', true, false, 'BOB', null)
+    where not exists (select 1 from app.cuenta x where x.org_id = v_org and x.plan_id = v_plan and x.codigo = '404');
+    perform public.guardar_centro_costo('DEMO-BC', 'Bolsa Común', make_date(v_anio, 1, 1))
+    where not exists (select 1 from app.centro_costo c where c.org_id = v_org and c.codigo = 'DEMO-BC');
+    perform public.configurar_serie('DT', 'Derecho al trabajo', 0)
+    where not exists (select 1 from app.serie where org_id = v_org and codigo = 'DT');
+    perform public.guardar_concepto('DERECHO', 'Derecho al trabajo', 'ingreso_libre', 'DT', 'DEMO-BC', false, true, false, '{ADM,CON,AUX}');
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    perform public.guardar_tarifa('DERECHO', make_date(v_anio, 1, 1), 60); -- importe ficticio, el mismo de la regla
+    perform public.guardar_regla_simple('DERECHO', '404', false, true, null, make_date(v_anio, 1, 1));
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    perform public.fijar_uso_concepto('derecho_trabajo', 'DERECHO');
+    perform public.registrar_vehiculo_derecho(p_codigo => 'DEMO-V12', p_modalidad => 'hoja_ruta',
+      p_linea_id => (select id from app.linea where org_id = v_org and codigo = 'L101'), p_placa => '4412DTR',
+      p_titular_id => (select id from app.persona where org_id = v_org and codigo = 'DEMO-08'), p_motivo => 'Carta de la demostración (ficticia)');
+    reset role;
+  end if;
+
   -- Lo anterior a crear la organización no se debe. Una práctica sembrada con la gestión ya empezada la cuenta desde su primer día, como producción.
   -- Va al final: las marcas «recibo del sistema anterior» de arriba exigen que la gestión sea anterior al sistema.
   update app.org o set created_at = i.ini::timestamp at time zone o.zona_horaria

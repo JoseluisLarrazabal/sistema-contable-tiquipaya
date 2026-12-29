@@ -11,10 +11,10 @@ export function cobroAEnviar(fase: "edicion" | "pendiente", guardado: EnvioCobro
 }
 
 // Varias semanas de frecuencia salen en un solo recibo: una sola línea, con las semanas y el total.
-export function lineaDeFrecuencias(lunes: string[], semanas: Semana[]): string {
+export function lineaDeFrecuencias(lunes: string[], semanas: Semana[], que = "Frecuencia"): string {
   const elegidas = lunes.map((l) => semanas.find((x) => x.lunes === l)).filter((s) => s !== undefined);
   const lista = elegidas.length === lunes.length ? `: ${listaSemanas(elegidas, gestionBase(semanas))}` : ""; // tras releer puede faltar alguna
-  return `Frecuencia · ${lunes.length} semanas${lista}`;
+  return `${que} · ${lunes.length} semanas${lista}`;
 }
 
 const porGestion = (semanas: Semana[], base: number | undefined) => [...new Set(semanas.map((s) => s.gestion))]
@@ -22,11 +22,11 @@ const porGestion = (semanas: Semana[], base: number | undefined) => [...new Set(
 
 // Detalle de un cobro de frecuencia, en centavos: las atrasadas, una línea por gestión (cada una a su precio), y las demás juntas.
 // total: lo que se cobra; otro: el precio escrito a mano, que vale para todas.
-export function lineasDeFrecuencias(lunes: string[], semanas: Semana[], total: number, otro?: number | null): { t: string; v: number }[] {
+export function lineasDeFrecuencias(lunes: string[], semanas: Semana[], total: number, otro?: number | null, que = "Frecuencia"): { t: string; v: number }[] {
   if (lunes.length === 0) return [];
   const base = gestionBase(semanas);
   const elegidas = lunes.map((l) => semanas.find((x) => x.lunes === l)).filter((s) => s !== undefined);
-  if (elegidas.length !== lunes.length) return [{ t: lineaDeFrecuencias(lunes, semanas), v: total }]; // tras releer puede faltar alguna
+  if (elegidas.length !== lunes.length) return [{ t: lineaDeFrecuencias(lunes, semanas, que), v: total }]; // tras releer puede faltar alguna
   const conPrecio = elegidas.filter((s) => s.precio != null);
   const sin = elegidas.length - conPrecio.length;
   const normal = sin ? Math.round((total - conPrecio.reduce((a, s) => a + (otro ?? s.precio!), 0)) / sin) : 0;
@@ -38,8 +38,8 @@ export function lineasDeFrecuencias(lunes: string[], semanas: Semana[], total: n
       const ss = debidas.filter((s) => s.gestion === g);
       return { t: `${ss.length === 1 ? "Semana atrasada" : `${ss.length} semanas atrasadas`}${g !== base ? ` de ${g}` : ""}: ${rangoDeSemanas(ss)}`, v: vale(ss) };
     }),
-    ...(resto.length === 1 ? [{ t: `Frecuencia semana ${resto[0].semana}${resto[0].gestion !== base ? ` de ${resto[0].gestion}` : ""}`, v: vale(resto) }]
-      : resto.length ? [{ t: lineaDeFrecuencias(resto.map((s) => s.lunes), semanas), v: vale(resto) }] : []),
+    ...(resto.length === 1 ? [{ t: `${que} semana ${resto[0].semana}${resto[0].gestion !== base ? ` de ${resto[0].gestion}` : ""}`, v: vale(resto) }]
+      : resto.length ? [{ t: lineaDeFrecuencias(resto.map((s) => s.lunes), semanas, que), v: vale(resto) }] : []),
   ];
 }
 
@@ -70,7 +70,7 @@ export function lineasDeEnvio(e: EnvioCobro, semanas: Semana[]): { t: string; v:
       const unidad = hojas ? Math.round((aCentavos(e.total) - atraso - (e.ahorro ? aCentavos(e.ahorro) : 0)) / hojas) : 0;
       return lineasDeHojas(e.lunes, semanas, unidad, e.atraso);
     }
-    case "frecuencia_semanal": return lineasDeFrecuencias(e.lunes, semanas, aCentavos(e.total), e.precio === undefined ? null : aCentavos(e.precio));
+    case "frecuencia_semanal": return lineasDeFrecuencias(e.lunes, semanas, aCentavos(e.total), e.precio === undefined ? null : aCentavos(e.precio), e.derecho ? "Derecho al trabajo" : undefined);
     case "frecuencia_anual": return [{ t: `Frecuencia anual ${e.gestion}`, v: aCentavos(e.total) }];
     case "nivelacion": return [{ t: `${tituloNivelacion(e.gestion, base)}${e.cantidad ? ` · ${cuantas(e.cantidad, e.unidad ?? "hojas")}` : ""}`, v: aCentavos(e.total) }];
   }
