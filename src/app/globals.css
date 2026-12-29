@@ -208,6 +208,11 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .legend .l-debe { border-bottom-width: 3px; }
 .weeks-empty { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 170px; color: var(--color-ink-mute); text-align: center; }
 .weeks-box .err { margin-top: 10px; }
+.semanas-cuenta { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.semanas-cuenta > div { flex: 1 1 150px; padding: 8px 12px; border: 1px solid var(--color-ink); border-radius: var(--radius-card); background: var(--color-surface); }
+.semanas-cuenta dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.semanas-cuenta dd { margin: 0; font: 600 26px/1.2 var(--font-num); }
+.semanas-cuenta dd.nota { font: 400 var(--text-sm)/1.35 var(--font-ui); color: var(--color-ink-soft); }
 .sec-head .hint { margin: 0; }
 
 /* últimos cobros */
@@ -928,6 +933,10 @@ h3.arq-cap { padding-inline: 0; }
 .chk { display: flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 500; }
 .chk input { width: 20px; height: 20px; accent-color: var(--color-ink); }
 .fr { max-width: 1000px; }
+.fr-filtro { margin: 0 0 12px; }
+.fr-filtro .btn { display: inline-flex; align-items: center; min-height: 44px; }
+.fr-filtro .btn[aria-current="page"] { background: var(--color-accent-weak); border-width: 2px; font-weight: 700; }
+.fr-total { margin-top: 8px; }
 .fr-buscar { max-width: 420px; margin-bottom: 12px; }
 .fr-fila { cursor: pointer; }
 .fr-fila:hover { background: var(--color-accent-weak); }

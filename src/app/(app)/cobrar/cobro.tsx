@@ -13,7 +13,7 @@ import { MesesCamioneta } from "./meses";
 import { gestionBase, alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineasDeEnvio, lineasDeFrecuencias, lineasDeHojas, tituloNivelacion } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
-import { anualElegida, cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
+import { anualElegida, cuantas, cuentaDeSemanas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import { escribe, type Rol } from "@/lib/menu";
 import { ayudaAhorro, campoAhorro, habitualPropuesto, porSemana, semanasDeAhorro, textoAhorro } from "@/lib/ahorro-habitual";
 import { guardarHabitual } from "../ahorros/habitual/acciones";
@@ -579,6 +579,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
         {papel && datos?.titular && datos.titular !== elegida?.nombre && (
           <div className="niv" role="status"><Icono nombre="circle-alert" /><div><span>En la fecha del recibo el titular era <b>{datos.titular}</b>: el recibo sale a su nombre.</span></div></div>
         )}
+        {carga === "ok" && !motivoNo && datos && !anual && gestion && <Cuenta datos={datos} gestion={gestion} />}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
             <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || carga === "permiso" || motivoNo ? "alert" : "status"}>
@@ -775,6 +776,28 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={alAnular} />}
       {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} ajuste={ajuste} />}
     </>
+  );
+}
+
+// Pagadas, las que debe y el mínimo de la gestión mostrada. Con solo derecho al trabajo no hay mínimo.
+function Cuenta({ datos, gestion }: { datos: DatosCobro; gestion: number }) {
+  const c = cuentaDeSemanas(datos, gestion);
+  const hoja = datos.cuenta; // solo vehículos de hoja de ruta
+  return (
+    <dl className="semanas-cuenta" aria-label={`Resumen de ${gestion}`}>
+      <div><dt>Semanas pagadas</dt><dd>{c.pagadas}</dd></div>
+      <div><dt>Semanas que debe</dt><dd>{c.debe}</dd>
+        {hoja?.desde_semana && <dd className="nota">Cuenta desde la semana {hoja.desde_semana}, cuando entró.</dd>}
+        {c.anteriores > 0 && <dd className="nota">Además, {c.anteriores} de gestiones anteriores.</dd>}
+      </div>
+      {!!hoja?.minimo && (
+        <div><dt>Mínimo para nivelación</dt><dd>{hoja.minimo}</dd>
+          <dd className="nota">{hoja.faltan ? `${hoja.faltan === 1 ? "Le falta" : "Le faltan"} ${hoja.faltan}.` : "Ya lo cumple."}
+            {!!hoja.faltan && hoja.reducido && ` Debe más de ${hoja.reducido.margen}. Baja a ${hoja.reducido.minimo} si paga ${hoja.reducido.paga}.`}</dd>
+        </div>
+      )}
+      {(datos.cobra === "frecuencia_semanal" || datos.cobra === "frecuencia_camioneta") && <div><dt>Debe tener las</dt><dd>52</dd></div>}
+    </dl>
   );
 }
 

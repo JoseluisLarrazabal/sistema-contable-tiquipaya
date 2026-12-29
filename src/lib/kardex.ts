@@ -84,7 +84,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Param = string | string[] | undefined;
 const uno = (v: Param) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 
-export type Entrada = { vista: Vista; vehiculo?: string; gestion?: number; linea?: string; modalidad?: string; corte?: string; requisito?: RequisitoPago; errores: string[] };
+export type Entrada = { vista: Vista; vehiculo?: string; gestion?: number; linea?: string; modalidad?: string; corte?: string; requisito?: RequisitoPago; pendientes?: "hojas" | "frecuencias"; errores: string[] };
 
 // Todo lo que llega por la URL: lo que no sirve se descarta con un mensaje y no viaja a la base (que igual lo vuelve a validar).
 export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
@@ -118,17 +118,20 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
     else corte = c;
   }
   let requisito: RequisitoPago | undefined;
+  // «Falta pagar» reúne las hojas de ruta y las frecuencias (por fechas) con la cuota y el Pro-Canastón (por gestión).
+  let pendientes: Entrada["pendientes"];
   if (vista === "cuota") {
-    const r = uno(sp.r) ?? "cuota_sindical";
-    if (esRequisitoPago(r)) requisito = r;
-    else errores.push("Elige la cuota sindical o el Pro-Canastón.");
+    const r = uno(sp.r) ?? "hojas";
+    if (r === "hojas" || r === "frecuencias") pendientes = r;
+    else if (esRequisitoPago(r)) requisito = r;
+    else errores.push("Elige qué no pagaron.");
   }
-  return { vista, vehiculo, gestion, linea, modalidad, corte, ...(requisito && { requisito }), errores };
+  return { vista, vehiculo, gestion, linea, modalidad, corte, ...(requisito && { requisito }), ...(pendientes && { pendientes }), errores };
 }
 
 function consulta(e: Omit<Entrada, "errores">): string {
   const q = new URLSearchParams({ t: e.vista });
-  for (const [k, v] of [["v", e.vehiculo], ["g", e.gestion], ["linea", e.linea], ["modalidad", e.modalidad], ["corte", e.corte], ["r", e.requisito]] as const) if (v !== undefined) q.set(k, String(v));
+  for (const [k, v] of [["v", e.vehiculo], ["g", e.gestion], ["linea", e.linea], ["modalidad", e.modalidad], ["corte", e.corte], ["r", e.requisito ?? e.pendientes]] as const) if (v !== undefined) q.set(k, String(v));
   return q.toString();
 }
 export const rutaKardex = (e: Omit<Entrada, "errores">) => `/kardex?${consulta(e)}`;

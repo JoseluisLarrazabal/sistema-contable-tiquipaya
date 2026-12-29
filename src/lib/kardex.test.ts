@@ -88,7 +88,10 @@ test("fraseNivelacion: la volqueta habla del año y la gestión por revisar no p
 });
 
 test("la vista de quién falta pagar: requisito por defecto y solo los dos que se cobran", () => {
-  const e = leerEntrada({ t: "cuota", linea: ID, corte: HOY }, HOY);
+  assert.equal(leerEntrada({ t: "cuota" }, HOY).pendientes, "hojas"); // por omisión
+  assert.equal(leerEntrada({ t: "cuota", r: "frecuencias" }, HOY).pendientes, "frecuencias");
+  assert.equal(rutaKardex({ vista: "cuota", pendientes: "frecuencias" }), "/kardex?t=cuota&r=frecuencias");
+  const e = leerEntrada({ t: "cuota", r: "cuota_sindical", linea: ID, corte: HOY }, HOY);
   assert.deepEqual([e.requisito, e.linea, e.corte, e.errores], ["cuota_sindical", undefined, undefined, []]);
   assert.equal(rutaKardex({ vista: "cuota", gestion: 2027, requisito: "pro_canaston" }), "/kardex?t=cuota&g=2027&r=pro_canaston");
   assert.equal(leerEntrada({ t: "cuota", r: "multa" }, HOY).errores.length, 1);

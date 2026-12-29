@@ -11,7 +11,7 @@ import { ETIQUETA_MODALIDAD, UUID } from "@/lib/socios-entrada";
 import { usePapel } from "../caja/contingencia/papel";
 import { Cobro } from "./cobro";
 
-// inicial: viene de la lista de frecuencias pendientes (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear.
+// inicial: viene de la lista «Falta pagar» (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear.
 export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boolean; inicial?: { vehiculo: string; texto: string } }) {
   const [filas, setFilas] = useState<Fila[]>([]);
   const [elegida, setElegida] = useState<Fila | null>(null);
@@ -50,7 +50,7 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
     setElegida(f);
   };
 
-  // Llegada desde la lista de frecuencias (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear. La verdad es la URL de ahora
+  // Llegada desde la lista «Falta pagar» (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear. La verdad es la URL de ahora
   // (se limpia al terminar), no lo que traía la página: así un Atrás no repite la llegada. Con Activity el efecto corre cada vez que se muestra.
   const vehiculoInicial = inicial?.vehiculo, textoInicial = inicial?.texto;
   useEffect(() => {
@@ -98,8 +98,8 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
           <h2 className="sec">Vehículo</h2>
           <div className="sec-lado">
             {papel ? null : ocupado // de la lista se sale a un cobro normal, con fecha de hoy
-              ? <span className="enlace" aria-disabled="true" title="Termina o descarta el cobro pendiente antes de salir a la lista.">Frecuencias pendientes</span>
-              : <Link href="/cobrar/frecuencias" className="enlace">Frecuencias pendientes</Link>}
+              ? <span className="enlace" aria-disabled="true" title="Termina o descarta el cobro pendiente antes de salir a la lista.">Falta pagar: hojas y frecuencias</span>
+              : <Link href="/cobrar/frecuencias" className="enlace">Falta pagar: hojas y frecuencias</Link>}
             <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
           </div>
         </div>

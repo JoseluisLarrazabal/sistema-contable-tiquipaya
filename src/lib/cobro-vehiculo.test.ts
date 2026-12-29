@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
-import { anualElegida, avisoNivelacion, deudaDe, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
+import { anualElegida, avisoNivelacion, cuentaDeSemanas, deudaDe, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
 
 const niv = (o: Record<string, unknown>) => {
   const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
@@ -187,4 +187,16 @@ test("antes de dar de baja se avisa lo que el vehículo debe; al día, nada", ()
   const anual = { debidas: [{ gestion: 2027, estado: "falta" as const, precio: 60000 }], pagadas: [] };
   assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual }), "2026-12-27"), null);
   assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual }), "2026-12-28"), "debe la frecuencia anual de 2027");
+});
+
+test("encima de la rejilla: pagadas, las que debe y las de gestiones anteriores", () => {
+  const s = (semana: number, p: object = {}) => ({ lunes: `l${semana}${JSON.stringify(p)}`, gestion: 2027, semana, actual: false, recibo: null, pagada_el: null, ...p });
+  const semanas = [s(50, { gestion: 2026, debe: true }), s(1, { recibo: "FR 1" }), s(2, { debe: true }), s(3, { orden: true, actual: true }), s(4, { orden: true })];
+  assert.deepEqual(cuentaDeSemanas(leerDatosCobro({ cobra: "frecuencia_semanal", semanas }), 2027), { pagadas: 1, debe: 2, anteriores: 1 });
+  // En hoja de ruta manda la base: la rejilla también ofrece semanas anteriores al alta.
+  const hoja = leerDatosCobro({ cobra: "hoja", semanas: [s(1), s(2, { recibo: "HR 1" })], cuenta: { gestion: 2027, debe: 0, pagadas: 3, anteriores: 8 } });
+  assert.deepEqual(cuentaDeSemanas(hoja, 2027), { pagadas: 3, debe: 0, anteriores: 8 });
+  // Derecho al trabajo: hojas y derecho los cuenta la base; las de derecho pagadas salen de la rejilla.
+  const derecho = leerDatosCobro({ cobra: "derecho_trabajo", semanas: [s(11, { recibo: "OI 1" }), s(12, { debe: true })], cuenta: { gestion: 2027, debe: 10, derecho: 1, pagadas: 2 } });
+  assert.deepEqual(cuentaDeSemanas(derecho, 2027), { pagadas: 3, debe: 11, anteriores: 0 });
 });
