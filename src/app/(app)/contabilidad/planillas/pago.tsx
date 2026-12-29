@@ -4,13 +4,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { unstable_rethrow, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { almacenDeSesion } from "@/lib/envio-pendiente";
 import { aCentavos, formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
 import { PAGO_VACIO, textoMonto, validarPago, type EntradaPago } from "@/lib/obligaciones-entrada";
-import { CABE, EN_CUENTAS, entradaDePago, llavePago, pagarATodos, porGrupos, soloDeCuentas, type ResultadoPago } from "@/lib/planilla-pago";
+import { CABE, EN_CUENTAS, entradaDePago, llavePago, pagarATodos, porGrupos, seguirSaldo, soloDeCuentas, type ResultadoPago } from "@/lib/planilla-pago";
 import type { ResultadoLinea } from "@/lib/planilla";
 import { consultarPago, registrarPago, type Doc } from "../../cuentas/acciones";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
@@ -57,7 +57,7 @@ export function PagarPersona({ obligacion, nombre, saldo, cajas, usuario, bloque
   const [visto, setVisto] = useState(debe);
   if (debe !== visto) {
     setVisto(debe);
-    if (fase === "edicion" && !ajeno) envio.setF((a) => ({ ...a, importe: textoMonto(debe) }));
+    if (fase === "edicion" && !ajeno) envio.setF((a) => { const importe = seguirSaldo(a.importe, visto, debe); return importe === a.importe ? a : { ...a, importe }; });
   }
   if (debe <= 0 && fase === "edicion" && !envio.falla) return null;
 
@@ -72,7 +72,7 @@ export function PagarPersona({ obligacion, nombre, saldo, cajas, usuario, bloque
         {fase === "hecho" && doc ? (
           <div role="status" className="cta-hecho">
             <p className={doc.anulado ? "ok-pagina avisomsg" : "ok-pagina okmsg"}><Icono nombre={doc.anulado ? "triangle-alert" : "check"} /><span>{doc.anulado
-              ? `El pago ${numero(doc)} está anulado: la deuda no bajó.` : `Pago registrado: ${numero(doc)}, ${formatearBs(aCentavos(doc.importe))}.`}</span></p>
+              ? `El pago ${numero(doc)} está anulado: la deuda no bajó.` : `Pago registrado: ${numero(doc)}. La deuda baja ${formatearBs(aCentavos(doc.importe))}.`}</span></p>
             {!doc.anulado && (
               <div className="rep-acciones">
                 {doc.operacion_id && <button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id!)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : <><Icono nombre="receipt-text" />Imprimir recibo</>}</button>}
@@ -180,12 +180,11 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
     try {
       const r = await pagarATodos<Doc>({
         pagos, usuario, almacen: almacenDeSesion(), nuevaClave: () => crypto.randomUUID(), alAvanzar: (n) => setAvance(`${n + 1} de ${pagos.length}`),
-        // redirect() por sesión vencida no es un corte de red: Next debe navegar.
-        registrar: async (clave, e) => { try { return await registrarPago(clave, e); } catch (x) { unstable_rethrow(x); throw x; } },
-        consultar: async (clave) => { try { return await consultarPago(clave); } catch (x) { unstable_rethrow(x); throw x; } },
+        registrar: registrarPago, consultar: consultarPago,
       });
       setResultados(r);
-      if (r.some((x) => x.estado !== "pagado")) router.refresh(); // lo rechazado no revalida: saldos y cajas al día
+      // Lo rechazado no revalida: se relee. Sin sesión no: la recarga manda a /entrar y se pierde este resumen.
+      if (r.some((x) => x.estado !== "pagado") && !r.some((x) => x.estado !== "pagado" && x.sesion)) router.refresh();
     } finally {
       setTanda((t) => t + 1); // las fichas vuelven a leer lo guardado: lo que el lote resolvió ya no queda en duda
       enVuelo.current = false;
@@ -195,7 +194,9 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
 
   const pagados = (resultados ?? []).filter((x): x is Hecho => x.estado === "pagado");
   const resto = (resultados ?? []).filter((x) => x.estado !== "pagado");
-  const boletas = pagados.flatMap((x) => lineas.filter((l) => l.obligacion === x.obligacion).map((l) => ({ id: l.trabajador, r: l.r })));
+  // Un envío anterior por una parte: cuenta lo que se debe hoy (el saldo de la foto del lote puede ser ya el de después).
+  const queda = (x: Hecho) => (x.antes ? aCentavos(lineas.find((l) => l.obligacion === x.obligacion)?.saldo ?? 0) : 0);
+  const boletas = pagados.filter((x) => !queda(x)).flatMap((x) => lineas.filter((l) => l.obligacion === x.obligacion).map((l) => ({ id: l.trabajador, r: l.r })));
   const operaciones = pagados.flatMap((x) => (x.doc.operacion_id ? [x.doc.operacion_id] : []));
   const suma = pagados.reduce((s, x) => s + aCentavos(x.doc.importe), 0);
 
@@ -205,8 +206,8 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
       {resultados && (
         <div className="caja" ref={panel} tabIndex={-1} aria-label="Resultado de los pagos" role="region">
           <div className="cta-hecho">
-            {pagados.length > 0 && <p className="ok-pagina okmsg"><Icono nombre="check" /><span>{pagados.length === 1 ? "1 pago registrado" : `${pagados.length} pagos registrados`} por {formatearBs(suma)}.</span></p>}
-            {pagados.length > 0 && <ul className="arq-anul">{pagados.map((x) => <li key={x.obligacion}>{x.nombre}: {numero(x.doc)}, {formatearBs(aCentavos(x.doc.importe))}{x.antes && " (ya estaba registrado; no se pagó otra vez)"}</li>)}</ul>}
+            {pagados.length > 0 && <p className="ok-pagina okmsg"><Icono nombre="check" /><span>{pagados.length === 1 ? "1 pago registrado. La deuda baja" : `${pagados.length} pagos registrados. Las deudas bajan`} {formatearBs(suma)}.</span></p>}
+            {pagados.length > 0 && <ul className="arq-anul">{pagados.map((x) => <li key={x.obligacion}>{x.nombre}: {numero(x.doc)}, la deuda baja {formatearBs(aCentavos(x.doc.importe))}{x.antes && " (ya estaba registrado; no se pagó otra vez)"}{queda(x) > 0 && `; queda por pagar ${formatearBs(queda(x))}`}</li>)}</ul>}
             {resto.length > 0 && (
               <div role="alert">
                 <p className="err"><Icono nombre="circle-alert" />{resto.length === 1 ? "1 pago no se confirmó:" : `${resto.length} pagos no se confirmaron:`}</p>
@@ -218,7 +219,7 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
                 {porGrupos(operaciones).map((g, i, todos) => (
                   <button key={g[0]} type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(g)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : <><Icono nombre="receipt-text" />{todos.length > 1 ? `Imprimir recibos ${i * 60 + 1} a ${i * 60 + g.length}` : g.length === 1 ? "Imprimir el recibo" : `Imprimir los ${g.length} recibos`}</>}</button>
                 ))}
-                <ImprimirBoletas boletas={boletas} texto={boletas.length === 1 ? "Imprimir su boleta" : `Imprimir las ${boletas.length} boletas pagadas`} {...cabecera} />
+                {boletas.length > 0 && <ImprimirBoletas boletas={boletas} texto={boletas.length === 1 ? "Imprimir la boleta pagada" : `Imprimir las ${boletas.length} boletas pagadas`} {...cabecera} />}
               </div>
             )}
             <p className="err" role="alert">{imp.error}</p>

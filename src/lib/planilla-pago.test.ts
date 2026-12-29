@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { entradaDePago, llavePago, pagarATodos, porGrupos, soloDeCuentas, type DocPago, type PorPagar } from "./planilla-pago.ts";
+import { entradaDePago, llavePago, pagarATodos, porGrupos, seguirSaldo, soloDeCuentas, type DocPago, type PorPagar } from "./planilla-pago.ts";
 import { validarPago, type EntradaPago } from "./obligaciones-entrada.ts";
 import { guardarPendiente, type Almacen } from "./envio-pendiente.ts";
 
@@ -106,6 +106,25 @@ test("sin sesión no se sigue probando con los demás", async () => {
   assert.deepEqual(r.map((x) => x.estado), ["pagado", "fallo", "sin_intentar"]);
   assert.equal(db.envios.length, 2);
   assert.deepEqual(avance, [0, 1, 2]);
+});
+
+test("el importe propuesto sigue al saldo; lo escrito a mano y lo ya pagado no se tocan", () => {
+  assert.equal(seguirSaldo("2500,00", 250000, 180050), "1800,50");
+  assert.equal(seguirSaldo("100,00", 250000, 180050), "100,00");
+  assert.equal(seguirSaldo("2500,00", 250000, 0), "2500,00");
+});
+
+test("se marca dónde venció la sesión, también en la última persona y al consultar", async () => {
+  const ultimo = await pagarATodos({ pagos: pagos(gente), usuario: "u", almacen: almacen(), ...base({ [ID(3)]: "sesion" }) });
+  assert.deepEqual(ultimo.map((x) => x.estado !== "pagado" && x.sesion), [false, false, true]);
+  const rechazo = await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: almacen(), ...base({ [ID(1)]: "saldo insuficiente" }) });
+  assert.equal(rechazo[0].estado !== "pagado" && rechazo[0].sesion, undefined);
+  const consultar = async () => ({ ok: false as const, motivo: "sesion" });
+  const a = almacen(), db = base({ [ID(1)]: "servicio" });
+  const r = await pagarATodos({ pagos: pagos(gente.slice(0, 2)), usuario: "u", almacen: a, ...db, consultar });
+  assert.deepEqual(r.map((x) => [x.estado, x.estado !== "pagado" && x.sesion]), [["sin_saber", true], ["sin_intentar", undefined]]);
+  const luego = await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db, consultar });
+  assert.equal(luego[0].estado !== "pagado" && luego[0].sesion, true);
 });
 
 test("la misma clave devuelve un recibo ya anulado: no cuenta como pagado", async () => {
