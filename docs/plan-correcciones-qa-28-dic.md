@@ -86,6 +86,12 @@ Hoy todo se calcula por persona. En producción no hay ningún ahorro registrado
 2. «Imprimir stock», en hoja carta.
 3. «Ingresos y egresos» admite varias cajas a la vez, en pantalla, impreso y en Excel.
 
+### Cómo quedó
+
+- Stock: sin fechas, el de hoy; con una sola, ese día. Inicial + entró − salió = final. Lo registrado y anulado dentro del rango no cuenta; anular en el rango algo anterior entra como entrada o salida (no hay columna aparte). Un ajuste de valor mueve solo el valor.
+- Las cajas se marcan con casillas (ninguna: todas); vale también para REP-01 a REP-03, que comparten el formulario. Entre cajas elegidas lo entregado se compensa; con una sola caja de cada moneda se sigue mostrando lo que entregó y recibió.
+- Límite: la lista de movimientos de un artículo sigue mostrando como máximo 200, ahora dentro del rango. El resumen no tiene ese tope.
+
 ## F. Impresión en Windows
 
 El recibo no declara el tamaño del papel y usa el que tenga elegido Chrome. En Windows, si ahí dice Carta, la página se arma en carta y el controlador la reduce al rollo: sale a un tercio. En Linux la cola solo tiene papel de rollo y por eso salió bien.

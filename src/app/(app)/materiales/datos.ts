@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
 export type Material = { codigo: string; nombre: string; activo: boolean; precio: number | null; cantidad: number; valor: number; cuenta: string; minimo: number | null; unidad: string };
+export type MaterialPeriodo = { codigo: string; nombre: string; activo: boolean; unidad: string; inicial: number; inicial_valor: number;
+  entro: number; entro_valor: number; salio: number; salio_valor: number; final: number; final_valor: number };
 // Las mismas que admite app.existencia.unidad.
 export const UNIDADES = ["Unidad", "Pieza", "Par", "Juego", "Docena", "Paquete", "Caja", "Rollo", "Metro", "Litro", "Kilo"];
 export type Movimiento = {

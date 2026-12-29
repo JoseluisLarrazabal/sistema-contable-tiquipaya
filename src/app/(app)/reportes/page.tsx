@@ -6,7 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { atajos, CLAVES, esClave, REPORTES, validarPeriodo, type ClaveReporte } from "@/lib/reportes";
+import { atajos, CLAVES, esClave, REPORTES, textoCajas, validarPeriodo, type ClaveReporte } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
@@ -15,7 +15,9 @@ import { HojaCaja, HojaIngresosDocumento, HojaNivelaciones, HojaResumenIngresos 
 
 export const metadata = { title: "Reportes" };
 
-const ruta = (r: ClaveReporte, desde?: string, hasta?: string, caja?: string) => `/reportes?${new URLSearchParams({ r, ...(desde && { desde }), ...(hasta && { hasta }), ...(caja && { caja }) })}`;
+// «caja» va repetida en la URL; sin ninguna son todas.
+const parametros = (base: Record<string, string>, cajas: string[]) => new URLSearchParams([...Object.entries(base), ...cajas.map((c) => ["caja", c])]);
+const ruta = (r: ClaveReporte, desde?: string, hasta?: string, cajas: string[] = []) => `/reportes?${parametros({ r, ...(desde && { desde }), ...(hasta && { hasta }) }, cajas)}`;
 
 // Suspense propio: leer la sesión es E/S sin caché (igual que /caja).
 export default function Page({ searchParams }: PageProps<"/reportes">) {
@@ -39,8 +41,10 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
 
   const supabase = await crearCliente();
   const cajas = await cajasDelReporte(supabase, clave);
-  const caja = cajas.find((c) => c.codigo === uno(sp.caja));
-  const lectura = p.ok ? await leerReporte(supabase, clave, p.desde, p.hasta, caja?.codigo) : null;
+  const pedidas = [sp.caja ?? []].flat();
+  const elegidas = cajas.filter((c) => pedidas.includes(c.codigo));
+  const codigos = elegidas.map((c) => c.codigo);
+  const lectura = p.ok ? await leerReporte(supabase, clave, p.desde, p.hasta, codigos) : null;
   if (lectura && !lectura.ok) {
     if (lectura.codigo === "42501") redirect("/sin-acceso");
     if (lectura.codigo?.startsWith("PGRST30")) redirect("/entrar");
@@ -49,10 +53,10 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
   const desde = p.ok ? p.desde : pedidoDesde ?? "";
   const hasta = p.ok ? p.hasta : pedidoHasta ?? "";
   const cab = p.ok
-    ? { org: ctx.orgNombre, usuario: ctx.nombre, caja: caja?.nombre, desde: p.desde, hasta: p.hasta,
+    ? { org: ctx.orgNombre, usuario: ctx.nombre, caja: textoCajas(elegidas, cajas.length), desde: p.desde, hasta: p.hasta,
         emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
     : null;
-  const excel = p.ok ? `/reportes/excel?${new URLSearchParams({ r: clave, desde: p.desde, hasta: p.hasta, ...(caja && { caja: caja.codigo }) })}` : null;
+  const excel = p.ok ? `/reportes/excel?${parametros({ r: clave, desde: p.desde, hasta: p.hasta }, codigos)}` : null;
 
   return (
     <section className="view rep" aria-labelledby="titulo">
@@ -72,17 +76,14 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
           <label htmlFor="hasta">Hasta</label>
           <FechaTexto id="hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required />
           {cajas.length > 1 && (
-            <>
-              <label htmlFor="caja">Caja</label>
-              <select id="caja" name="caja" className="input" key={`${clave}-${caja?.codigo ?? ""}`} defaultValue={caja?.codigo ?? ""}>
-                <option value="">Todas las cajas</option>
-                {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
-              </select>
-            </>
+            <fieldset className="rep-cajas" key={`${clave}-${codigos.join()}`}>
+              <legend>Cajas <span className="hint">(sin marcar ninguna: todas)</span></legend>
+              {cajas.map((c) => <label key={c.codigo}><input type="checkbox" name="caja" value={c.codigo} defaultChecked={codigos.includes(c.codigo)} />{c.nombre}</label>)}
+            </fieldset>
           )}
           <button type="submit" className="btn btn-primary">Ver</button>
           <span className="rep-atajos">
-            {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, caja?.codigo)}>{a.etiqueta}</Link>)}
+            {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, codigos)}>{a.etiqueta}</Link>)}
           </span>
         </form>
         <p className="hint rep-limite">Hasta {def.maxDias} días por reporte. {def.codigo}.</p>

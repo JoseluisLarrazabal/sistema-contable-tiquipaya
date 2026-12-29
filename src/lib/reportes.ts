@@ -26,7 +26,7 @@ export type Grupo = Cifras & { grupo: string; nombre: string; conceptos: Concept
 export type Ingresos = { desde: string; hasta: string; grupos: Grupo[]; total: Cifras };
 
 export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; anulaciones_previas: number; neto: number; saldo_final: number;
-  entregas_recibidas: number; entregas_hechas: number };
+  entregas_recibidas: number; entregas_hechas: number; entregas: { caja: string; recibidas: number; hechas: number }[] };
 export type Movimiento = { fecha: string; hora: string; caja: string; moneda: "BOB" | "USD"; operacion: string; cliente: string | null; detalle: string | null;
   recibo: string; ingreso: number | null; egreso: number | null; anulado: boolean; anula?: string };
 export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: string; cajas: CajaPeriodo[]; movimientos: Movimiento[] };
@@ -82,7 +82,21 @@ export function sumarCajas(cajas: CajaPeriodo[]): CajaPeriodo | undefined {
 
 export const variasCajas = (r: CajaReporte) => (["BOB", "USD"] as const).some((m) => r.cajas.filter((c) => c.moneda === m).length > 1);
 
-export const soloCaja = (r: CajaReporte, codigo: string): CajaReporte => ({ ...r, cajas: r.cajas.filter((c) => c.codigo === codigo), movimientos: r.movimientos.filter((m) => m.caja === codigo) });
+// El reporte de algunas cajas. Si queda más de una de una moneda, las entregas se cuentan solo entre las elegidas: lo que fue o vino de una
+// que no está es un ingreso o un egreso del reporte. Con una sola, se sigue informando todo lo que entregó y recibió.
+export function soloCajas(r: CajaReporte, codigos: string[]): CajaReporte {
+  const dentro = new Set(codigos);
+  const suma = (e: CajaPeriodo["entregas"], f: "recibidas" | "hechas") => e.reduce((a, x) => a + (dentro.has(x.caja) ? aCentavos(Number(x[f])) : 0), 0) / 100;
+  const elegidas = { ...r, cajas: r.cajas.filter((c) => dentro.has(c.codigo)), movimientos: r.movimientos.filter((m) => dentro.has(m.caja)) };
+  if (!variasCajas(elegidas)) return elegidas;
+  return { ...elegidas, cajas: elegidas.cajas.map((c) => ({ ...c, entregas_recibidas: suma(c.entregas, "recibidas"), entregas_hechas: suma(c.entregas, "hechas") })) };
+}
+
+// Lo que dice la cabecera del reporte. Sin nada elegido son todas; con una sola caja disponible no hace falta decirlo.
+export function textoCajas(elegidas: { nombre: string }[], disponibles: number): string | undefined {
+  if (elegidas.length === 0) return disponibles > 1 ? "Cajas: todas" : undefined;
+  return `${elegidas.length === 1 ? "Caja" : "Cajas"}: ${elegidas.map((c) => c.nombre).join(", ")}`;
+}
 
 // ---- periodo
 const MS_DIA = 86_400_000;

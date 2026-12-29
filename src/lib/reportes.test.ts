@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { atajos, cant, diasInclusive, dinero, mostrarUsd, sumarDias, textoSemanas, validarPeriodo, type CajaReporte } from "./reportes.ts";
+import { atajos, cant, diasInclusive, dinero, mostrarUsd, sumarDias, textoSemanas, validarPeriodo, soloCajas, sumarCajas, textoCajas, type CajaPeriodo, type CajaReporte } from "./reportes.ts";
 
 const HOY = "2026-12-20";
 const ok = (d?: string, h?: string, max = 31) => validarPeriodo(d, h, HOY, max);
@@ -49,10 +49,10 @@ test("cantidades: miles con punto y decimales con coma", () => {
 
 test("columna de dólares", () => {
   const base: CajaReporte = { tipo: "ahorro", desde: HOY, hasta: HOY, movimientos: [], cajas: [
-    { codigo: "AHO", nombre: "Ahorro Bs", moneda: "BOB", saldo_inicial: 5, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 5, entregas_recibidas: 0, entregas_hechas: 0 },
-    { codigo: "AUS", nombre: "Ahorro USD", moneda: "USD", saldo_inicial: 0, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 0, entregas_recibidas: 0, entregas_hechas: 0 }] };
+    { codigo: "AHO", nombre: "Ahorro Bs", moneda: "BOB", saldo_inicial: 5, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 5, entregas_recibidas: 0, entregas_hechas: 0, entregas: [] },
+    { codigo: "AUS", nombre: "Ahorro USD", moneda: "USD", saldo_inicial: 0, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 0, entregas_recibidas: 0, entregas_hechas: 0, entregas: [] }] };
   assert.equal(mostrarUsd(base), false);
-  assert.equal(mostrarUsd({ ...base, cajas: [base.cajas[0], { ...base.cajas[1], saldo_final: 1, entregas_recibidas: 0, entregas_hechas: 0 }] }), true);
+  assert.equal(mostrarUsd({ ...base, cajas: [base.cajas[0], { ...base.cajas[1], saldo_final: 1, entregas_recibidas: 0, entregas_hechas: 0, entregas: [] }] }), true);
   assert.equal(mostrarUsd({ ...base, tipo: "ingresos" }), true);
 });
 
@@ -60,4 +60,32 @@ test("REP-05: las semanas seguidas se juntan, por gestión", () => {
   const s = (gestion: number, ...n: number[]) => n.map((semana) => ({ gestion, semana }));
   assert.equal(textoSemanas([...s(2026, 1, 2, 3, 25), ...s(2027, 1)]), "1-3, 25 de 2026; 1 de 2027");
   assert.equal(textoSemanas(null), "");
+});
+
+// A entrega 100 a B y 40 a C; B y C no se pasan nada.
+const caja = (codigo: string, ingresos: number, egresos: number, entregas: CajaPeriodo["entregas"]): CajaPeriodo => ({ codigo, nombre: codigo, moneda: "BOB",
+  saldo_inicial: 0, ingresos, egresos, anulaciones_previas: 0, neto: ingresos - egresos, saldo_final: ingresos - egresos,
+  entregas_recibidas: entregas.reduce((a, e) => a + e.recibidas, 0), entregas_hechas: entregas.reduce((a, e) => a + e.hechas, 0), entregas });
+const tres: CajaReporte = { tipo: "ingresos", desde: HOY, hasta: HOY, movimientos: [], cajas: [
+  caja("A", 500, 140, [{ caja: "B", recibidas: 0, hechas: 100 }, { caja: "C", recibidas: 0, hechas: 40 }]),
+  caja("B", 100, 0, [{ caja: "A", recibidas: 100, hechas: 0 }]),
+  caja("C", 40, 0, [{ caja: "A", recibidas: 40, hechas: 0 }])] };
+const total = (codigos: string[]) => {
+  const t = sumarCajas(soloCajas(tres, codigos).cajas)!;
+  return [t.ingresos, t.egresos, t.saldo_final];
+};
+
+test("varias cajas: solo se compensa lo entregado entre las elegidas", () => {
+  assert.deepEqual(total(["A", "B", "C"]), [500, 0, 500]);
+  assert.deepEqual(total(["A", "B"]), [500, 40, 460]); // lo que se fue a C sigue siendo un egreso
+  assert.deepEqual(total(["B", "C"]), [140, 0, 140]); // lo que vino de A sigue siendo un ingreso
+  const una = soloCajas(tres, ["A"]).cajas[0];
+  assert.equal(una.entregas_hechas, 140, "con una sola se informa todo lo entregado");
+});
+
+test("la cabecera dice qué cajas entran", () => {
+  assert.equal(textoCajas([], 3), "Cajas: todas");
+  assert.equal(textoCajas([], 1), undefined);
+  assert.equal(textoCajas([{ nombre: "Uno" }], 3), "Caja: Uno");
+  assert.equal(textoCajas([{ nombre: "Uno" }, { nombre: "Dos" }], 3), "Cajas: Uno, Dos");
 });

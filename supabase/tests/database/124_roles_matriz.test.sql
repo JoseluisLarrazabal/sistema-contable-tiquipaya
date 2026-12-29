@@ -26,7 +26,7 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
   ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave conciliacion_banco conciliacion_banco_cerrada extracto_movs obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'errores_sistema listar_usuarios'),
-  ('consulta', 'ADM CON VEN FIS', 'activo_categorias activo_historial activos_fijos ajuste_cambio_configuracion ajustes_cambio depreciaciones inventario_movimientos materiales reporte_activos'),
+  ('consulta', 'ADM CON VEN FIS', 'activo_categorias activo_historial activos_fijos ajuste_cambio_configuracion ajustes_cambio depreciaciones inventario_movimientos materiales materiales_periodo reporte_activos'),
   ('consulta', 'ADM CON', 'activos_configuracion ajuste_cambio_previo depreciacion_previa'),
   ('consulta', 'ADM CON', 'cambio_plan'),
   ('consulta', 'ADM CON', 'finiquito_ver finiquitos planilla_cuentas planilla_configuracion planilla_ver planillas trabajadores'),
