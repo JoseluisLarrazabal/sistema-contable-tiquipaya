@@ -408,7 +408,8 @@ select public.reactivar_vehiculo(pg_temp.v('rba'), '6012RET', pg_temp.v('juan'),
 select pg_temp.aux();
 select is(pg_temp.exig(x), '22 1 22', x || ': inactivo en 2026 y en alta recién hoy, exige las 22 de 2027') from unnest(array['ri', 'rba']) x;
 select is(pg_temp.exig('rne'), '0', 'vehículo de verdad nuevo (registrado después de 2026, sin previas): no se le exige nada');
-select lives_ok($$select pg_temp.niv(740, 'ri', 2026, 4680), pg_temp.niv(741, 'rba', 2026, 3120)$$, 'nivelan 2026');
+select lives_ok($$select pg_temp.niv(740, 'ri', 2026, 4680), pg_temp.niv(741, 'rba', 2026, 300)$$,
+  'nivelan 2026: la camioneta de baja desde enero debe solo las 5 semanas que estuvo en servicio');
 select matches(pg_temp.err($$select pg_temp.vuelve(742, 'ri', '{23}')$$), 'faltan 22, desde la semana 1\)', 'registrado el día que vuelve: el cobro exige lo mismo que la pantalla');
 select matches(pg_temp.err($$select pg_temp.vuelve(743, 'rba', '{23}')$$), 'el vehículo 6012RET debe la semana 1 de 2027', 'baja y reactivación: igual');
 select lives_ok($$select pg_temp.vuelve(742, 'ri', array(select generate_series(1, 23))), pg_temp.vuelve(743, 'rba', array(select generate_series(1, 23)))$$,

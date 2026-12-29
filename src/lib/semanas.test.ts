@@ -185,3 +185,11 @@ test("la frecuencia futura no salta la semana en curso ni las intermedias", () =
   assert.deepEqual([...tres].sort(), cam.map((x) => x.lunes));
   assert.deepEqual([...alternar(tres, cam[0], true, null, cam)], []);
 });
+
+test("alta en la semana 20: el servidor no manda las anteriores, así que P y M no las marcan", () => {
+  const lun = (n: number) => new Date(Date.UTC(2026, 11, 28) + 7 * 86_400_000 * (n - 1)).toISOString().slice(0, 10);
+  const lista = [20, 21, 22, 23, 24, 25].map((n) => s(n, lun(n), { gestion: 2027, actual: n === 24, adelantada: n > 24, ...(n < 24 ? { debe: true } : { orden: true }) }));
+  assert.deepEqual([...marcarPendientes(new Set(), lista, true)].sort(), [20, 21, 22, 23, 24].map(lun));
+  const mes = siguienteMes(porMeses(lista, true), new Set())!;
+  assert.deepEqual([mes.clave, mes.libres.map((x) => x.semana)], ["2027-05", [20, 21, 22, 23]]);
+});

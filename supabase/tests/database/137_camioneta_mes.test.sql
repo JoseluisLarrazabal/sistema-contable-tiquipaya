@@ -128,8 +128,8 @@ select lives_ok($$select pg_temp.cobrar(4, 'dic', 280, '2026-11-30', '2026-12-07
   'las de la gestión en curso se cobran: la 49 a la 52');
 -- En la semana 52 y en la 1 la «siguiente» es la de siempre y no hay más.
 select set_config('test.hoy', '2026-12-23', true);
-select is((select concat_ws(' ', max(lunes), count(*), count(*) filter (where adelantada)) from pg_temp.sem('dic')), '2026-12-28 53 1',
-  '23-dic: las 52 de 2026 y la siguiente, 53');
+select is((select concat_ws(' ', max(lunes), count(*), count(*) filter (where adelantada)) from pg_temp.sem('dic')), '2026-12-28 5 1',
+  '23-dic: las 4 pagadas y la siguiente; las 48 del sistema anterior no se deben y no se ofrecen');
 select set_config('test.hoy', '2026-12-28', true);
 select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('dic')), '2027-01-04 1', '28-dic: solo la siguiente');
 select set_config('test.hoy', '2027-01-02', true);

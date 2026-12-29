@@ -107,6 +107,9 @@ begin
     perform public.cobrar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, null, v_atr * 100 + (p_n - v_atr) * 90, v_atr);
   else
     v_precio := case when (select x.modalidad from app.vehiculo x where x.id = pg_temp.v(p_veh)) = 'radio_movil' then 50 else 60 end;
+    -- las que debe: las del sistema anterior cubren las primeras y esas no se venden
+    select array_agg(a.lunes) into v_l from (select f.lunes from app.frecuencias_atrasadas(pg_temp.org(), pg_temp.v(p_veh), current_setting('test.hoy')::date,
+      current_setting('test.hoy')::date + 7) f where f.gestion = 2027 order by f.lunes limit p_n) a;
     perform public.cobrar_frecuencias(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, p_n * v_precio);
   end if;
   perform pg_temp.flush();
