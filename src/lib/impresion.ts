@@ -71,6 +71,15 @@ export const bsCorto = (n: number) => (Number.isInteger(n) ? String(n) : dosDeci
 
 export type CampoHR = { t: string; x: number; y: number; s: number; serif?: boolean; normal?: boolean; girado?: boolean };
 
+// La hoja de ruta sale con 2 pt más de letra que la medida del formulario (CTO, 29-dic). Cada dato sigue apoyado en su mismo renglón y crece
+// hacia arriba. `max`: el largo libre del titular; un nombre que no entra agrandado crece menos, para no pisar la hora ni salir de la hoja.
+function agrandar({ max, ...c }: CampoHR & { max?: number }): CampoHR {
+  const cabe = max ? Math.floor((max / (c.t.length * 0.7)) * 10) / 10 : Infinity; // 0,7: ancho medio de una mayúscula en negrita
+  const s = Math.max(c.s, Math.min(c.s + 2, cabe));
+  const sube = Math.round(0.85 * (s - c.s) * 10) / 10; // 0,85: del borde de arriba de la caja al renglón de apoyo
+  return c.girado ? { ...c, s, x: c.x - sube } : { ...c, s, y: c.y - sube };
+}
+
 // Hoja de ruta sobre formulario preimpreso: solo datos. Para los campos girados (90° antihorario, se leen de abajo hacia arriba),
 // y es el borde inferior (donde empieza el texto) y x el borde izquierdo de la caja ya girada.
 export function camposHR(r: ReciboImpreso): CampoHR[] {
@@ -83,7 +92,7 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
   const sem = r.gestion !== null && r.gestion !== Number(f.anio) ? `${r.semana}/${r.gestion}` : String(r.semana ?? "");
   return [
     { t: linea, x: 62, y: 47, s: 11 },
-    { t: titular, x: 200, y: 27, s: 7 },
+    { t: titular, x: 200, y: 27, s: 7, max: 222 },
     { t: placa, x: 212, y: 47, s: 8, serif: true },
     { t: f.dia, x: 213, y: 60, s: 8 },
     { t: f.mes, x: 254, y: 60, s: 8 },
@@ -97,14 +106,14 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
     { t: dosDecimales(r.importe), x: 193, y: 101, s: 8, serif: true },
     { t: num, x: 241, y: 218, s: 11, girado: true },
     { t: sem, x: 241, y: 141, s: 11, girado: true },
-    { t: titular, x: 270, y: 230, s: 7, girado: true },
+    { t: titular, x: 270, y: 230, s: 7, girado: true, max: 210 },
     { t: `${bsCorto(r.importe)} Bs`, x: 306, y: 151, s: 9, girado: true },
     { t: placa, x: 318, y: 230, s: 8, girado: true },
     { t: f.anio, x: 341, y: 137, s: 8, girado: true },
     { t: f.mes, x: 341, y: 199, s: 8, girado: true },
     { t: f.dia, x: 341, y: 238, s: 8, girado: true },
     { t: r.hora, x: 352, y: 109, s: 7, girado: true, normal: true },
-  ];
+  ].map(agrandar);
 }
 
 // El papel de los recibos de cada puesto, guardado en localStorage.

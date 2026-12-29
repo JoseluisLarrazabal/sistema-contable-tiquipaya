@@ -8,6 +8,8 @@ Decisión del CTO (10-dic): estos tres formatos (hoja de ruta, recibo de ahorro,
 
 Solo se imprimen los **datos**; el formulario (logo, rótulos, casillas) ya viene impreso. Por eso las posiciones importan y se calibran contra el formulario en blanco (pedido a la contadora el 14-dic, **sin respuesta aún**). Una hoja = un recibo HR = una semana. **Papel (CTO, 29-dic): oficio.** El sistema no declara el tamaño: usa el elegido en la impresora de hojas, y las posiciones se miden desde el borde superior izquierdo, así que no cambian.
 
+**Letra (CTO, 29-dic): 2 pt más en cada dato** que las medidas de estas tablas (de 9 a 13 pt). Cada dato queda sobre su mismo renglón y crece hacia arriba. Un nombre de más de 33 a 35 letras crece menos, para no pisar la hora ni salir de la hoja.
+
 Cuerpo (texto horizontal):
 
 | Campo | Ejemplo | x | y | Tamaño | Peso |

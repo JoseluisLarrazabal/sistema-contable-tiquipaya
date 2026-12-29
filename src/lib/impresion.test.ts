@@ -21,13 +21,22 @@ test("bsCorto", () => {
 test("camposHR: textos del ejemplo del documento", () => {
   const c = camposHR(r);
   assert.equal(c.length, 21);
-  const t = (x: number, y: number) => c.find((k) => k.x === x && k.y === y)?.t;
+  const t = (x: number, y: number) => c.find((k) => (k.girado ? k.y === y && Math.abs(k.x - x) < 2 : k.x === x && Math.abs(k.y - y) < 2))?.t;
   assert.equal(t(327, 37), "90 Bs.");
   assert.equal(t(193, 101), "90.00");
   assert.equal(t(306, 151), "90 Bs");
   assert.equal(t(212, 47), "1234 ABC");
   assert.equal(t(200, 27), "PEREZ QUISPE JUAN");
   assert.equal(t(434, 42), "18705"); // el formulario de la contadora no lleva ceros
+});
+
+test("camposHR: 2 pt más de letra sobre el mismo renglón; un nombre largo crece lo que entra", () => {
+  const c = camposHR(r);
+  assert.deepEqual([...new Set(c.map((k) => k.s))].sort((a, b) => a - b), [9, 10, 11, 13]);
+  assert.deepEqual(c.filter((k) => k.t === "18705").map((k) => [k.x, k.y, k.s]), [[434, 40.3, 13], [239.3, 218, 13]]);
+  const nombre = (largo: number) => camposHR({ ...r, titular: "A".repeat(largo) }).filter((k) => k.t.startsWith("AAA")).map((k) => k.s);
+  assert.deepEqual(nombre(40), [7.9, 7.5]);
+  assert.deepEqual(nombre(60), [7, 7]); // nunca menos que antes
 });
 
 test("parsearAjuste: rollo salvo que el puesto haya guardado carta", () => {
@@ -38,7 +47,7 @@ test("parsearAjuste: rollo salvo que el puesto haya guardado carta", () => {
 });
 
 test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (28-dic-2026 = semana 1 de 2027)", () => {
-  const sem = (x: ReciboImpreso) => camposHR(x).filter((c) => c.y === 42 && c.x === 535).map((c) => c.t);
+  const sem = (x: ReciboImpreso) => camposHR(x).filter((c) => !c.girado && c.x === 535).map((c) => c.t);
   assert.deepEqual(sem(r), ["45"]);
   assert.deepEqual(sem({ ...r, fecha: "2026-12-28", semana: 1, gestion: 2027 }), ["1/2027"]);
 });
