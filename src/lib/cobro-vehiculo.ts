@@ -54,7 +54,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,
     precio: cent(j.precio as Bs),
     motivo: (j.motivo as string | null) ?? null,
-    semanas: (j.semanas as Semana[]) ?? [],
+    semanas: ((j.semanas as (Omit<Semana, "precio"> & { precio?: Bs })[]) ?? []).map(({ precio, ...s }) => (precio === undefined ? s : { ...s, precio: cent(precio) })),
     atrasadas: a ? { precio: cent(a.precio), motivo: a.motivo } : null,
     anual: an ? { debidas: an.debidas.map((d) => ({ ...d, precio: cent(d.precio) })), pagadas: an.pagadas } : null,
     autorizacion: (j.autorizacion as Autorizacion | undefined) ?? null,
@@ -155,7 +155,8 @@ export function detalleDeRecibo(r: ReciboCobro): string {
   switch (r.uso) {
     case "hoja": return de("Hoja");
     case "atrasadas": return `Sin hoja de ruta: ${r.cantidad === 1 ? "semana" : "semanas"} ${listaSemanas(r.semanas ?? [{ gestion: r.gestion!, semana: r.semana! }])}`;
-    case "frecuencia_semanal": return r.semanas && r.semanas.length > 1 ? `Frecuencia semanas ${listaSemanas(r.semanas)}` : de("Frecuencia");
+    // Un recibo de una gestión pasada no lleva la semana en la línea, aunque sea una sola.
+    case "frecuencia_semanal": return r.semanas?.length && (r.semanas.length > 1 || r.semana === null) ? `Frecuencia ${r.semanas.length > 1 ? "semanas" : "semana"} ${listaSemanas(r.semanas)}` : de("Frecuencia");
     case "frecuencia_anual": return `Frecuencia anual ${r.gestion}`;
     case "nivelacion": return `Nivelación ${r.gestion}: ${cuantas(r.cantidad, r.unidad ?? "hojas")}`;
     default: return "Ahorro";

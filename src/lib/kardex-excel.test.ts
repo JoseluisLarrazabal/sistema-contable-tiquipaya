@@ -50,5 +50,5 @@ test("salen las semanas y un pago anual anterior; la nivelación tardía se avis
   assert.ok(v.some((f) => f[0] === 1 && f[3] === "HR 000001"));
   assert.deepEqual(v.at(-1)?.slice(0, 4), ["", "", "Pagada", "FR 000009"]);
   const camioneta = valores(hojaKardex({ ...k, cobra: "frecuencia_camioneta" }, "SMTT").filas as unknown[][]);
-  assert.ok(camioneta.some((f) => f[0] === "3 semanas niveladas después de la fecha límite no cuentan para el Canastón."));
+  assert.ok(camioneta.some((f) => f[0] === "3 semanas pagadas después de la fecha límite no cuentan para el Canastón."));
 });

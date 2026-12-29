@@ -1,7 +1,26 @@
 // atrasada: hoja de ruta de una semana ya transcurrida; se cobra sin hoja, con la tarifa de nivelación.
 // exigida: ya transcurrida de la gestión en curso de quien vuelve sin haber comprado nada el año anterior; va en el cobro y no se puede quitar.
 // adelantada: camioneta, semana que todavía no empezó.
-export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean; adelantada?: boolean };
+// debe: semana de frecuencia atrasada; se paga en orden. precio (centavos): solo las de una gestión pasada, que cobran el suyo.
+// optativa: de una gestión pasada de un autorizado; la semana en curso no la arrastra.
+export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean; adelantada?: boolean;
+  debe?: boolean; precio?: number | null; optativa?: boolean };
+
+// La gestión en curso de la lista: la de la primera semana que no viene de una gestión pasada.
+export const gestionBase = (semanas: Semana[]) => (semanas.find((s) => s.precio === undefined) ?? semanas[0])?.gestion;
+
+// Las frecuencias se pagan en orden: al marcar se suman las que debe antes; al quitar una que debe salen también las posteriores.
+function enOrden(antes: Set<string>, n: Set<string>, semanas: Semana[], limite: number | null): Set<string> {
+  for (const s of semanas) {
+    if (n.has(s.lunes) && !antes.has(s.lunes)) {
+      for (const x of semanas) if (x.debe && x.lunes < s.lunes && (!x.optativa || s.optativa) && seleccionable(x, true, limite)) n.add(x.lunes);
+    }
+    if (s.debe && antes.has(s.lunes) && !n.has(s.lunes)) {
+      for (const x of semanas) if (x.lunes > s.lunes && (!s.optativa || x.optativa)) n.delete(x.lunes);
+    }
+  }
+  return n;
+}
 
 export const estaPagada = (s: Semana) => s.recibo !== null;
 
@@ -31,7 +50,8 @@ export function listaSemanas(items: SemanaRef[], base?: number): string {
 export const seleccionable = (s: Semana, puedeCobrar: boolean, limite: number | null = null) => puedeCobrar && !estaPagada(s) && (limite === null || s.gestion <= limite);
 
 export function seleccionInicial(semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Set<string> {
-  const a = semanas.find((s) => s.actual);
+  // Quien debe empieza por la más antigua.
+  const a = semanas.find((s) => s.debe && !s.optativa && seleccionable(s, puedeCobrar, limite)) ?? semanas.find((s) => s.actual);
   return a && seleccionable(a, puedeCobrar, limite) ? new Set([a.lunes]) : new Set();
 }
 
@@ -40,12 +60,12 @@ export function conExigidas(sel: Set<string>, semanas: Semana[], puedeCobrar: bo
   return new Set([...sel, ...semanas.filter((s) => s.exigida && seleccionable(s, puedeCobrar, limite)).map((s) => s.lunes)]);
 }
 
-// Alterna una semana; una no seleccionable o exigida no cambia nada.
-export function alternar(sel: Set<string>, s: Semana, puedeCobrar: boolean, limite: number | null = null): Set<string> {
+// Alterna una semana; una no seleccionable o exigida no cambia nada. Con la lista, respeta el orden de lo que se debe.
+export function alternar(sel: Set<string>, s: Semana, puedeCobrar: boolean, limite: number | null = null, semanas: Semana[] = []): Set<string> {
   if (s.exigida || !seleccionable(s, puedeCobrar, limite)) return sel;
   const n = new Set(sel);
   if (!n.delete(s.lunes)) n.add(s.lunes);
-  return n;
+  return enOrden(sel, n, semanas, limite);
 }
 
 // P: suma a lo marcado las pendientes hasta la semana actual (la siguiente no se marca sola: se cobra por adelantado a propósito).
@@ -53,7 +73,7 @@ export function marcarPendientes(sel: Set<string>, semanas: Semana[], puedeCobra
   // Sin semana actual (días entre dos gestiones) el tope es el último lunes de la gestión que terminó: la menor de la lista.
   const g0 = Math.min(...semanas.map((s) => s.gestion));
   const act = semanas.find((s) => s.actual)?.lunes ?? semanas.filter((s) => s.gestion === g0).reduce((m, s) => (s.lunes > m ? s.lunes : m), "");
-  return new Set([...sel, ...semanas.filter((s) => seleccionable(s, puedeCobrar, limite) && s.lunes <= act).map((s) => s.lunes)]);
+  return new Set([...sel, ...semanas.filter((s) => seleccionable(s, puedeCobrar, limite) && (s.debe || s.lunes <= act)).map((s) => s.lunes)]);
 }
 
 // El mes de una semana es el de su lunes, salvo la semana 1 que empieza en diciembre: es de enero de su gestión.
@@ -87,14 +107,14 @@ export function porMeses(semanas: Semana[], puedeCobrar: boolean, limite: number
 export const siguienteMes = (meses: Mes[], marcadas: Set<string>) => meses.find((m) => m.libres.some((s) => !marcadas.has(s.lunes)));
 
 // La casilla del mes: con todas sus semanas libres marcadas, las quita; si no, las marca todas. Las exigidas vuelven solas (conExigidas).
-export function alternarMes(sel: Set<string>, mes: Mes, marcadas: Set<string>): Set<string> {
+export function alternarMes(sel: Set<string>, mes: Mes, marcadas: Set<string>, semanas: Semana[] = [], limite: number | null = null): Set<string> {
   const n = new Set(sel);
   const quitar = mes.libres.every((s) => marcadas.has(s.lunes));
   for (const s of mes.libres) {
     if (quitar) n.delete(s.lunes);
     else n.add(s.lunes);
   }
-  return n;
+  return enOrden(sel, n, semanas, limite);
 }
 
 export type Entrada = { efectivoTexto: string; efectivo: number | null; total: number; nSemanas: number; ahorroValido: boolean; puedeCobrar: boolean };

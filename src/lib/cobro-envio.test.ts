@@ -32,26 +32,38 @@ test("un reintento sin nada guardado no inventa un cobro con lo calculado", () =
 });
 
 test("las líneas salen de lo enviado: semanas, gestión y nivelación con su cantidad", () => {
-  assert.deepEqual(lineasDeEnvio(hoja, semanas), [{ t: "Hoja semana 51", v: 9000 }, { t: "Hoja semana 52", v: 9000 }]);
-  assert.deepEqual(lineasDeEnvio({ ...hoja, lunes: ["2026-W52", "2027-W1"], total: 180, ahorro: null }, semanas), [{ t: "Hoja semana 52", v: 9000 }, { t: "Hoja semana 1 de 2027", v: 9000 }]);
+  assert.deepEqual(lineasDeEnvio(hoja, semanas), [{ t: "Venta semanal · 2 hojas: semanas 51 y 52", v: 18000 }]);
+  assert.deepEqual(lineasDeEnvio({ ...hoja, lunes: ["2026-W52", "2027-W1"], total: 180, ahorro: null }, semanas), [{ t: "Venta semanal · 2 hojas: semanas 52 · 1 de 2027", v: 18000 }]);
   assert.deepEqual(lineasDeEnvio(frs, semanas), [{ t: "Frecuencia semana 52", v: 5400 }]);
   // varias semanas de frecuencia son un recibo: una línea con el total
   assert.deepEqual(lineasDeEnvio(fra, semanas), [{ t: "Frecuencia · 3 semanas: 51 y 52 de 2026 · 1 de 2027", v: 16200 }]);
   assert.deepEqual(lineasDeEnvio({ ...fra, lunes: ["2026-W51", "2026-W52"] }, semanas), [{ t: "Frecuencia · 2 semanas: 51 y 52", v: 16200 }]);
   assert.deepEqual(lineasDeEnvio({ ...fra, lunes: ["2026-W52", "otro"] }, semanas), [{ t: "Frecuencia · 2 semanas", v: 16200 }]);
-  assert.deepEqual(lineasDeEnvio(niv, semanas), [{ t: "Nivelación 2025 · 8 hojas", v: 72000 }]);
-  assert.deepEqual(lineasDeEnvio({ ...niv, cantidad: 1, unidad: "semanas" }, semanas), [{ t: "Nivelación 2025 · 1 semana", v: 72000 }]);
+  assert.deepEqual(lineasDeEnvio(niv, semanas), [{ t: "Nivelación, gestión 2025 · 8 hojas", v: 72000 }]);
+  assert.deepEqual(lineasDeEnvio({ ...niv, cantidad: 1, unidad: "semanas" }, semanas), [{ t: "Nivelación, gestión 2025 · 1 semana", v: 72000 }]);
 });
 
 test("las semanas atrasadas de una hoja de ruta van en una línea, sin hoja y a su tarifa", () => {
   const sem4 = [sem(52), sem(1, 2027), sem(2, 2027), sem(3, 2027)];
   const lunes = sem4.map((s) => s.lunes);
-  const esperado = [{ t: "3 semanas atrasadas, sin hoja de ruta: 52 · 1 y 2 de 2027", v: 24000 }, { t: "Hoja semana 3 de 2027", v: 9000 }];
+  const esperado = [{ t: "Nivelación, gestión actual · 3 hojas: semanas 52 · 1 y 2 de 2027", v: 24000 }, { t: "Venta semanal · 1 hoja: semana 3 de 2027", v: 9000 }];
   assert.deepEqual(lineasDeHojas(lunes, sem4, 9000, { n: 3, precio: 8000 }), esperado);
   // Enviado: el precio de la hoja sale de lo que queda del total (330 + 10 de ahorro = 340).
   assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes, ahorro: 10, total: 340, atraso: { n: 3, precio: 8000 } }, sem4), esperado);
-  assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes: lunes.slice(0, 1), ahorro: null, total: 80, atraso: { n: 1, precio: 8000 } }, sem4), [{ t: "1 semana atrasada, sin hoja de ruta: 52", v: 8000 }]);
-  assert.deepEqual(lineasDeHojas(["otro", lunes[1]], sem4, 9000, { n: 2, precio: 8000 }), [{ t: "2 semanas atrasadas, sin hoja de ruta", v: 16000 }]);
+  assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes: lunes.slice(0, 1), ahorro: null, total: 80, atraso: { n: 1, precio: 8000 } }, sem4), [{ t: "Nivelación, gestión actual · 1 hoja: semana 52", v: 8000 }]);
+  assert.deepEqual(lineasDeHojas(["otro", lunes[1]], sem4, 9000, { n: 2, precio: 8000 }), [{ t: "Nivelación, gestión actual · 2 hojas", v: 16000 }]);
+});
+
+test("la frecuencia atrasada se llama semana atrasada y cada gestión va a su precio", () => {
+  const deuda = [{ ...sem(52), debe: true, precio: 4000 }, { ...sem(1, 2027), debe: true }, sem(2, 2027)];
+  const lunes = deuda.map((s) => s.lunes);
+  assert.deepEqual(lineasDeEnvio({ modo: "frecuencia_semanal", lunes, total: 140 }, deuda), [
+    { t: "Semana atrasada de 2026: 52", v: 4000 }, { t: "Semana atrasada: 1", v: 5000 }, { t: "Frecuencia semana 2", v: 5000 },
+  ]);
+  // Con otro precio escrito a mano, vale para todas.
+  assert.deepEqual(lineasDeEnvio({ modo: "frecuencia_semanal", lunes: lunes.slice(0, 2), total: 90, precio: 45 }, deuda), [
+    { t: "Semana atrasada de 2026: 52", v: 4500 }, { t: "Semana atrasada: 1", v: 4500 },
+  ]);
 });
 
 test("leerTodas pide páginas hasta una incompleta y no devuelve una lista cortada", async () => {

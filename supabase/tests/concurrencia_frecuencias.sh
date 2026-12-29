@@ -9,7 +9,7 @@
 #  (f) dos cajeros cobran varias semanas de volqueta que se solapan: un recibo gana entero y el otro no cobra ninguna
 #  (g) la contadora corrige las hojas previas y, a la vez, se nivela: la nivelación espera, lee el dato corregido y no cobra con el viejo (lo ordena el for update del vehículo en nivelar)
 #  (h) lo mismo en el otro orden: la nivelación llega primero y la corrección se rechaza (aquí también ayuda la clave foránea del kardex, así que no prueba el candado por sí sola)
-#  (i) nivelar y vender a la vez en frecuencias: la venta de la semana espera a la nivelación y, al terminar, pasa
+#  (i) cobrar las semanas atrasadas de una frecuencia y la de ahora a la vez: la segunda caja espera y, al terminar, pasa
 #  (j) dos cajas a la vez con un vehículo que vuelve de no comprar nada: una cobra lo transcurrido entero y la otra no cobra nada
 #  (k) dos cajas cobran a la vez el pago anual de la misma gestión de una volqueta: una sola cobra
 set -euo pipefail
@@ -135,6 +135,12 @@ q -c "$(jwt $CON) select public.guardar_hojas_previas('$(vid 1)', $GA, 0, true, 
 # De GA-1 todos exentos: la primera hoja de GA no se prueba aquí.
 q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
       select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GA - 1, 0, true, 'fixture' from generate_series(1, 10) n;" >/dev/null
+# La frecuencia se paga en orden: las semanas ya transcurridas de GM de V1 a V4 vienen pagadas del sistema anterior.
+YA=$(q -c "select count(*) from generate_series(1, 52) n where app.lunes_de('$ORG', $GM, n) < date_trunc('week', '$HOY'::date)")
+if [ "$YA" -gt 0 ]; then
+  q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+        select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GM, $YA, false, 'fixture' from generate_series(1, 4) n;" >/dev/null
+fi
 comprobar "fixture: V5 con 44 hojas previas: faltan 4" "falta:4" "$(q -c "select estado || ':' || faltante from app.faltante_hojas('$ORG', '$(vid 5)', $GA)")"
 
 # ---------------------------------------------------------------- (a) dos cobros de la misma frecuencia
@@ -215,15 +221,16 @@ esperar_bloqueo "$(clave 15)" && ok "(f2) el cobro de dos semanas espera" || fal
 wait
 comprobar "(f2) se rechaza entero" "ok fail/0" "$(cat "$OUT/f3.res") $(cat "$OUT/f4.res")/$(ops 15)"
 
-# ---------------------------------------------------------------- (i) nivelar y vender frecuencias a la vez
-sesion i1 "$(rpc $AUX1 "public.nivelar_hojas('$(clave 16)', '$(vid 3)', $GA, 216)" 3)"
+# ---------------------------------------------------------------- (i) las atrasadas y la de ahora a la vez
+# V3 debe las 4 últimas semanas de GA: se cobran como frecuencia, no como nivelación.
+ATRASO=$(q -c "select string_agg(quote_literal(app.lunes_de('$ORG', $GA, n)), ',' order by n) from generate_series(49, 52) n")
+sesion i1 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 16)', '$(vid 3)', array[$ATRASO]::date[], 216)" 3)"
 esperar_sleep "$(clave 16)"
 sesion i2 "$(rpc $AUX2 "public.cobrar_frecuencias('$(clave 17)', '$(vid 3)', array['$SIG']::date[], 54)" 0)"
-esperar_bloqueo "$(clave 17)" && ok "(i) la venta de la frecuencia espera a la nivelación" || fallo "(i) la venta no esperó"
+esperar_bloqueo "$(clave 17)" && ok "(i) la segunda caja espera a la de las atrasadas" || fallo "(i) la segunda caja no esperó"
 wait
 comprobar "(i) ambas terminan bien" "ok ok" "$(cat "$OUT/i1.res") $(cat "$OUT/i2.res")"
-comprobar "(i) una nivelación de 4 semanas y una semana" "4/1" "$(q -c "select sum(cantidad) filter (where semana is null) || '/' || count(*) filter (where semana is not null)
-  from app.kardex_cobro where org_id='$ORG' and vehiculo_id='$(vid 3)' and anulada_por is null")"
+comprobar "(i) cuatro atrasadas y una semana, todas con su número" "5" "$(q -c "select count(*) from app.kardex_cobro where org_id='$ORG' and vehiculo_id='$(vid 3)' and semana is not null and anulada_por is null")"
 
 # ---------------------------------------------------------------- (g) corregir las hojas previas y nivelar a la vez (corrección primero)
 # g1 (CON) corrige a V9 de 44 a 30 y se pausa con el vehículo bloqueado; g2 nivela esperando 4 hojas (Bs 360): espera, lee las 30 y se rechaza por el total.
@@ -296,6 +303,11 @@ q -c "create or replace function app.hoy(p_org uuid) returns date language sql s
       insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 13)', '$T1', current_date - 400);
       insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
         select '$ORG', '$(vid 13)', g, 0, true, 'fixture' from generate_series($GA, ${HOY%%-*}) g;" >/dev/null
+# Al día hasta la semana anterior de la gestión que corre en esa fecha: sin eso el adelanto no sale.
+GF=$(q -c "select app.gestion_en_curso('$ORG', '$FUTURO')")
+q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+      select '$ORG', '$(vid 13)', $GF, count(*), false, 'fixture' from generate_series(1, 52) n where app.lunes_de('$ORG', $GF, n) < date_trunc('week', '$FUTURO'::date)
+      on conflict (org_id, vehiculo_id, gestion) do update set hojas = excluded.hojas, exento = false;" >/dev/null
 LEJOS=$(q -c "select max(lunes) from app.semanas_vendibles('$ORG', 'frecuencia_camioneta', '$FUTURO')")
 sesion l1 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 23)', '$(vid 13)', array['$LEJOS']::date[], 60)" 3)"
 esperar_sleep "$(clave 23)"

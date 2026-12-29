@@ -209,7 +209,8 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 411,"Transporte, afiliación y trámites",acreedora,ingreso,false,false,BOB,,41,3,true
 41101,Hojas de circulación y derechos de trabajo,acreedora,ingreso,false,false,BOB,,411,4,true
 4110101,Venta de hojas de circulación semanal,acreedora,ingreso,true,false,BOB,"Transporte, afiliación y trámites",41101,5,true
-4110102,Ingresos por nivelación de hojas,acreedora,ingreso,true,false,BOB,"Transporte, afiliación y trámites",41101,5,true
+4110102,Ingresos por nivelación de hojas de la gestión actual,acreedora,ingreso,true,false,BOB,"Transporte, afiliación y trámites",41101,5,true
+4110104,Ingresos por nivelación de hojas de gestiones pasadas,acreedora,ingreso,true,false,BOB,"Transporte, afiliación y trámites",41101,5,true
 4110103,Derecho de trabajo / hoja especial,acreedora,ingreso,true,false,BOB,"Transporte, afiliación y trámites",41101,5,true
 41102,Frecuencias,acreedora,ingreso,false,false,BOB,,411,4,true
 4110201,Frecuencia Radiomóvil San Miguel,acreedora,ingreso,true,false,BOB,"Transporte, afiliación y trámites",41102,5,true

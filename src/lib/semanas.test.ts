@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, porMeses, alternarMes, siguienteMes, type Entrada, type Semana } from "./semanas.ts";
+import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, porMeses, alternarMes, siguienteMes, gestionBase, type Entrada, type Semana } from "./semanas.ts";
 
 const s = (n: number, lunes: string, extra: Partial<Semana> = {}): Semana => ({ lunes, gestion: 2026, semana: n, actual: false, recibo: null, pagada_el: null, ...extra });
 const semanas = [s(49, "2026-11-30", { recibo: "HR 000001" }), s(50, "2026-12-07"), s(51, "2026-12-14", { actual: true }), s(52, "2026-12-21")];
@@ -142,4 +142,18 @@ test("por mes: en diciembre el servidor solo da parte de enero; el mes no está 
   const [enero] = porMeses(v, true);
   assert.deepEqual([enero.clave, enero.total, enero.semanas, enero.pagadas], ["2027-01", 5, 2, 2]);
   assert.deepEqual(porMeses(mensual, true).map((m) => m.total), [5, 3, 5]);
+});
+
+test("la frecuencia atrasada se marca en orden: con una van las anteriores y al quitarla salen las posteriores", () => {
+  const deuda = [s(51, "2026-12-14", { debe: true, precio: 4000 }), s(52, "2026-12-21", { debe: true, precio: 4000 }),
+    { ...s(1, "2026-12-28", { debe: true }), gestion: 2027 }, { ...s(2, "2027-01-04", { actual: true }), gestion: 2027 }];
+  assert.deepEqual([...seleccionInicial(deuda, true)], ["2026-12-14"]);
+  const actual = alternar(new Set(), deuda[3], true, null, deuda);
+  assert.deepEqual([...actual].sort(), deuda.map((x) => x.lunes));
+  assert.deepEqual([...alternar(actual, deuda[1], true, null, deuda)], ["2026-12-14"]);
+  assert.equal(gestionBase(deuda), 2027);
+  // El autorizado paga la actual sin las de la gestión pasada.
+  const autorizado = deuda.map((x) => (x.precio !== undefined ? { ...x, optativa: true } : x));
+  assert.deepEqual([...seleccionInicial(autorizado, true)], ["2026-12-28"]);
+  assert.deepEqual([...alternar(new Set(), autorizado[3], true, null, autorizado)].sort(), ["2026-12-28", "2027-01-04"]);
 });

@@ -6,6 +6,11 @@ select plan(118);
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
 
+-- Ya no se reconocen deudas de hojas (regla del CEO, 28-dic-2026). Las que queden se siguen conciliando: para probarlo, esta
+-- transacción devuelve a la función pública lo que hacía (quedó en app, sin acceso para nadie).
+create or replace function public.reconocer_deuda_hojas(p_clave text, p_vehiculo uuid, p_gestion integer, p_fecha date, p_importe_esperado numeric)
+returns jsonb language sql security definer set search_path = '' as $$ select app.reconocer_deuda_hojas($1, $2, $3, $4, $5) $$;
+
 -- ============================================================ fixture
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'), ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
@@ -186,44 +191,23 @@ select is((select pg_temp.asiento(m.asiento_id) from app.obligacion_movimiento m
   '1120104 D 600.00 | 42 H 600.00', 'la volqueta va a Frecuencias por cobrar');
 select is((select pg_temp.fila(public.deudas_hojas_propuestas(2026), 'v1') ->> 'estado'), 'reconocida', 'la lista ya la marca reconocida');
 
--- ============================================================ cobro en ventanilla: no duplica el ingreso
+-- ============================================================ con la deuda viva, la ventanilla no cobra esas semanas
 select pg_temp.aux();
 create temp table ingreso as select pg_temp.haber('41') h41, pg_temp.haber('42') h42;
-select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'nivelacion' ->> 'motivo', null, 'la ventanilla ofrece la nivelación de siempre');
-create temp table c1 as select public.nivelar_hojas(pg_temp.k(1), pg_temp.v('v1'), 2026, 1760) r;
-select pg_temp.flush();
-insert into ids select 'op1', o.id from app.operacion o where o.grupo_id = pg_temp.k(1);
-select is((select serie from app.operacion where id = pg_temp.v('op1')), 'NV', 'el recibo de siempre');
-select is(pg_temp.asiento_op(pg_temp.v('op1')), '1110101 D 1760.00 | 1120103 H 1760.00', 'Debe caja / Haber cuenta por cobrar');
-select is((select h41 = pg_temp.haber('41') from ingreso), true, 'sin segundo ingreso');
-select is(concat_ws(' ', pg_temp.saldo('v1'), pg_temp.falta('v1'), (select count(*) from app.kardex_cobro where vehiculo_id = pg_temp.v('v1') and anulada_por is null)),
-  '0.00 al_dia 0 22 1', 'deuda saldada, kardex de siempre y una sola vez');
-select lives_ok($$select public.nivelar_hojas(pg_temp.k(1), pg_temp.v('v1'), 2026, 1760)$$, 'repetir el cobro devuelve el mismo recibo');
-select lives_ok($$select public.imprimir_recibos(array[pg_temp.v('op1')])$$, 'y se imprime');
-select pg_temp.con();
-select matches(pg_temp.err($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.obligacion_id = (pg_temp.deuda('v1')).id and m.clase = 'origen'), 'error de carga')$$),
-  '^P0001: .*anúlalos antes', 'el asiento de la deuda pagada no se anula');
-select pg_temp.adm();
-select lives_ok($$select public.anular_recibos(array[pg_temp.v('op1')], 'cobrado por error')$$, 'anular el recibo');
-select pg_temp.flush();
-select is(concat_ws(' ', pg_temp.saldo('v1'), pg_temp.falta('v1')), '1760.00 falta 22 0', 'devuelve la deuda y la gestión vuelve a faltar');
-
--- Si el precio de esa gestión cambia después de reconocer, la ventanilla no cobra otro importe que el asentado.
-savepoint precio;
-select pg_temp.con();
-select public.guardar_tarifa('NIVEL', '2026-12-01', 85, false, '[{"fondo":"ADM","importe":55},{"fondo":"FAS","importe":30}]');
-select pg_temp.aux();
-select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(9), pg_temp.v('v1'), 2026, 1870)$$), '^P0001: la deuda CXC.* es de Bs 1760.00 y hoy la nivelación da Bs 1870',
-  'importe distinto del reconocido: se rechaza y dice qué hacer');
-rollback to savepoint precio;
+select matches(public.cobro_vehiculo(pg_temp.v('v1')) -> 'nivelacion' ->> 'motivo', 'tiene la deuda CXC.* registrada \(quedan Bs 1760.00\): no se cobra aquí',
+  'la ventanilla avisa antes de cobrar');
+select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(1), pg_temp.v('v1'), 2026, 1760)$$),
+  '^P0001: la gestión 2026 tiene la deuda CXC.*hasta que Contabilidad la concilie', 'y la base lo rechaza');
+select is((select count(*)::int from app.operacion where grupo_id = pg_temp.k(1)), 0, 'sin recibo');
+select is(concat_ws(' ', pg_temp.saldo('v1'), pg_temp.falta('v1')), '1760.00 falta 22 0', 'la deuda queda como estaba');
 
 -- ============================================================ pagos parciales en Cuentas
 select pg_temp.con();
 select lives_ok($$select pg_temp.pagar('p1', 'v2', 1000)$$, 'pago parcial en Cuentas');
 select pg_temp.flush();
 select pg_temp.aux();
-select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(2), pg_temp.v('v2'), 2026, 4160)$$), '^P0001: la gestión 2026 tiene pagos parciales en la deuda CXC', 'la ventanilla no nivela esa gestión');
-select matches(public.cobro_vehiculo(pg_temp.v('v2')) -> 'nivelacion' ->> 'motivo', 'pagos parciales .*quedan Bs 3160.00', 'y lo dice antes de cobrar');
+select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(2), pg_temp.v('v2'), 2026, 4160)$$), '^P0001: la gestión 2026 tiene la deuda CXC', 'la ventanilla no nivela esa gestión');
+select matches(public.cobro_vehiculo(pg_temp.v('v2')) -> 'nivelacion' ->> 'motivo', 'quedan Bs 3160.00', 'y lo dice antes de cobrar, con el saldo');
 select is((select concat_ws(' · ', n -> 'pendientes' -> 0 ->> 'total', n ->> 'total_pendiente', (n -> 'pendientes' -> 0 ? 'motivo')::text)
   from (select public.cobro_vehiculo(pg_temp.v('v2')) -> 'nivelacion' as n) x), '3160.00 · 3160.00 · true', 'las pendientes muestran el saldo, no la tarifa completa');
 select pg_temp.con();
@@ -259,23 +243,10 @@ select pg_temp.flush();
 select is((select concat_ws(' ', pg_temp.haber_anio(2026) - h26, pg_temp.haber_anio(2027) - h27) from anual), '0.00 0.00', 'el ingreso de cada año queda como estaba');
 select is((select pg_temp.fila(public.deudas_hojas_propuestas(2026), 'v3') ->> 'corrige'), '2027-06-01', 'registrada de nuevo, sigue marcada como corrección');
 
--- ============================================================ recibo pendiente de asiento
-select pg_temp.flush();
-update app.cuenta set activa = false where codigo = '1120103';
+-- ============================================================ la frecuencia atrasada con deuda viva tampoco se cobra en ventanilla
 select pg_temp.aux();
-select lives_ok($$select public.nivelar_hojas(pg_temp.k(3), pg_temp.v('rad'), 2026, 1680)$$, 'sin poder armar el asiento, la ventanilla no se frena');
-select pg_temp.flush();
-select is((select count(*)::int from app.operacion_motivo m join app.operacion o on o.id = m.operacion_id where o.grupo_id = pg_temp.k(3)), 1, 'queda pendiente con su motivo');
-select pg_temp.con();
-select matches(pg_temp.err($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.clave = 'hojas:r-rad'), 'no corresponde')$$),
-  '^P0001: .*pagos o movimientos vigentes', 'un cobro pendiente también impide anular la deuda');
-update app.cuenta set activa = true where codigo = '1120103';
-select matches(pg_temp.err($$select pg_temp.pagar('pend', 'rad', 1)$$), '^P0001: la deuda CXC.* ya está pagada en parte o del todo: queda Bs 0',
-  'el recibo sin asiento todavía cuenta: en Cuentas no se cobra de nuevo');
-select public.contabilizar_pendientes(100);
-select pg_temp.flush();
-select is((select pg_temp.asiento_op(o.id) from app.operacion o where o.grupo_id = pg_temp.k(3)), '1110101 D 1680.00 | 1120103 H 1680.00',
-  'al contabilizarlo abona la cuenta por cobrar');
+select matches(pg_temp.err($$select public.cobrar_frecuencias(pg_temp.k(3), pg_temp.v('rad'), array[app.lunes_de(pg_temp.org(), 2026, 11)], 40)$$),
+  '^P0001: .*tiene la deuda CXC', 'el radiomóvil con deuda no paga sus semanas en ventanilla');
 
 -- ============================================================ autorización para seguir comprando
 select pg_temp.aux();
@@ -298,10 +269,8 @@ select pg_temp.aux();
 select is(pg_temp.hoja(6, 'v4'), 'ok', 'autorizado compra la hoja');
 select is(pg_temp.falta('v4'), 'falta 32 0', 'sin cambiar lo que debe de 2026');
 select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(7), pg_temp.v('vol'), 2027, 800)$$, 'la volqueta autorizada paga el año en curso');
-select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(8), pg_temp.v('vol'), 2026, 600)$$, 'y después la de 2026, que es la deuda reconocida');
-select pg_temp.flush();
-select is((select pg_temp.asiento_op(o.id) from app.operacion o where o.grupo_id = pg_temp.k(8)), '1110101 D 600.00 | 1120104 H 600.00',
-  'la volqueta abona Frecuencias por cobrar, sin ingreso');
+select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(8), pg_temp.v('vol'), 2026, 600)$$), '^P0001: la gestión 2026 tiene la deuda CXC',
+  'la de 2026, que es deuda reconocida, no se cobra en ventanilla ni con autorización');
 
 -- ============================================================ los libros siguen cuadrando
 select pg_temp.con();
@@ -321,8 +290,8 @@ select pg_temp.reconocer('r-t1', 't1', 1760, '2026-12-31');
 select public.autorizar_compra_hojas(pg_temp.v('t2'), 'acuerdo con el titular');
 select public.transferir_vehiculo(pg_temp.v(k), pg_temp.v('ana'), null, 'venta') from unnest(array['t1', 't2']) k;
 select pg_temp.aux();
-select lives_ok($$select public.nivelar_hojas(pg_temp.k(20), pg_temp.v('t1'), 2026, 1760)$$, 'se nivela la deuda del titular anterior');
-select is((select o.persona_id = pg_temp.v('juan') from app.operacion o where o.grupo_id = pg_temp.k(20)), true, 'el recibo va a nombre de quien la debe');
+select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(20), pg_temp.v('t1'), 2026, 1760)$$), '^P0001: la gestión 2026 tiene la deuda CXC',
+  'la deuda del titular anterior tampoco se cobra en ventanilla');
 select is((select concat_ws(' · ', r -> 'nivelacion' ->> 'bloquea', (r ? 'autorizacion')::text) from public.cobro_vehiculo(pg_temp.v('t2')) r),
   'true · false', 'la autorización era del titular anterior: ya no cuenta');
 select matches(pg_temp.hoja(21, 't2'), '^P0001: al vehículo .* le faltan', 'el nuevo titular no compra con ella');

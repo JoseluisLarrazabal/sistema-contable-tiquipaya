@@ -69,7 +69,7 @@ test("la hoja se compra y la frecuencia se paga; la anulada dice con qué recibo
 test("lo nivelado tarde y la gestión en curso se avisan", () => {
   assert.equal(fraseTarde(1), "1 hoja nivelada después de la fecha límite no cuenta para el Canastón");
   assert.equal(fraseTarde(3), "3 hojas niveladas después de la fecha límite no cuentan para el Canastón");
-  assert.equal(fraseTarde(1, "semanas"), "1 semana nivelada después de la fecha límite no cuenta para el Canastón");
+  assert.equal(fraseTarde(1, "semanas"), "1 semana pagada después de la fecha límite no cuenta para el Canastón");
   assert.equal(fraseEnCurso(null), "");
   assert.equal(fraseEnCurso(29), "La gestión sigue en curso (quedan 29 semanas por empezar): «No cumple» todavía puede cambiar.");
   assert.match(fraseEnCurso(1), /queda 1 semana por empezar/);

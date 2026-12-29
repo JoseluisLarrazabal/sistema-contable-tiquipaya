@@ -56,7 +56,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
       {k.semanas.length > 0 && (
         <>
           <p className="kdx-resumen">
-            <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · <b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
+            <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · {!!r.regularizadas && <><b>{r.regularizadas}</b> nivelada{r.regularizadas === 1 ? "" : "s"} · </>}<b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
             {r.anuladas > 0 && <> · <b>{r.anuladas}</b> anuladas, que no cuentan</>}

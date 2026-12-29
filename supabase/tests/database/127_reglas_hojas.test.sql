@@ -667,7 +667,7 @@ select pg_temp.aux();
 select matches((select concat_ws(' ', n ->> 'antes52', n ->> 'faltante', n ->> 'motivo') from (select public.cobro_vehiculo(pg_temp.v('s52')) -> 'nivelacion' as n) x),
   '^true 13 primero vende la hoja de la semana 52 de 2027', 'la pantalla lleva a vender primero la hoja');
 select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 1300)$$), '^P0001: primero vende la hoja de la semana 52 de 2027', 'y la base no deja nivelar');
-select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('r52'), 2027, 650)$$), '^P0001: primero cobra la semana 52 de 2027', 'el radiomóvil, igual');
+select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('r52'), 2027, 650)$$), '^P0001: la frecuencia no se nivela', 'el radiomóvil no se nivela');
 select lives_ok($$select public.cobrar_hojas(pg_temp.k(51), pg_temp.v('s52'), array[app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', 2027, 52)], null, 90, 0), pg_temp.flush()$$, 'se vende la 52');
 select is((select concat_ws(' ', n ->> 'faltante', n ->> 'antes52') from (select public.cobro_vehiculo(pg_temp.v('s52')) -> 'nivelacion' as n) x), '12', 'quedan 40, le faltan 12: completa las 52');
 select lives_ok($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 1200), pg_temp.flush()$$, 'y ahí se nivela');
@@ -684,13 +684,14 @@ select public.guardar_vehiculo(pg_temp.v('cam48'), null, null, 'hoja_ruta');
 select pg_temp.con();
 select is((select f.estado || ':' || f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('cam48'), 2027) f), 'revisar:4',
   'radiomóvil con 48 de 52 que pasa a hoja de ruta: no está al día');
--- Cobrar lo que falta sin anular recibos válidos: se vuelve a la modalidad anterior, se nivela y se cambia de nuevo.
+-- Cobrar lo que falta sin anular recibos válidos: se vuelve a la modalidad anterior, se cobran las semanas atrasadas y se cambia de nuevo.
 select set_config('test.hoy', '2028-01-05', true);
 select pg_temp.con();
 select public.guardar_vehiculo(pg_temp.v('cam48'), null, null, 'radio_movil');
 select pg_temp.aux();
-select lives_ok($$select public.nivelar_hojas(pg_temp.k(71), pg_temp.v('cam48'), 2027,
-  (public.cobro_vehiculo(pg_temp.v('cam48')) -> 'nivelacion' ->> 'total')::numeric), pg_temp.flush()$$, 'con la modalidad anterior se nivela');
+select lives_ok($$select public.cobrar_frecuencias(pg_temp.k(71), pg_temp.v('cam48'),
+  (select array_agg(app.lunes_de(pg_temp.org(), 2027, n)) from generate_series(49, 52) n), 200), pg_temp.flush()$$,
+  'con la modalidad anterior se cobran sus semanas 49 a 52 de 2027 como frecuencia');
 select pg_temp.con();
 select public.guardar_vehiculo(pg_temp.v('cam48'), null, null, 'hoja_ruta');
 select pg_temp.con();

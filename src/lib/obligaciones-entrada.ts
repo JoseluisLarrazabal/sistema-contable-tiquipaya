@@ -22,7 +22,7 @@ export const CASOS: Record<Caso, { titulo: string; ayuda: string; tipo: Tipo | n
   entregado: { titulo: "Préstamo o anticipo entregado", ayuda: "Sale dinero de la caja. También el dinero que alguien lleva y debe rendir.", tipo: "cobrar", efectivo: true, clases: [] },
   recibido: { titulo: "Garantía o préstamo recibido", ayuda: "Entra dinero a la caja y queda por devolver: no es un ingreso.", tipo: "pagar", efectivo: true, clases: [] },
   reconocida: { titulo: "Deuda reconocida", ayuda: "Cuota, multa o alquiler que nos deben. No se mueve dinero.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
-  plan: { titulo: "Plan de pagos (amortización)", ayuda: "Una multa u otro cobro que nos pagarán en cuotas. Las hojas y frecuencias atrasadas van en «Deudas de hojas», para no cobrarlas dos veces.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
+  plan: { titulo: "Plan de pagos (amortización)", ayuda: "Una multa u otro cobro que nos pagarán en cuotas. Las hojas y frecuencias atrasadas no van aquí: se cobran en «Cobrar», y no son deuda hasta que se pagan.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
   compra: { titulo: "Compra o servicio a crédito", ayuda: "Lo recibimos y todavía no se pagó. No se mueve dinero.", tipo: "pagar", efectivo: false, clases: ["gasto", "activo"] },
   anterior: { titulo: "Deuda anterior al sistema", ayuda: "Ya existía antes: se carga solo lo que falta. No se mueve dinero.", tipo: null, efectivo: false, clases: ["patrimonio"] },
 };

@@ -1,16 +1,16 @@
 import { Icono } from "@/components/icono";
 import { cuantas } from "@/lib/cobro-vehiculo";
 import { formatearBs } from "@/lib/dinero";
-import type { Mes } from "@/lib/semanas";
+import type { Mes, Semana } from "@/lib/semanas";
 
 type Props = {
-  ref: React.Ref<HTMLFieldSetElement>; meses: Mes[]; marcadas: Set<string>; precio: number; activas: boolean;
+  ref: React.Ref<HTMLFieldSetElement>; meses: Mes[]; marcadas: Set<string>; precioDe: (s: Semana) => number; activas: boolean;
   alMarcar: (m: Mes) => void; onKeyDown: (e: React.KeyboardEvent) => void;
 };
 
-// Camioneta: una casilla por mes. precio: por semana, en centavos. activas: se puede marcar ahora; si no (enviando, pendiente, cobrado) las
+// Camioneta: una casilla por mes. precioDe: el de cada semana, en centavos. activas: se puede marcar ahora; si no (enviando, pendiente, cobrado) las
 // casillas solo se deshabilitan y siguen diciendo lo mismo. Sin nada que cobrar quedan deshabilitadas.
-export function MesesCamioneta({ ref, meses, marcadas, precio, activas, alMarcar, onKeyDown }: Props) {
+export function MesesCamioneta({ ref, meses, marcadas, precioDe, activas, alMarcar, onKeyDown }: Props) {
   return (
     <>
       <fieldset className="meses" id="meses" ref={ref} onKeyDown={onKeyDown}>
@@ -33,7 +33,7 @@ export function MesesCamioneta({ ref, meses, marcadas, precio, activas, alMarcar
                     ref={(el) => { if (el) el.indeterminate = n > 0 && !todas; }} onChange={() => alMarcar(m)} />}
                   <b>{m.nombre}</b>
                   <span>{detalle}</span>
-                  {m.libres.length > 0 && <span className="num">{formatearBs(m.libres.length * precio)}</span>}
+                  {m.libres.length > 0 && <span className="num">{formatearBs(m.libres.reduce((a, s) => a + precioDe(s), 0))}</span>}
                 </label>
               </li>
             );

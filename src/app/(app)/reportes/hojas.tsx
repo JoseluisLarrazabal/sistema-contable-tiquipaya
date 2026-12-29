@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
+import { etiquetaNivelacion, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
@@ -49,7 +49,7 @@ export function HojaIngresosDocumento({ d, c }: { d: Ingresos; c: Cab }) {
             <tbody key={g.grupo}>
               <tr className="rep-grupo"><th scope="colgroup" colSpan={7}>{g.nombre}</th></tr>
               {g.conceptos.map((k) => (
-                <ConceptoFilas key={k.codigo} k={k} />
+                <ConceptoFilas key={k.codigo + k.nombre} k={k} />
               ))}
               <tr className="rep-sub"><th scope="row" colSpan={4}>Subtotal {g.nombre}</th><Numeros x={g} fuerte /></tr>
             </tbody>
@@ -98,7 +98,7 @@ export function HojaResumenIngresos({ d, c }: { d: Ingresos; c: Cab }) {
             <tbody key={g.grupo}>
               <tr className="rep-grupo"><th scope="colgroup" colSpan={5}>{g.nombre}</th></tr>
               {g.conceptos.map((k) => (
-                <tr key={k.codigo}><td>{k.codigo}</td><td className="cut">{k.nombre}</td><Numeros x={k} /></tr>
+                <tr key={k.codigo + k.nombre}><td>{k.codigo}</td><td className="cut">{k.nombre}</td><Numeros x={k} /></tr>
               ))}
               <tr className="rep-sub"><th scope="row" colSpan={2}>Subtotal {g.nombre}</th><Numeros x={g} fuerte /></tr>
             </tbody>
@@ -144,6 +144,12 @@ export function HojaNivelaciones({ d, c }: { d: Nivelaciones; c: Cab }) {
             ))}
           </tbody>
           <tfoot>
+            {d.resumen?.map((x) => (
+              <tr key={etiquetaNivelacion(x)}>
+                <th scope="row" colSpan={6}>{etiquetaNivelacion(x)}</th><td className="num">{cant(x.cantidad)}</td><td />
+                <td className="num">{x.bs === 0 ? "" : dinero(x.bs)}</td><td className="num">{x.usd === 0 ? "" : dinero(x.usd)}</td>
+              </tr>
+            ))}
             <tr className="rep-total">
               <th scope="row" colSpan={6}>Total</th><td className="num"><b>{cant(d.total.cantidad)}</b></td><td />
               <td className="num"><b>{dinero(d.total.bs)}</b></td><td className="num"><b>{dinero(d.total.usd)}</b></td>

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# KAR-08: deuda de hojas bajo concurrencia real (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT).
+# KAR-08: deuda de hojas bajo concurrencia real. Las deudas ya no se registran (regla del CEO del 28-dic-2026): se crean aquí por la
+# función interna, como las que pudieran quedar de antes, y la ventanilla no las cobra mientras tengan saldo.
+# (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT).
 # Requiere la base local (pnpm db:start) o DB_URL. Repetible: limpia sus datos al empezar y al terminar. Corre en CI (job db).
 #  (a) doble envío con la misma clave: una sola deuda y la misma respuesta
 #  (b) dos reconocimientos de la misma gestión a la vez: pasa uno
-#  (c) nivelar mientras se reconoce: el cobro espera y abona la cuenta por cobrar, sin segundo ingreso
+#  (c) nivelar mientras se reconoce: el cobro espera y se rechaza, sin segundo ingreso
 #  (d) reconocer mientras se nivela: espera y se rechaza
 #  (e) nivelar mientras Contabilidad cobra una parte: espera y se rechaza, sin cobrar dos veces
-#  (f) Cuentas cobra todo con OTRA caja y la ventanilla nivela a la vez: espera en el vehículo, sin interbloqueo ni segundo ingreso
+#  (f) Cuentas cobra todo con OTRA caja y la ventanilla nivela a la vez: sin interbloqueo ni segundo ingreso
 #  (g) nivelar mientras se condona: espera y se rechaza
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
@@ -114,7 +116,7 @@ for n in 1 2 3 4 5 6 7; do
   V[$n]=$(q -c "$(jwt $ADM) select public.registrar_vehiculo('DH$n','hoja_ruta',null,'810${n}DDD','$T1','2020-06-01')" | tail -1)
   q -c "$(jwt $CON) select public.guardar_hojas_previas('${V[$n]}', $G, 30, false, null)" >/dev/null
 done
-reconocer() { como $CON "public.reconocer_deuda_hojas('$1', '$2', $G, '$FIN', 1760)::text" "${3:-0}"; }
+reconocer() { echo "begin; $(jwt $CON) select app.reconocer_deuda_hojas('$1', '$2', $G, '$FIN', 1760)::text; select pg_sleep(${3:-0}); commit;"; }
 nivelar() { como $AUX "public.nivelar_hojas('$1', '$2', $G, 1760)::text" "${3:-0}"; }
 deudas() { q -c "select count(*) from app.deuda_hojas where org_id='$ORG' and vehiculo_id='$1'"; }
 haber() { q -c "select coalesce(sum(l.haber - l.debe), 0) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.org_id='$ORG' and c.codigo = '$1'"; }

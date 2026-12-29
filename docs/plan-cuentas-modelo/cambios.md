@@ -56,7 +56,7 @@ Nuevas: `1240111` (depreciación acumulada de obras complementarias del Edificio
 
 | Tema | Borrador | V1.1 |
 |---|---|---|
-| Nivelación de hojas | Siempre bajaba una CxC | Ingreso (`4110102`). Baja la CxC (`1120103`) solo si ya estaba reconocida |
+| Nivelación de hojas | Siempre bajaba una CxC | Ingreso al cobrar: `4110102` si es de la gestión actual, `4110104` si es de una pasada (regla del CEO, 28-dic-2026). Ya no se reconocen CxC de hojas |
 | Hojas cobradas antes del 1-ene | No estaba | Anticipo (`2150101`), si la contadora lo confirma (DEC-24) |
 | Cuota mortuoria | Dinero de terceros | Gasto (`6120104`), por validar |
 | Excedente de cooperativa | Dinero de terceros | Traspaso, según el destino del dinero |

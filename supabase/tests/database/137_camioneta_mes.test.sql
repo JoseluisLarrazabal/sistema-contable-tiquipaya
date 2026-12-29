@@ -1,7 +1,7 @@
 -- Camionetas: semanas por adelantado hasta fin del mes siguiente, sin cruzar de año ni de gestión (20270110200000_camioneta_mes).
 -- Gestión 2026: semana 1 el lunes 29-dic-2025 (la 49 es el 30-nov y la 52 el 21-dic). Gestión 2027: semana 1 el 28-dic-2026.
 begin;
-select plan(45);
+select plan(46);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2026-11-04', true);
@@ -108,13 +108,14 @@ select is((select count(*)::int from app.semanas_vendibles(pg_temp.org(), 'frecu
 select pg_temp.con();
 select public.configurar_gestion_hojas(2027, '2026-12-28');
 
--- ============================================================ noviembre: el adelanto no adelanta la nivelación
+-- ============================================================ noviembre: las atrasadas se cobran en orden, sin nivelación
 select pg_temp.aux();
 select is((select concat_ws(' ', max(lunes), max(gestion)) from pg_temp.sem('nov')), '2026-12-21 2026', '4-nov: hasta la última semana de 2026');
-select is(public.cobro_vehiculo(pg_temp.v('nov')) -> 'nivelacion' ->> 'gestion', '2025', 'el aviso sigue mirando la gestión anterior, no 2026');
-select is(public.cobro_vehiculo(pg_temp.v('nov')) -> 'nivelacion' ->> 'bloquea', 'false', 'y no bloquea nada de 2026');
+select is(public.cobro_vehiculo(pg_temp.v('nov')) -> 'nivelacion', null, 'la frecuencia no lleva aviso de nivelación');
+select is((select count(*)::int from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('nov')) -> 'semanas') s where (s ->> 'debe')::boolean), 4,
+  'las 4 transcurridas sin pagar (41 a 44) llegan como atrasadas');
 select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(1), pg_temp.v('nov'), 2026, 840)$$),
-  '^P0001: solo se pueden nivelar gestiones anteriores a la 2026', 'la gestión en curso no se nivela antes de tiempo');
+  '^P0001: la frecuencia no se nivela', 'la frecuencia no se nivela');
 
 -- ============================================================ diciembre: el adelanto no cruza de año
 select set_config('test.hoy', '2026-12-02', true);
@@ -154,6 +155,9 @@ select matches(pg_temp.err($$select pg_temp.cobrar(11, 'cam', 80, '2027-08-02')$
 select pg_temp.aux();
 create temp table antes as select debe from public.frecuencias_pendientes() where vehiculo_id = pg_temp.v('cam');
 select is((select debe from antes), 23, 'debe de la 1 a la 23 (la actual)');
+select matches(pg_temp.err($$select pg_temp.cobrar(40, 'cam', 80, '2027-07-26')$$),
+  '^P0001: el vehículo 1004CAM debe la semana 1 de 2027: la frecuencia se paga en orden', 'ni por adelantado se salta lo atrasado');
+select pg_temp.cobrar(41, 'cam', 1760, variadic (select array_agg(app.lunes_de(pg_temp.org(), 2027, n) order by n) from generate_series(1, 22) n));
 select lives_ok($$select pg_temp.cobrar(12, 'cam', 80, '2027-07-26')$$, 'la última permitida se cobra sola');
 create temp table mes as select pg_temp.cobrar(13, 'cam', 320, '2027-07-05', '2027-07-12', '2027-07-19', '2027-06-28') as r;
 select is((select concat_ws(' ', jsonb_array_length(r -> 'recibos'), r -> 'recibos' -> 0 ->> 'cantidad', jsonb_array_length(r -> 'recibos' -> 0 -> 'semanas'), r ->> 'total') from mes),
@@ -161,18 +165,18 @@ select is((select concat_ws(' ', jsonb_array_length(r -> 'recibos'), r -> 'recib
 -- El reintento llega cuando esas semanas ya no se venden (la gestión siguiente): devuelve el recibo, no valida de nuevo.
 select set_config('test.hoy', '2028-06-07', true);
 select matches(pg_temp.err($$select pg_temp.cobrar(17, 'cam', 320, '2027-07-05', '2027-07-12', '2027-07-19', '2027-06-28')$$),
-  '^P0001: la semana del 2027-06-28 es de una gestión anterior', 'en 2028 esas semanas ya no se venden');
+  '^P0001: la semana del 2027-06-28 no se debe', 'en 2028 esas semanas, ya pagadas, no se vuelven a vender');
 select is(pg_temp.cobrar(13, 'cam', 320, '2027-07-05', '2027-07-12', '2027-07-19', '2027-06-28'), (select r from mes), 'el reintento con la misma clave devuelve lo mismo');
 select set_config('test.hoy', '2027-06-01', true);
-select is((select debe from public.frecuencias_pendientes() where vehiculo_id = pg_temp.v('cam')), 23, 'lo pagado por adelantado no cambia lo que debe hoy');
-select is((select count(*)::int from pg_temp.sem('cam') where recibo is not null), 5, 'las cinco figuran pagadas');
+select is((select debe from public.frecuencias_pendientes() where vehiculo_id = pg_temp.v('cam')), 1, 'lo pagado por adelantado no cambia lo que debe hoy: la actual');
+select is((select count(*)::int from pg_temp.sem('cam') where recibo is not null), 27, 'las 22 atrasadas y las cinco figuran pagadas');
 
 select pg_temp.adm();
 create temp table kdx as select public.kardex_vehiculo(pg_temp.v('cam'), 2027) as j;
-select is((select concat_ws(' ', j -> 'resumen' ->> 'compradas', j -> 'resumen' ->> 'sin_comprar', j -> 'resumen' ->> 'por_venir') from kdx), '5 23 24',
+select is((select concat_ws(' ', j -> 'resumen' ->> 'compradas', j -> 'resumen' ->> 'sin_comprar', j -> 'resumen' ->> 'por_venir') from kdx), '27 1 24',
   'kardex: las futuras pagadas salen compradas y no tocan lo que está sin pagar');
 select is((select concat_ws(' ', v ->> 'compradas', v ->> 'sin_comprar') from jsonb_array_elements(public.semanas_sin_comprar(2027) -> 'vehiculos') v
-  where v ->> 'vehiculo_id' = pg_temp.v('cam')::text), '0 23', 'semanas sin comprar: solo cuenta las transcurridas');
+  where v ->> 'vehiculo_id' = pg_temp.v('cam')::text), '22 1', 'semanas sin comprar: solo cuenta las transcurridas');
 
 -- Con semanas futuras pagadas la modalidad no cambia: quedarían al precio de camioneta y, en hoja de ruta, sin hoja.
 select matches(pg_temp.err($$select public.guardar_vehiculo(pg_temp.v('cam'), null, null, 'hoja_ruta')$$),
@@ -182,7 +186,7 @@ select lives_ok($$select public.guardar_vehiculo(pg_temp.v('cam'), 'cam-b', null
 select lives_ok($$select public.anular_recibos(array(select (x ->> 'operacion_id')::uuid from mes, jsonb_array_elements(r -> 'recibos') x), 'prueba'), pg_temp.flush()$$,
   'el recibo del mes se anula');
 select pg_temp.aux();
-select is((select count(*)::int from pg_temp.sem('cam') where recibo is not null), 1, 'y libera sus semanas');
+select is((select count(*)::int from pg_temp.sem('cam') where recibo is not null), 23, 'y libera sus semanas');
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.guardar_vehiculo(pg_temp.v('cam'), null, null, 'radio_movil')$$),
   '^P0001: el vehículo pagó por adelantado hasta la semana 31 de 2027', 'queda el otro recibo con la semana 31');
@@ -192,12 +196,12 @@ select lives_ok($$select public.guardar_vehiculo(pg_temp.v('cam'), null, null, '
 select public.guardar_vehiculo(pg_temp.v('cam'), null, null, 'camioneta');
 select lives_ok($$select pg_temp.cobrar(14, 'cam', 320, '2027-07-05', '2027-07-12', '2027-07-19', '2027-06-28')$$, 'que se pueden volver a cobrar');
 
--- Vuelta tras un año sin pagar: el adelanto no cambia qué se exige.
+-- Vuelta tras un año sin pagar: primero lo de 2026, a su precio; el adelanto no salta lo atrasado.
 select pg_temp.aux();
-select public.nivelar_hojas(pg_temp.k(15), pg_temp.v('ret'), 2026, 3640), pg_temp.flush();
+select pg_temp.cobrar(15, 'ret', 3640, variadic (select array_agg(app.lunes_de(pg_temp.org(), 2026, n) order by n) from generate_series(1, 52) n));
 select is((select concat_ws(' ', count(*), max(s ->> 'lunes'), count(*) filter (where s ? 'adelantada')) from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('ret')) -> 'semanas') s
-  where (s ->> 'exigida')::boolean), '22 2027-05-24 0', 'se exigen las 22 transcurridas, ninguna futura');
-select matches(pg_temp.err($$select pg_temp.cobrar(16, 'ret', 80, '2027-07-26')$$), '^P0001: .*para volver paga también.*faltan 22',
+  where (s ->> 'debe')::boolean), '22 2027-05-24 0', 'quedan las 22 transcurridas de 2027 como atrasadas, ninguna futura');
+select matches(pg_temp.err($$select pg_temp.cobrar(16, 'ret', 80, '2027-07-26')$$), '^P0001: el vehículo 1008CAM debe la semana 1 de 2027',
   'y pagar solo un adelanto no las salta');
 
 -- El radiomóvil no lleva las claves nuevas: su respuesta es la de antes.
