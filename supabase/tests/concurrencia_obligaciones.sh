@@ -99,7 +99,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','obl-adm@test.local'), (
       select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('DEUDAE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"importe\":\"obligacion\"},{\"lado\":\"haber\",\"cuenta\":\"42\",\"importe\":\"diferencia_cambio\"},{\"lado\":\"debe\",\"cuenta\":\"62\",\"importe\":\"diferencia_cambio\"}]');
       select public.guardar_regla('DEUDAS','salida',null,'2020-01-01','[{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"debe\",\"importe\":\"obligacion\"},{\"lado\":\"haber\",\"cuenta\":\"42\",\"importe\":\"diferencia_cambio\"},{\"lado\":\"debe\",\"cuenta\":\"62\",\"importe\":\"diferencia_cambio\"}]');
-      select public.marcar_cuenta_deuda('14','cobrar'); select public.marcar_cuenta_deuda('15','cobrar');" >/dev/null
+      select public.marcar_cuenta_deuda('14','cobrar',true); select public.marcar_cuenta_deuda('15','cobrar');" >/dev/null
 q -c "begin; $(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"fondo-bs\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"lineas\":[{\"concepto\":\"LIBRE\",\"importe\":5000}]}'::jsonb);
       select app.registrar_operacion('{\"idempotency_key\":\"fondo-usd\",\"sentido\":\"entrada\",\"caja\":\"IUS\",\"tc\":6.96,\"lineas\":[{\"concepto\":\"LIBRE\",\"importe\":1000}]}'::jsonb); commit;" >/dev/null
 HOY=$(q -c "select app.hoy('$ORG')")

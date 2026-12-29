@@ -64,7 +64,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
 
 // Sin tamaño propio: el recibo empieza arriba en la hoja de la impresora y el controlador recorta el papel que sobra. Con un alto declarado, Chrome lo
 // centraba en esa hoja y llenaba el hueco con la fecha, la dirección y «1/1» (visto en la Epson TM-T20IV).
-export function Rollo({ hojas }: { hojas: { clave: string; contenido: React.ReactNode }[] }) {
+function Rollo({ hojas }: { hojas: { clave: string; contenido: React.ReactNode }[] }) {
   return hojas.map((h) => <article className="tk" key={h.clave}>{h.contenido}</article>);
 }
 
@@ -301,7 +301,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
   );
 }
 
-// Rollo de 80 mm por omisión. La lista está en Ahorros, Otros ingresos, Vender material y Planillas (en Cobrar no); vale para todo el navegador.
+// Rollo de 80 mm por omisión. La lista está en Ahorros, Otros ingresos y Vender material (en Cobrar no); vale para todo el navegador.
 export function AjustarImpresion() {
   const [{ papel }, guardar] = useAjuste();
   return (

@@ -49,6 +49,10 @@ export const TEXTOS: Record<ClasePlanilla, { hoja: string; base: string; dias: s
   mensual: { hoja: "Planilla de sueldos", base: "Haber básico", dias: "Días", rubro: "Sueldo" },
   aguinaldo: { hoja: "Planilla de aguinaldos", base: "Promedio", dias: "Días del año", rubro: "Aguinaldo" },
 };
+// La boleta va en media hoja carta: cuándo necesita letra chica. Ocupan casi un renglón cada línea del encabezado desde la tercera
+// y cada vez que un dato (nombre, cargo, haber por tramos) pasa a otra línea, más o menos cada 28 letras.
+export const boletaDensa = (renglones: number, encabezado: string | null, datos: string[] = []) =>
+  renglones + Math.max(encabezado?.split("\n").length ?? 0, 2) + datos.reduce((n, d) => n + Math.floor(d.length / 28), 0) > 9;
 export const periodoPlanilla = (p: { clase: ClasePlanilla; mes: string }) => (p.clase === "mensual" ? mesTexto(p.mes) : `gestión ${p.mes.slice(0, 4)}`);
 export const tituloPlanilla = (p: { clase: ClasePlanilla; mes: string }) => (p.clase === "mensual" ? `Sueldos de ${mesTexto(p.mes)}` : `Aguinaldos de ${p.mes.slice(0, 4)}`);
 
