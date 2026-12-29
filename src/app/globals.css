@@ -252,6 +252,8 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
   .tbl.apilada td:empty { display: none; }
   .tbl.apilada td.vacio { display: block; text-align: left; }
   .tbl.apilada td > a { display: inline; line-height: inherit; min-height: 0; }
+  .tbl.apilada td.cut { max-width: none; justify-content: flex-start; text-align: left; }
+  .tbl.apilada td.cut > a { display: inline-flex; line-height: inherit; min-height: 44px; white-space: normal; }
   .tbl.apilada :is(th, td).c-opc, .tbl.apilada :is(th, td).col-rec { display: flex; }
   .tbl.apilada tr > :last-child { position: static; animation: none !important; box-shadow: none; }
 }

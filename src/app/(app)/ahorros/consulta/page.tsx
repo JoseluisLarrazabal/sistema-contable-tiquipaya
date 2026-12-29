@@ -110,7 +110,7 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
                 {filas.map((f) => (
                   <tr key={`${f.persona_id}-${f.vehiculo_id}-${f.moneda}`}>
                     <td className="cut"><Link prefetch={false} href={rutaDe(f.persona_id, f.vehiculo_id ?? "sin")} title={f.persona}>{f.persona}</Link></td>
-                    <td className="c-opc">{f.persona_codigo ?? "—"}</td>
+                    <td className="c-opc" data-rotulo="Código">{f.persona_codigo ?? "—"}</td>
                     <td className="cta-que" data-rotulo="Vehículo">{vehiculoDelAhorro(f)}{estadoDelVehiculo(f) && <span className="hint"> ({estadoDelVehiculo(f)})</span>}</td>
                     <td className="num" data-rotulo="Saldo">{dinero(f.saldo, f.moneda)}</td>
                   </tr>
