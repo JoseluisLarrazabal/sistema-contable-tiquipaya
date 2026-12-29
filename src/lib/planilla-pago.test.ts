@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { entradaDePago, llavePago, pagarATodos, type DocPago, type PorPagar } from "./planilla-pago.ts";
+import { validarPago, type EntradaPago } from "./obligaciones-entrada.ts";
+import type { Almacen } from "./envio-pendiente.ts";
+
+const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const gente: PorPagar[] = [{ obligacion: ID(1), nombre: "Ana", saldo: 250000 }, { obligacion: ID(2), nombre: "Beto", saldo: 180050 }, { obligacion: ID(3), nombre: "Carla", saldo: 90000 }];
+const almacen = (): Almacen & { datos: Map<string, string> } => {
+  const datos = new Map<string, string>();
+  return { datos, getItem: (k) => datos.get(k) ?? null, setItem: (k, v) => void datos.set(k, v), removeItem: (k) => void datos.delete(k) };
+};
+const doc = (n: number, anulado = false): DocPago => ({ operacion_id: ID(n), serie: "EG", numero: n, anulado });
+
+// Una base de mentira: como la de verdad, la misma clave devuelve lo ya registrado.
+function base(falla: Record<string, "servicio" | "corte-tras-guardar" | string> = {}) {
+  const hechos = new Map<string, DocPago>(), envios: { clave: string; e: EntradaPago }[] = [];
+  let n = 0, k = 0;
+  return {
+    hechos, envios,
+    nuevaClave: () => ID(++k + 3),
+    registrar: async (clave: string, e: EntradaPago) => {
+      envios.push({ clave, e });
+      const previo = hechos.get(clave);
+      if (previo) return { ok: true as const, doc: previo };
+      const f = falla[e.obligacion];
+      if (f === "servicio") return { ok: false as const, motivo: "servicio" };
+      if (f === "corte-tras-guardar") {
+        hechos.set(clave, doc(++n));
+        throw new Error("fetch failed");
+      }
+      if (f === "sesion") return { ok: false as const, motivo: "sesion" };
+      if (f) return { ok: false as const, motivo: "negocio", mensaje: f };
+      hechos.set(clave, doc(++n));
+      return { ok: true as const, doc: hechos.get(clave)! };
+    },
+    consultar: async (clave: string) => ({ ok: true as const, doc: hechos.get(clave) ?? null }),
+  };
+}
+const pagos = (lista: PorPagar[], caja = "CG", respaldo = "") => lista.map((p) => ({ ...p, entrada: entradaDePago(p, caja, respaldo) }));
+
+test("la entrada de cada persona pasa la validación de Cuentas y lleva su saldo entero", () => {
+  const e = entradaDePago(gente[1], "BG", " CH-12 ");
+  assert.deepEqual([e.importe, e.respaldo, e.obligacion], ["1800,50", "CH-12", ID(2)]);
+  const v = validarPago(e, { tipo: "pagar", moneda: "BOB", saldo: gente[1].saldo, monedaCaja: "BOB", hoy: "2026-12-29", banco: true });
+  assert.equal(v.ok, true);
+});
+
+test("cada persona es un pago con su clave; lo que falla no detiene a los demás y dice por qué", async () => {
+  const db = base({ [ID(2)]: "saldo insuficiente en la caja CG al 2026-12-29" }), a = almacen();
+  const r = await pagarATodos({ pagos: pagos(gente), usuario: "u", almacen: a, ...db });
+  assert.deepEqual(r.map((x) => x.estado), ["pagado", "fallo", "pagado"]);
+  assert.equal(r[1].estado === "fallo" && r[1].motivo, "saldo insuficiente en la caja CG al 2026-12-29");
+  assert.equal(new Set(db.envios.map((x) => x.clave)).size, 3);
+  assert.equal(a.datos.size, 0); // nada quedó pendiente
+});
+
+test("respuesta perdida pero guardado: se consulta por la clave y cuenta como pagado", async () => {
+  const db = base({ [ID(1)]: "corte-tras-guardar" }), a = almacen();
+  const r = await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db });
+  assert.equal(r[0].estado, "pagado");
+  assert.equal(db.hechos.size, 1);
+  assert.equal(a.datos.size, 0);
+});
+
+test("sin respuesta: la clave se conserva y el reintento no paga dos veces", async () => {
+  const falla: Record<string, string> = { [ID(1)]: "servicio" };
+  const db = base(falla), a = almacen();
+  const uno = await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db });
+  assert.equal(uno[0].estado, "sin_saber");
+  assert.ok(a.datos.has(llavePago(ID(1))));
+  delete falla[ID(1)];
+  const dos = await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db });
+  assert.equal(dos[0].estado, "pagado");
+  assert.equal(db.envios[0].clave, db.envios[1].clave); // mismos datos = misma clave
+});
+
+test("el envío sin respuesta sí entró: no se vuelve a enviar aunque ahora se elija otra caja", async () => {
+  const db = base(), a = almacen();
+  let caido = true;
+  const registrar = async (clave: string, e: EntradaPago) => {
+    const r = await db.registrar(clave, e);
+    if (caido) throw new Error("fetch failed");
+    return r;
+  };
+  const consultar = async (clave: string) => (caido ? { ok: false as const, motivo: "servicio" } : db.consultar(clave));
+  await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db, registrar, consultar });
+  caido = false;
+  const r = await pagarATodos({ pagos: pagos(gente.slice(0, 1), "BG", "CH-1"), usuario: "u", almacen: a, ...db, registrar, consultar });
+  assert.equal(r[0].estado === "pagado" && r[0].antes, true);
+  assert.equal(db.envios.length, 1);
+});
+
+test("otros datos tras un envío no registrado: clave nueva", async () => {
+  const falla: Record<string, string> = { [ID(1)]: "servicio" };
+  const db = base(falla), a = almacen();
+  await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db });
+  delete falla[ID(1)];
+  await pagarATodos({ pagos: pagos(gente.slice(0, 1), "BG", "CH-1"), usuario: "u", almacen: a, ...db });
+  assert.notEqual(db.envios[0].clave, db.envios[1].clave);
+});
+
+test("sin sesión no se sigue probando con los demás", async () => {
+  const db = base({ [ID(2)]: "sesion" }), avance: number[] = [];
+  const r = await pagarATodos({ pagos: pagos(gente), usuario: "u", almacen: almacen(), ...db, alAvanzar: (n) => avance.push(n) });
+  assert.deepEqual(r.map((x) => x.estado), ["pagado", "fallo", "sin_intentar"]);
+  assert.equal(db.envios.length, 2);
+  assert.deepEqual(avance, [0, 1, 2]);
+});
+
+test("la misma clave devuelve un recibo ya anulado: no cuenta como pagado", async () => {
+  const a = almacen();
+  const db = base({ [ID(1)]: "servicio" });
+  await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db });
+  const r = await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db, consultar: async () => ({ ok: true as const, doc: doc(1, true) }) });
+  assert.equal(r[0].estado, "fallo");
+  assert.equal(a.datos.size, 0);
+});

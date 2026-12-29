@@ -753,11 +753,29 @@ h3.arq-cap { padding-inline: 0; }
   .arq-res dd { margin: 0; text-align: right; }
   .arq-res .fuerte { font-weight: 700; font-size: 12pt; border-top: 1pt solid #000; padding-top: 3pt; }
   .bol-doc + .bol-doc { border-top: 0.5pt dashed #000; }
-  .arq-doc.bol-doc { padding: 24pt 40pt; gap: 8pt; } /* dos por hoja carta, con el encabezado puesto */
+  /* Media carta justa (dos por hoja), con las firmas al pie de su mitad. Lo que no quepa la agranda: nunca se corta. */
+  .arq-doc.bol-doc { min-height: 395pt; padding: 18pt 40pt; gap: 6pt; }
+  .bol-doc .doc-logo { width: 46pt; height: 46pt; }
+  .bol-doc .arq-cab { padding-bottom: 4pt; }
+  .bol-doc .bol-enc { font-size: 8pt; line-height: 1.15; }
   .bol-datos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2pt 18pt; margin: 0; }
-  .bol-datos div { display: grid; grid-template-columns: 50pt minmax(0, 1fr); }
+  .bol-datos div { display: grid; grid-template-columns: 58pt minmax(0, 1fr); }
   .bol-datos dd { margin: 0; font-weight: 700; }
   .arq-doc .bol-cuerpo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .bol-doc .arq-firmas { margin-top: auto; padding-top: 30pt; }
+  /* Muchos conceptos: letra y renglones chicos para que siga entrando en su mitad. */
+  .arq-doc.bol-denso { padding-block: 10pt; gap: 3pt; font-size: 7.5pt; line-height: 1.1; }
+  .bol-denso .doc-logo { width: 38pt; height: 38pt; }
+  .bol-denso .arq-cab h1 { font-size: 12pt; }
+  .bol-denso .arq-cab p { margin-top: 0; }
+  .bol-denso .bol-enc { font-size: 7pt; line-height: 1.1; }
+  .bol-denso .bol-datos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10pt; }
+  .bol-denso .bol-datos div { grid-template-columns: 52pt minmax(0, 1fr); }
+  .bol-denso .arq-cuerpo caption { padding: 0; }
+  .bol-denso .arq-cuerpo th, .bol-denso .arq-cuerpo td { padding-block: 0; }
+  .bol-denso .arq-res .fuerte { padding-top: 1pt; font-size: 10pt; }
+  .bol-denso .arq-firmas { padding-top: 22pt; }
+  .bol-denso .arq-firmas small { font-size: 7pt; }
   .arq-just { margin: 0; overflow-wrap: anywhere; }
   .arq-cuerpo.arq-anulaciones { display: block; }
   .arq-anulaciones th:last-child, .arq-anulaciones td:last-child { text-align: left; overflow-wrap: anywhere; }

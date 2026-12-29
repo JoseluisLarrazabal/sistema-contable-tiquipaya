@@ -1,0 +1,84 @@
+// Pagar sueldos desde Planillas (también el finiquito): la misma acción y la misma clave guardada que la ficha de Cuentas, una persona a la vez.
+import { borrarPendiente, guardarPendiente, leerPendiente, type Almacen } from "./envio-pendiente.ts";
+import { PAGO_VACIO, textoMonto, type EntradaPago } from "./obligaciones-entrada.ts";
+
+// La de la ficha de la deuda: lo que se quedó sin respuesta aquí lo recupera allí, y al revés.
+export const llavePago = (obligacion: string) => `obl-pago-pendiente:${obligacion}`;
+export const CABE = 10; // centavos: menos no entra en un recibo
+
+export type PorPagar = { obligacion: string; nombre: string; saldo: number }; // saldo en centavos
+export type DocPago = { operacion_id: string | null; serie: string | null; numero: number | null; anulado: boolean };
+export type ResultadoPago<D extends DocPago> = PorPagar & (
+  | { estado: "pagado"; doc: D; antes?: true } // antes: ya estaba registrado de un envío sin respuesta; ahora no se pagó nada más
+  | { estado: "fallo" | "sin_saber" | "sin_intentar"; motivo: string }
+);
+
+type Registro<D> = { ok: true; doc: D } | { ok: false; motivo: string; mensaje?: string };
+type Consulta<D> = { ok: true; doc: D | null } | { ok: false; motivo: string };
+
+export const entradaDePago = (p: PorPagar, caja: string, respaldo: string): EntradaPago => ({ ...PAGO_VACIO, obligacion: p.obligacion, caja, importe: textoMonto(p.saldo), respaldo: respaldo.trim() });
+// Lo que hace que un envío sea «el mismo»: con la misma clave, la base exige los mismos datos.
+const mismo = (a: EntradaPago, b: EntradaPago) => (Object.keys(PAGO_VACIO) as (keyof EntradaPago)[]).every((k) => a[k] === b[k]);
+
+export async function pagarATodos<D extends DocPago>(o: {
+  pagos: (PorPagar & { entrada: EntradaPago })[];
+  usuario: string;
+  almacen: Almacen | null;
+  registrar: (clave: string, e: EntradaPago) => Promise<Registro<D>>; // si lanza, es que no hubo respuesta
+  consultar: (clave: string) => Promise<Consulta<D>>;
+  nuevaClave: () => string;
+  alAvanzar?: (hechos: number) => void;
+}): Promise<ResultadoPago<D>[]> {
+  const salida: ResultadoPago<D>[] = [];
+  let corte = ""; // sin sesión o sin permiso no se sigue probando con los demás
+  for (const { entrada, ...p } of o.pagos) {
+    o.alAvanzar?.(salida.length);
+    salida.push(corte ? { ...p, estado: "sin_intentar", motivo: corte } : await uno(p, entrada));
+  }
+  return salida;
+
+  async function uno(p: PorPagar, entrada: EntradaPago): Promise<ResultadoPago<D>> {
+    const llave = llavePago(p.obligacion);
+    const previo = leerPendiente(o.almacen, llave, o.usuario, PAGO_VACIO, Object.keys(PAGO_VACIO) as (keyof EntradaPago)[]);
+    const preguntar = async (clave: string): Promise<Consulta<D>> => {
+      try {
+        return await o.consultar(clave);
+      } catch {
+        return { ok: false, motivo: "servicio" };
+      }
+    };
+    const registrado = (doc: D, antes?: true): ResultadoPago<D> => {
+      borrarPendiente(o.almacen, llave);
+      // La misma clave devuelve lo registrado aunque luego se anulara: la siguiente vez sale con clave nueva.
+      return doc.anulado ? { ...p, estado: "fallo", motivo: "El pago anterior quedó anulado. Vuelve a intentarlo." } : { ...p, estado: "pagado", doc, ...(antes && { antes }) };
+    };
+    const sinSaber: ResultadoPago<D> = { ...p, estado: "sin_saber", motivo: "No hubo respuesta: el pago puede haberse guardado. Vuelve a intentarlo y no se duplicará." };
+
+    // Un envío anterior sin respuesta: primero se pregunta qué pasó con él.
+    if (previo && !previo.editable) {
+      const c = await preguntar(previo.clave);
+      if (!c.ok) {
+        if (c.motivo === "sesion") corte = "Tu sesión terminó o tu cuenta ya no tiene acceso.";
+        return sinSaber;
+      }
+      if (c.doc) return registrado(c.doc, true);
+    }
+    const clave = previo && mismo(previo.entrada, entrada) ? previo.clave : o.nuevaClave();
+    guardarPendiente(o.almacen, llave, { usuario: o.usuario, clave, entrada, aceptado: false, persona: null });
+    let r: Registro<D>;
+    try {
+      r = await o.registrar(clave, entrada);
+    } catch {
+      r = { ok: false, motivo: "servicio" };
+    }
+    if (r.ok) return registrado(r.doc);
+    if (r.motivo === "servicio") {
+      const c = await preguntar(clave);
+      return c.ok && c.doc ? registrado(c.doc) : sinSaber; // la clave queda guardada
+    }
+    borrarPendiente(o.almacen, llave); // el servidor respondió: no se registró
+    const motivo = r.mensaje ?? (r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : "No se pudo registrar.");
+    if (r.motivo === "sesion" || r.motivo === "permiso") corte = motivo;
+    return { ...p, estado: "fallo", motivo };
+  }
+}
