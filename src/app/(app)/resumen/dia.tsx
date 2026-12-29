@@ -22,7 +22,7 @@ function Cifra({ ruta, titulo, valor, negativo, children }: { ruta: string; titu
   );
 }
 
-function Tabla({ m, fecha }: { m: MonedaDia; fecha: string }) {
+function Tabla({ m, desde, fecha }: { m: MonedaDia; desde: string; fecha: string }) {
   const nombre = m.moneda === "USD" ? "dólares" : "bolivianos";
   const saldos = (titulo: string, s: MonedaDia["final"], clase: string) => (
     <tr className={clase}>
@@ -32,7 +32,7 @@ function Tabla({ m, fecha }: { m: MonedaDia; fecha: string }) {
   );
   return (
     <table className="rep-tbl dia-tbl">
-      <caption className="sr">La caja del día en {nombre}</caption>
+      <caption className="sr">La caja {desde === fecha ? "del día" : `del ${formatearFecha(desde)} al ${formatearFecha(fecha)}`} en {nombre}</caption>
       <thead>
         <tr><th scope="col">En {nombre}</th><th scope="col" className="num">Caja general</th><th scope="col" className="num">Caja de ahorro</th><th scope="col" className="num">Total</th></tr>
       </thead>
@@ -45,7 +45,7 @@ function Tabla({ m, fecha }: { m: MonedaDia; fecha: string }) {
               <tr className="rep-grupo"><th scope="colgroup" colSpan={4}>{GRUPOS[g]}</th></tr>
               {filas.map((f) => (
                 <tr key={rotulo(f, filas)}>
-                  <th scope="row"><Link href={rutaFila(f, fecha)} prefetch={false}>{rotulo(f, filas)}</Link></th>
+                  <th scope="row"><Link href={rutaFila(f, fecha, desde)} prefetch={false}>{rotulo(f, filas)}</Link></th>
                   <td className="num">{Number(f.general) === 0 ? "" : conSigno(f.general)}</td>
                   <td className="num">{Number(f.ahorro) === 0 ? "" : conSigno(f.ahorro)}</td>
                   <td className="num">{conSigno(f.total)}</td>
@@ -62,31 +62,39 @@ function Tabla({ m, fecha }: { m: MonedaDia; fecha: string }) {
 
 // children: «Por atender», entre las cifras y la tabla para que no quede abajo; no se imprime.
 export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: string; usuario: string; children: React.ReactNode }) {
-  const { fecha, hoy, libros: l } = d;
+  const { desde, fecha, hoy, libros: l } = d;
+  const rango = desde !== fecha;
+  const rutaCaja = rutaCajaDia(fecha, undefined, desde), rutaDiario = rutaDiarioDia(fecha, desde);
   const bs = d.monedas.find((m) => m.moneda === "BOB")!;
   const usd = d.monedas.find((m) => m.moneda === "USD");
   const gastos = Number(l.costos) + Number(l.gastos);
   const enDolares = (n: number) => (Number(n) === 0 ? null : `Aparte, en dólares: ${importe(n)}`);
   const sinCaja = [
-    Number(l.ingresos_sin_caja) !== 0 && `Bs ${importe(l.ingresos_sin_caja)} de los ingresos no entraron a la caja ese día (banco o cuenta por cobrar).`,
-    Number(l.gastos_sin_caja) !== 0 && `Bs ${importe(l.gastos_sin_caja)} de los gastos no salieron de la caja ese día (banco, deuda, material usado o depreciación).`,
+    Number(l.ingresos_sin_caja) !== 0 && `Bs ${importe(l.ingresos_sin_caja)} de los ingresos no entraron a la caja ${rango ? "en esas fechas" : "ese día"} (banco o cuenta por cobrar).`,
+    Number(l.gastos_sin_caja) !== 0 && `Bs ${importe(l.gastos_sin_caja)} de los gastos no salieron de la caja ${rango ? "en esas fechas" : "ese día"} (banco, deuda, material usado o depreciación).`,
   ].filter(Boolean);
   const avisos: { texto: string; ruta: string }[] = [
-    ...(!d.cerrado && d.cierra && fecha < hoy ? [{ texto: "Este día está sin cerrar: sus cifras todavía pueden cambiar.", ruta: "/caja/cierre" }] : []),
-    ...(d.sin_asiento > 0 ? [{ texto: `Operaciones de este día sin asiento: ${d.sin_asiento}. No están en ingresos, gastos ni excedente.`, ruta: rutaDiarioDia(fecha) }] : []),
+    ...(!d.cerrado && d.cierra && fecha < hoy ? [{ texto: rango ? `El ${formatearFecha(fecha)} está sin cerrar: estas cifras todavía pueden cambiar.` : "Este día está sin cerrar: sus cifras todavía pueden cambiar.", ruta: "/caja/cierre" }] : []),
+    ...(d.sin_asiento > 0 ? [{ texto: `Operaciones de ${rango ? "estas fechas" : "este día"} sin asiento: ${d.sin_asiento}. No están en ingresos, gastos ni excedente.`, ruta: rutaDiario }] : []),
     ...d.descuadres.map((c) => ({ texto: `${c.nombre}: la caja dice ${importe(c.saldo)} y los libros ${importe(c.libros)}${c.moneda === "USD" ? " dólares" : ""}.${c.extraordinario ? " La diferencia viene de un asiento extraordinario." : ""}`, ruta: `/contabilidad/conciliacion?corte=${fecha}` })),
   ];
 
   return (
     <>
       <div className="rep-ui">
-        <nav aria-label="Día" className="fecha-form">
+        <nav aria-label="Fechas" className="fecha-form">
           <Link className="btn" href={rutaDia(sumarDias(fecha, -1))}>‹ Anterior</Link>
           {fecha < hoy ? <Link className="btn" href={rutaDia(sumarDias(fecha, 1))}>Siguiente ›</Link> : <span className="btn" aria-disabled="true">Siguiente ›</span>}
-          <Link className="btn" href="/resumen" aria-current={fecha === hoy ? "date" : undefined}>Hoy</Link>
-          <form method="get" action="/resumen" className="fecha-form" key={fecha}>
-            <label htmlFor="dia">Fecha</label>
-            <FechaTexto id="dia" name="dia" className="input" defaultValue={fecha} max={hoy} required />
+          <Link className="btn" href="/resumen" aria-current={!rango && fecha === hoy ? "date" : undefined}>Hoy</Link>
+          <form method="get" action="/resumen" className="fecha-form" key={`${desde}|${fecha}`}>
+            <span className="fecha-form">
+              <label htmlFor="desde">Desde (opcional)</label>
+              <FechaTexto id="desde" name="desde" className="input" defaultValue={rango ? desde : ""} max={hoy} />
+            </span>
+            <span className="fecha-form">
+              <label htmlFor="dia">Hasta</label>
+              <FechaTexto id="dia" name="dia" className="input" defaultValue={fecha} max={hoy} required />
+            </span>
             <button type="submit" className="btn">Ver</button>
           </form>
           <BotonImprimir />
@@ -97,35 +105,35 @@ export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: strin
         <header className="rep-cab">
           <div>
             <p className="rep-org">{org}</p>
-            <h2 id="dia-titulo" className="rep-titulo">El día del sindicato</h2>
-            <p className="rep-periodo">{formatearFecha(fecha)}{fecha === hoy && " (hoy)"}{d.cerrado && " · Día cerrado"}</p>
+            <h2 id="dia-titulo" className="rep-titulo">{rango ? "Los días del sindicato" : "El día del sindicato"}</h2>
+            <p className="rep-periodo">{rango ? `Del ${formatearFecha(desde)} al ${formatearFecha(fecha)}` : formatearFecha(fecha)}{fecha === hoy && (rango ? " (incluye hoy)" : " (hoy)")}{d.cerrado && (rango ? " · Días cerrados" : " · Día cerrado")}</p>
           </div>
         </header>
 
         {avisos.map((a) => (
           <p key={a.texto} className="lib-aviso"><Icono nombre="triangle-alert" /><span>{a.texto} <Link href={a.ruta} prefetch={false} className="rep-ui">Ver</Link></span></p>
         ))}
-        {!d.movimiento && <p className="hint">No hubo movimiento en este día.</p>}
+        {!d.movimiento && <p className="hint">No hubo movimiento en {rango ? "estas fechas" : "este día"}.</p>}
 
         <dl className="dia-cifras">
-          <Cifra ruta={rutaCajaDia(fecha)} titulo="Caja final" valor={`Bs ${importe(bs.final.total)}`} negativo={Number(bs.final.total) < 0}>{usd && enDolares(usd.final.total)}</Cifra>
-          <Cifra ruta={rutaCajaDia(fecha)} titulo="Aumento en bancos" valor={`Bs ${conSigno(bs.bancos)}`}>{usd && enDolares(usd.bancos)}</Cifra>
-          <Cifra ruta={rutaDiarioDia(fecha)} titulo="Ingresos" valor={`Bs ${importe(l.ingresos)}`} />
-          <Cifra ruta={rutaCajaDia(fecha)} titulo="Pasivo por ahorros" valor={`Bs ${conSigno(bs.ahorro)}`}>
-            Aumento del día en lo que se debe devolver a los socios{usd && Number(usd.ahorro) !== 0 && `. ${enDolares(usd.ahorro)}`}
+          <Cifra ruta={rutaCaja} titulo="Caja final" valor={`Bs ${importe(bs.final.total)}`} negativo={Number(bs.final.total) < 0}>{usd && enDolares(usd.final.total)}</Cifra>
+          <Cifra ruta={rutaCaja} titulo="Aumento en bancos" valor={`Bs ${conSigno(bs.bancos)}`}>{usd && enDolares(usd.bancos)}</Cifra>
+          <Cifra ruta={rutaDiario} titulo="Ingresos" valor={`Bs ${importe(l.ingresos)}`} />
+          <Cifra ruta={rutaCaja} titulo="Pasivo por ahorros" valor={`Bs ${conSigno(bs.ahorro)}`}>
+            Aumento {rango ? "en estas fechas" : "del día"} en lo que se debe devolver a los socios{usd && Number(usd.ahorro) !== 0 && `. ${enDolares(usd.ahorro)}`}
           </Cifra>
-          <Cifra ruta={rutaDiarioDia(fecha)} titulo="Gastos" valor={`Bs ${importe(gastos)}`}>Costos {importe(l.costos)} · gastos {importe(l.gastos)}</Cifra>
-          <Cifra ruta={rutaDiarioDia(fecha)} titulo={Number(l.excedente) < 0 ? "Déficit del día" : "Excedente del día"} valor={`Bs ${importe(l.excedente)}`} negativo={Number(l.excedente) < 0}>
-            En el mes, hasta este día: {Number(l.excedente_mes) < 0 ? "déficit" : "excedente"} de Bs {importe(Math.abs(l.excedente_mes))}
+          <Cifra ruta={rutaDiario} titulo="Gastos" valor={`Bs ${importe(gastos)}`}>Costos {importe(l.costos)} · gastos {importe(l.gastos)}</Cifra>
+          <Cifra ruta={rutaDiario} titulo={`${Number(l.excedente) < 0 ? "Déficit" : "Excedente"} ${rango ? "de estas fechas" : "del día"}`} valor={`Bs ${importe(l.excedente)}`} negativo={Number(l.excedente) < 0}>
+            En el mes, hasta {rango ? `el ${formatearFecha(fecha)}` : "este día"}: {Number(l.excedente_mes) < 0 ? "déficit" : "excedente"} de Bs {importe(Math.abs(l.excedente_mes))}
           </Cifra>
         </dl>
 
         {children}
 
-        {d.monedas.map((m) => <Tabla key={m.moneda} m={m} fecha={fecha} />)}
+        {d.monedas.map((m) => <Tabla key={m.moneda} m={m} desde={desde} fecha={fecha} />)}
 
         {sinCaja.map((t) => <p key={String(t)} className="hint">{t}</p>)}
-        {d.anuladas > 0 && <p className="hint">Recibos anulados el mismo día: {d.anuladas}. No suman; <Link href={rutaCajaDia(fecha)} prefetch={false}>se ven en la caja</Link>.</p>}
+        {d.anuladas > 0 && <p className="hint">Recibos anulados {rango ? "dentro de estas fechas" : "el mismo día"}: {d.anuladas}. No suman; <Link href={rutaCaja} prefetch={false}>se ven en la caja</Link>.</p>}
         <footer className="rep-pie">{textoEmision(ahoraEmision(), usuario)}</footer>
       </article>
     </>

@@ -17,6 +17,12 @@ test("cada renglón abre lo más preciso que hay", () => {
   assert.equal(rutaFila(fila({}), "2027-06-01"), "/contabilidad?desde=2027-06-01&hasta=2027-06-01");
 });
 
+test("en un rango los enlaces llevan las dos fechas", () => {
+  assert.equal(rutaFila(fila({ caja_id: "c1" }), "2027-06-03", "2027-06-01"), "/caja?desde=2027-06-01&fecha=2027-06-03&caja=c1");
+  assert.equal(rutaFila(fila({ concepto: true, texto: "Letrero" }), "2027-06-03", "2027-06-01"), "/contabilidad?desde=2027-06-01&hasta=2027-06-03&tipo=ingreso&buscar=Letrero");
+  assert.equal(rutaFila(fila({}), "2027-06-03", "2027-06-01"), "/contabilidad?desde=2027-06-01&hasta=2027-06-03");
+});
+
 test("cobro y pago del mismo concepto se distinguen", () => {
   const venta = fila({ concepto: true, total: 50 });
   const compra = fila({ concepto: true, total: -200 });
