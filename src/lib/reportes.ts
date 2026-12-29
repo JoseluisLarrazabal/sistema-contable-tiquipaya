@@ -95,14 +95,15 @@ export type Periodo = { ok: true; desde: string; hasta: string; explicito: boole
 const fmt = formatearFecha;
 
 // Sin fechas: hoy. Solo una: ese día. Nunca futuro, nunca invertido, con el tope del reporte.
-export function validarPeriodo(desde: string | undefined, hasta: string | undefined, hoy: string, maxDias: number): Periodo {
+// tope: hasta dónde llega la fecha final; solo lo pasa quien mira semanas pagadas por adelantado.
+export function validarPeriodo(desde: string | undefined, hasta: string | undefined, hoy: string, maxDias: number, tope = hoy): Periodo {
   const d = desde?.trim() || undefined;
   const h = hasta?.trim() || undefined;
   for (const f of [d, h]) if (f !== undefined && !fechaReal(f)) return { ok: false, mensaje: `La fecha «${f}» no es válida. Usa el formato día/mes/año.` };
   const ini = d ?? h ?? hoy;
   const fin = h ?? d ?? hoy;
   if (ini > fin) return { ok: false, mensaje: `La fecha inicial (${fmt(ini)}) es posterior a la final (${fmt(fin)}).` };
-  if (fin > hoy) return { ok: false, mensaje: `No se pueden pedir fechas futuras: hoy es ${fmt(hoy)}.` };
+  if (fin > tope) return { ok: false, mensaje: tope === hoy ? `No se pueden pedir fechas futuras: hoy es ${fmt(hoy)}.` : `La fecha final llega como máximo al ${fmt(tope)}.` };
   const n = diasInclusive(ini, fin);
   if (n > maxDias) return { ok: false, mensaje: `Este reporte admite hasta ${maxDias} días y pediste ${n}. Acorta el periodo.` };
   return { ok: true, desde: ini, hasta: fin, explicito: d !== undefined || h !== undefined };

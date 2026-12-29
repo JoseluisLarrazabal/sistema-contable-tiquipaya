@@ -14,13 +14,13 @@
 | 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | Aplicado en producción el 28-dic: 67 vehículos nuevos, 67 de baja, 19 a camioneta. Quedan 38 filas dudosas |
 | 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000`; sigue `20270211500000` | En producción (#180, 28-dic; #182, 29-dic: solo se rinden fondos y anticipos, y las 83 cuentas apagadas están encendidas) |
 | 3. Hojas y frecuencias | 13, 16, 20 | Tres cuentas de ingreso, sin cuenta por cobrar | `20270212000000` | En curso |
-| 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270219000000` | Hecho en `feat/derecho-al-trabajo`, sin PR ni publicar |
-| 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | Después de la 4 |
+| 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270219000000` | Hecho en `feat/derecho-al-trabajo` con los arreglos de la revisión; falta revisarlos y publicar |
+| 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | En rama `feat/kardex-y-frecuencias`, sin publicar; falta revisión |
 | 6. Pendientes de 2026 | — | Cargar quién debe qué semanas de hojas y frecuencias | `20270216000000` | En espera: el CTO pasa las listas; no frena nada (28-dic) |
-| 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Después de la 3 |
+| 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Hecho en `feat/ahorro-con-la-hoja`, sin publicar |
 | 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | En producción (#179, 28-dic). Las cuentas apagadas se encendieron con #182 |
 | 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | — | PR #185. El formato definitivo de la boleta lo pasa el CTO |
-| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000` | Cajas, Banco y Resumen en producción (#183, 29-dic). Faltan Frecuencias pendientes (parte 5) y la lista de CxC y CxP (parte 7) |
+| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000`, `20270217100000` | Cajas, Banco y Resumen en producción (#183, 29-dic). CxC y CxP hecho en `feat/ahorro-con-la-hoja`. Faltan Frecuencias pendientes (parte 5) |
 | 11. Socios bloqueados | — | Los (0) con motivo quedan activos y bloqueados; los demás se borran | `20270218000000` | Después de la 3 |
 
 El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en Configuración, Cajas.
@@ -78,16 +78,5 @@ Revisado el 28-dic: Reportes, Contabilidad y bases de reportes ya filtran «desd
 
 Los catorce casos de la sección 9 de la regla del CEO, más: deuda de USD 1.000 a 7,50 con BCB a 11,68 sin diferencia de cambio; deuda por pagar a un tercero nuevo; plan de 100 cuotas; derecho al trabajo de Bs 60 fuera del Canastón; semana condonada que no pasa por caja; suite completa, concurrencia y recorrido en el navegador.
 
-## Derecho al trabajo: arreglos pendientes de la revisión (29-dic, bloquean la publicación)
+**Ahorro, cómo quedó (29-dic).** La base rechaza el ahorro suelto para todos los roles (`registrar_ahorro`, también desde el talonario de contingencia; las otras vías ya rechazaban su concepto). «Ahorros» abre en la devolución; la auxiliar, que no devuelve, entra por el ahorro habitual. Los dos recibos al cobrar ya salían. Lo anterior a la regla se reimprime y se anula en «Consulta de ahorros» (antes solo en la pantalla retirada); secretaría y auxiliar consultan a un socio y reimprimen ahí, sin anular ni pasar. Anular va de la mano: la base no deja un cobro sin ninguna hoja (ni sus atrasadas) y con su ahorro vivo, también si el ahorro se pasó a otro socio; anular solo el ahorro sigue valiendo. Sin cambios, por decisión de quien implementó: la hoja cobrada solo con semanas atrasadas sigue admitiendo ahorro. La nivelación, los radiomóviles, las camionetas y las volquetas no ahorran.
 
-Rama `feat/derecho-al-trabajo`, migración `20270219000000`. Primero unir `main` (ya trae Kardex) y Ahorro cuando esté publicado.
-
-1. `marcar_derecho_trabajo`: rechazar una fecha anterior al lunes de la semana en curso, al poner y al quitar (hoy convierte semanas debidas de Bs 90 en Bs 60 y permite saltarse el bloqueo). `min` en el campo de fecha; ajustar la prueba 232.
-2. `derecho_orden` mira solo `v_lunes[1]`: pasar la última, `v_lunes[cardinality(v_lunes)]`, en las dos llamadas; un cobro de varias semanas se salta el orden.
-3. Alta a mitad de año con la marca: el tope de hojas cuenta las semanas anteriores al alta y al año siguiente exige nivelarlas. Contar solo desde `app.vehiculo_alta`.
-4. Con Kardex: `condonar_hoja` debe rechazar una semana de derecho (`app.es_derecho`), y `marcar_derecho_trabajo` debe rechazar si hay una condonación vigente desde esa semana.
-5. `semana_52_por_vender` se redefine entera y borra el parche de Kardex: usar `pg_temp.parche`.
-6. Kardex: la frase «al día» debe decir también cuántas semanas de derecho debe.
-7. `marcar_derecho_trabajo` debe rechazar si no hay un concepto activo con uso `derecho_trabajo`.
-8. Prueba 232: ya no puede cargar hojas previas de 2027. Mensajes: «la frecuencia de la semana…» y «el concepto de el derecho».
-9. Un vehículo bloqueado (`feat/socios-bloqueados`, `app.bloqueo`) tampoco compra derecho al trabajo.

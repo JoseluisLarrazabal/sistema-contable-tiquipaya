@@ -14,6 +14,7 @@ export type ReciboImpreso = {
   titular: string | null;
   placa: string | null;
   linea: string | null;
+  movil?: string | null; // número de móvil del radiomóvil
   semana: number | null; // semana y gestión operativas; null solo en un recibo AH de un día sin semana (entre dos gestiones)
   gestion: number | null;
   concepto_codigo: string;
@@ -217,7 +218,7 @@ export function ticketDeCobro(c: ReciboCobro): Ticket {
   return {
     titulo: "Recibo de cobro", numero: c.numero, fecha: r.fecha, hora: r.hora, lineas: c.lineas, total: c.total, enDolares: false,
     sello: c.anulado === "total" ? "ANULADO" : c.copia ? "COPIA" : null,
-    datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea],
+    datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Línea", r.linea],
       ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null]]),
   };
 }
@@ -239,7 +240,7 @@ export function ticketDe(r: ReciboImpreso): Ticket {
     sello: r.anulado ? "ANULADO" : r.copia ? "COPIA" : null,
     lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: l.concepto_nombre, detalle: "", recibos: null, anulada: false,
       cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
-    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea], ["Periodo", periodoDe(r)],
+    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Línea", r.linea], ["Periodo", periodoDe(r)],
       ["Caja", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
       ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo]]),
   };

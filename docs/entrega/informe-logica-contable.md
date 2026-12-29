@@ -117,7 +117,7 @@ El socio recibe un solo recibo por cobro, con una línea por cada cosa que pagó
 
 ### Ahorro de socios
 
-El ahorro es dinero del socio, no ingreso del sindicato. Va a una caja separada y cada línea lleva el nombre del socio.
+El ahorro es dinero del socio, no ingreso del sindicato. Va a una caja separada y cada línea lleva el nombre del socio. **Solo se recibe al vender una hoja de ruta**, con su propio recibo: no hay ahorro por separado.
 
 | Operación | Debe | Haber |
 | --- | --- | --- |
@@ -453,7 +453,7 @@ Los definitivos los revisa, aprueba y emite QUIVO como profesional externo.
 | Tarea | Contadora | Auxiliar | Secretaria de ahorro | Delegado | Fiscalizadores | QUIVO |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cobrar hojas | Sí | Sí | No | Apagado | No | Sí |
-| Registrar ahorro | Sí | Sí | Sí | Apagado | No | Sí |
+| Cobrar ahorro (solo con la hoja) | Sí | Sí | No | Apagado | No | Sí |
 | Egresos y traspasos | Sí | No | No | No | No | Sí |
 | Registrar deudas y sus pagos | Sí | No | No | No | No | No |
 | Ajustar inventario por conteo | Sí | No | No | No | No | Sí |
@@ -465,7 +465,7 @@ Los definitivos los revisa, aprueba y emite QUIVO como profesional externo.
 | Diario, Mayor, Sumas y Saldos | Sí | No | No | Solo ver | Solo ver | Sí |
 | Estados financieros preliminares | Solo totales | No | No | No | No | Con detalle |
 
-El delegado solo mira. Vender hojas y registrar ahorro están apagados para su usuario; QUIVO los puede habilitar por separado en Configuración si hace falta.
+El delegado solo mira. Vender hojas y cobrar su ahorro están apagados para su usuario; QUIVO los puede habilitar por separado en Configuración si hace falta.
 
 Cada operación guarda quién la hizo y a qué hora. Los cambios de configuración quedan en la bitácora.
 

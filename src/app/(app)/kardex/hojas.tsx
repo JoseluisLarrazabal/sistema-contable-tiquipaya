@@ -4,10 +4,10 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { ESTADO_SEMANA, esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type SinRequisito } from "@/lib/kardex";
+import { ESTADO_SEMANA, esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, condonadas, conMovil, gruposCondonados, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type Semana, type SinRequisito } from "@/lib/kardex";
 import { FormAccion } from "@/components/form-accion";
-import { anularEntrega, anularMarca, entregarCanaston, marcarPagado } from "./acciones";
-import { BotonDialogo, MarcarTodos } from "./canaston";
+import { anularEntrega, anularMarca, entregarCanaston, marcarCondonada, marcarPagado } from "./acciones";
+import { BotonDialogo, GrupoSemana, MarcarTodos } from "./canaston";
 
 export type Cab = { org: string; usuario: string; emitido: string };
 
@@ -39,18 +39,41 @@ const EncCobrado = ({ precio = "Precio Bs" }: { precio?: string }) => (
   <><th scope="col">Recibo</th><th scope="col">Cobrado el</th><th scope="col">Usuario</th><th scope="col" className="num">{precio}</th></>
 );
 
+// «Sin pagar / Condonada» de una semana de hoja de ruta. «Pagada» sale solo de un recibo: no se elige.
+function Selector({ k, s }: { k: Kardex; s: Semana }) {
+  const esta = s.estado === "condonada";
+  const otra = esta ? "Sin pagar" : "Condonada";
+  const actual = <span className="kdx-op" aria-current="true">{esta ? "Condonada" : "Sin pagar"}</span>;
+  const cambiar = (
+    <BotonDialogo key={otra} clase="kdx-op" etiqueta={otra} rotulo={`Marcar la semana ${s.semana} como ${otra}`}
+      titulo={esta ? `Volver la semana ${s.semana} a «Sin pagar»` : `Condonar la semana ${s.semana}`} confirmar={esta ? "Volver a «Sin pagar»" : "Condonar la semana"} accion={marcarCondonada}>
+      <input type="hidden" name="vehiculo" value={k.vehiculo.id} /><input type="hidden" name="gestion" value={k.gestion} />
+      <input type="hidden" name="semana" value={s.semana} /><input type="hidden" name="condonada" value={esta ? "no" : "si"} />
+      <p className="frm-todo">Semana <b>{s.semana}</b> de {k.gestion} (lunes {formatearFecha(s.lunes)}), vehículo <b>{placa(k.vehiculo.placa)}</b>.</p>
+      <p className="hint frm-todo">{esta ? "Vuelve a deberse y se puede cobrar." : "Deja de deberse, no pasa por caja y no cuenta para el Canastón."}</p>
+      <Texto id={`cnd-${s.semana}`} name="motivo" etiqueta="Motivo" requerido />
+    </BotonDialogo>
+  );
+  return <GrupoSemana estado={s.estado} etiqueta={`Estado de la semana ${s.semana}`}>{esta ? <>{cambiar}{actual}</> : <>{actual}{cambiar}</>}</GrupoSemana>;
+}
+
 // ---- KAR-01: un vehículo en una gestión
-export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
+export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condona?: boolean }) {
   const v = k.vehiculo;
   const hoja = k.cobra === "hoja";
   const que = hoja ? "hojas de ruta" : k.cobra === "frecuencia_semanal" ? "frecuencias semanales" : k.cobra === "frecuencia_camioneta" ? "frecuencias de camionetas" : "la frecuencia anual";
   const u = unidadDe(k.cobra);
   const r = k.resumen;
   const derecho = k.semanas.filter((s) => s.estado === "derecho" || s.estado === "derecho_debe").length;
+  const perdonadas = gruposCondonados(k.semanas);
+  const anuladas = [
+    ...k.nivelaciones.filter((x) => x.anulada).map((x) => ({ de: `la nivelación de ${x.cantidad} ${u}`, x })),
+    ...k.semanas.flatMap((s) => s.anuladas.map((x) => ({ de: `la semana ${s.semana}`, x }))),
+  ];
   return (
-    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
+    <article className="rep-hoja rep-v kdx-carta" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
       <Cabecera c={c} titulo={`Kardex de ${que} · gestión ${k.gestion}`} lineas={[
-        `Vehículo ${v.codigo} · ${placa(v.placa)} · ${modalidad(v.modalidad)}${v.linea ? ` · Línea ${v.linea}` : ""}`,
+        `Vehículo ${v.codigo} · ${conMovil(placa(v.placa), v.movil)} · ${modalidad(v.modalidad)}${v.linea ? ` · Línea ${v.linea}` : ""}`,
         `${v.baja_fecha ? "Último titular" : "Titular"}: ${v.titular ?? "—"}${v.alta ? ` · En el sindicato desde el ${formatearFecha(v.alta)}` : ""}${v.baja_fecha ? ` · De baja desde el ${formatearFecha(v.baja_fecha)}` : ""}`,
       ]} />
       {k.cobra === "frecuencia_anual" && k.nivelacion && <div className="kdx-niv"><p><b>{fraseNivelacion(k, dinero)}</b></p></div>}
@@ -59,6 +82,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
           <p className="kdx-resumen">
             <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · {!!r.regularizadas && <><b>{r.regularizadas}</b> nivelada{r.regularizadas === 1 ? "" : "s"} · </>}<b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
             {!!r.cubiertas && <> · <b>{r.cubiertas}</b> que no se deben (del sistema anterior, niveladas o sobre el mínimo)</>}
+            {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}</>}
             {derecho > 0 && <> · <b>{derecho}</b> con derecho al trabajo</>}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
@@ -72,17 +96,29 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
               {k.nivelacion.nivelado > 0 && <p>{k.nivelacion.nivelado} {u} niveladas, sin número de semana.</p>}
             </div>
           )}
+          {perdonadas.length > 0 && (
+            <div className="kdx-niv kdx-cond">
+              <p><b>Condonaciones</b> (no cuentan para el Canastón):</p>
+              {perdonadas.map((g) => <p key={g.motivo}>{g.semanas.length === 1 ? "Semana" : "Semanas"} {rangos(g.semanas)}: {g.motivo} ({g.quien})</p>)}
+            </div>
+          )}
+          {/* En papel las anuladas van en un párrafo, no en dos filas cada una: el kardex tiene que entrar en una hoja. */}
+          {anuladas.length > 0 && (
+            <div className="kdx-papel">
+              <p className="kdx-niv"><b>Anuladas</b> (no cuentan): {anuladas.map(({ de, x }) => `${x.recibo}, de ${de}. ${textoAnulacion(x)}`).join(" · ")}</p>
+            </div>
+          )}
         </>
       )}
       {k.nivelaciones.length > 0 && (
-        <table className="rep-tbl kdx-niveladas">
+        <table className={`rep-tbl kdx-niveladas${k.nivelaciones.every((x) => x.anulada) ? " kdx-anu" : ""}`}>
           <caption>Nivelaciones de la gestión {k.gestion}</caption>
           <thead><tr><th scope="col" className="num">{hoja ? "Hojas" : "Semanas"}</th><EncCobrado /><th scope="col" className="num">Importe Bs</th></tr></thead>
           <tbody>
             {k.nivelaciones.map((x) => (
               <Fragment key={`${x.fecha} ${x.recibo}`}>
-                <tr className={x.anulada ? "void" : undefined}><td className="num">{x.cantidad}</td><Cobrado x={x} /><td className="num">{dinero(x.importe)}</td></tr>
-                {x.anulada && <tr className="void"><td /><td colSpan={5}>{textoAnulacion(x)}</td></tr>}
+                <tr className={x.anulada ? "void kdx-anu" : undefined}><td className="num">{x.cantidad}</td><Cobrado x={x} /><td className="num">{dinero(x.importe)}</td></tr>
+                {x.anulada && <tr className="void kdx-anu"><td /><td colSpan={5}>{textoAnulacion(x)}</td></tr>}
               </Fragment>
             ))}
           </tbody>
@@ -97,13 +133,17 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
                 <tr className={`kdx-${s.estado}`}>
                   <th scope="row" className="num">{s.semana}</th>
                   <td className="mono">{formatearFecha(s.lunes)}</td>
-                  <td className="kdx-estado">{estadoSemana(s.estado, k.cobra)}</td>
-                  <Cobrado x={s.compra} />
+                  <td className="kdx-estado">
+                    {condona && hoja && (s.estado === "sin_comprar" || s.estado === "condonada")
+                      ? <><Selector k={k} s={s} /><span className="kdx-papel">{estadoSemana(s.estado, k.cobra)}</span></>
+                      : estadoSemana(s.estado, k.cobra)}
+                  </td>
+                  {s.condonacion ? <td colSpan={4} className="mono">Condonada el {formatearFecha(s.condonacion.fecha)}</td> : <Cobrado x={s.compra} />}
                 </tr>
                 {s.anuladas.map((x) => (
                   <Fragment key={`${x.fecha} ${x.recibo}`}>
-                    <tr className="void"><td /><td /><td>Anulada</td><Cobrado x={x} /></tr>
-                    <tr className="void"><td /><td colSpan={6}>{textoAnulacion(x)}</td></tr>
+                    <tr className="void kdx-anu"><td /><td /><td>Anulada</td><Cobrado x={x} /></tr>
+                    <tr className="void kdx-anu"><td /><td colSpan={6}>{textoAnulacion(x)}</td></tr>
                   </Fragment>
                 ))}
               </Fragment>
@@ -142,17 +182,18 @@ export function HojaSemanas({ d, c, filtros }: { d: ListaSemanas; c: Cab; filtro
       {d.vehiculos.length === 0 ? <p className="rep-vacio">Ningún vehículo tiene semanas sin comprar con estos filtros.</p> : (
         <table className="rep-tbl">
           <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Línea</th><th scope="col">Modalidad</th>
-            <th scope="col" className="num">Compradas</th><th scope="col" className="num">Sistema anterior</th><th scope="col" className="num">Niveladas</th><th scope="col" className="num">Sin comprar</th><th scope="col">Semanas</th></tr></thead>
+            <th scope="col" className="num">Compradas</th><th scope="col" className="num">Sistema anterior</th><th scope="col" className="num">Niveladas</th><th scope="col" className="num">Condonadas</th><th scope="col" className="num">Sin comprar</th><th scope="col">Semanas</th></tr></thead>
           <tbody>
             {d.vehiculos.map((v) => (
               <tr key={v.vehiculo_id}>
-                <th scope="row" className="mono"><Link href={rutaVehiculo(v.vehiculo_id, d.gestion)}>{placa(v.placa)}</Link></th>
+                <th scope="row" className="mono"><Link href={rutaVehiculo(v.vehiculo_id, d.gestion)}>{placa(v.placa)}</Link>{v.movil && <span className="kdx-linea">Móvil {v.movil}</span>}</th>
                 <td>{v.titular ?? "—"}</td>
                 <td>{v.linea ?? "—"}</td>
                 <td>{modalidad(v.modalidad)}</td>
                 <td className="num">{v.compradas}</td>
                 <td className="num">{v.previas || ""}</td>
                 <td className="num">{v.niveladas || ""}</td>
+                <td className="num">{v.condonadas || ""}</td>
                 <td className="num"><b>{v.sin_comprar}</b></td>
                 <td className="kdx-semanas">{rangos(v.semanas)}</td>
               </tr>
@@ -238,7 +279,7 @@ export function HojaCanaston({ d, c, filtros, edita }: { d: Canaston; c: Cab; fi
               const res = resultadoCanaston(v);
               return (
                 <tr key={v.vehiculo_id}>
-                  <th scope="row" className="mono"><Link href={rutaVehiculo(v.vehiculo_id, d.gestion)}>{placa(v.placa)}</Link></th>
+                  <th scope="row" className="mono"><Link href={rutaVehiculo(v.vehiculo_id, d.gestion)}>{placa(v.placa)}</Link>{v.movil && <span className="kdx-linea">Móvil {v.movil}</span>}</th>
                   <td>{v.titular ?? "—"}</td>
                   <td><span className={`etq ${res.clase}`}>{res.texto}</span></td>
                   <td className="kdx-nota">{queFalta(v).join(", ")}</td>
@@ -249,7 +290,7 @@ export function HojaCanaston({ d, c, filtros, edita }: { d: Canaston; c: Cab; fi
                   <td className="num">{v.previas || ""}</td>
                   <td className="num">{v.niveladas || ""}</td>
                   <td className="num">{v.minimo ?? ""}</td>
-                  <td className="num">{v.faltante == null ? "" : <b>{v.faltante}</b>}</td>
+                  <td className="num">{v.faltante == null ? "" : <b>{v.faltante}</b>}{!!v.condonadas && <span className="kdx-linea">{condonadas(v.condonadas)}</span>}</td>
                   <td className="num">{v.monto == null ? "" : dinero(v.monto)}</td>
                   <td className="kdx-nota">{notaCanaston(v)}</td>
                 </tr>

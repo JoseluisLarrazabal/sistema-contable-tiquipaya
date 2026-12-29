@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(64);
 
 -- ROL-04 y ROL-05: los seis roles contra todas las funciones públicas, la lectura por RLS y vistas, y lo propio de AUX, SEC y VEN.
@@ -50,6 +52,9 @@ insert into catalogo values
   ('cambio', 'ADM CON', 'guardar_delegado_supervisor'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
+  ('cambio', 'CON', 'condonar_hoja'), -- la única condonación: semanas de hoja de ruta
+  ('consulta', 'CON', 'ultima_gestion_previa'),
+  ('consulta', 'ADM CON AUX VEN FIS', 'frecuencias_reporte'),
   ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
      guardar_feriados borrar_feriado'),
   ('cambio', 'ADM CON AUX', 'cobrar_derecho cobrar_frecuencia_anual cobrar_frecuencias nivelar_hojas registrar_ingreso'),
@@ -230,11 +235,11 @@ select is_empty($$select m.rol, m.fn, case when m.admitido then 'admitido y no d
   from matriz m join cat c using (fn) where m.admitido is distinct from (m.rol = any (c.roles)) order by 1, 2$$,
   'la matriz: cada función admite exactamente a sus roles y rechaza con 42501 a los demás y a quien no tiene acceso');
 
--- ============================================================ AUX y SEC: ahorro sin hoja
+-- ============================================================ AUX y SEC: consultan e imprimen los ahorros sueltos anteriores a la regla (234)
 select pg_temp.como('AUX');
-select lives_ok($$select public.registrar_ahorro('a1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 20, 'moneda', 'BOB'))$$, 'AUX registra un ahorro sin hoja');
+select lives_ok($$select public.registrar_ahorro('a1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 20, 'moneda', 'BOB'))$$, '(dato anterior a la regla) ahorro suelto de la auxiliar');
 select pg_temp.como('SEC');
-select lives_ok($$select public.registrar_ahorro('s1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 30, 'moneda', 'BOB'))$$, 'SEC registra un ahorro');
+select lives_ok($$select public.registrar_ahorro('s1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 30, 'moneda', 'BOB'))$$, '(dato anterior a la regla) ahorro suelto de la secretaria');
 select pg_temp.flush();
 select results_eq($$select moneda, saldo from public.ahorro_de_persona(pg_temp.v('juan'))$$, $$values ('BOB', 50.00)$$, 'SEC consulta el saldo del socio');
 select is((select count(*)::int from public.ahorros_de_hoy()), 2, 'SEC ve los ahorros de hoy');

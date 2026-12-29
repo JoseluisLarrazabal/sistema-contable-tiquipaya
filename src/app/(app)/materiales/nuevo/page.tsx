@@ -3,7 +3,7 @@ import { Campo } from "@/components/campo";
 import { Pagina } from "../../configuracion/pagina";
 import { SelectorCuenta } from "../../configuracion/conceptos/selector-cuenta";
 import { cuentasImputables, noEsDinero, fondos } from "../../configuracion/datos";
-import { hoyContable } from "../../ahorros/datos";
+import { hoyIso } from "@/lib/fechas";
 import { crearArticulo } from "../acciones";
 import { CampoUnidad } from "../unidad";
 
@@ -14,7 +14,7 @@ export default function Page() {
 }
 
 async function Formulario() {
-  const hoy = hoyContable();
+  const hoy = hoyIso();
   const [cuentas, lista] = await Promise.all([cuentasImputables(), fondos()]);
   const de = (clase: string) => cuentas.filter((c) => c.clase === clase && noEsDinero(c) && c.moneda === "BOB" && !c.requiere_auxiliar);
   return (

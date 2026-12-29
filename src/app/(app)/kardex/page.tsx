@@ -122,7 +122,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
         )}
         <AvisoPagina />
       </div>
-      {lectura?.ok && (lectura.vista === "vehiculo" ? <HojaKardex k={lectura.datos} c={c} />
+      {lectura?.ok && (lectura.vista === "vehiculo" ? <HojaKardex k={lectura.datos} c={c} condona={ctx.rol === "CON"} />
         : lectura.vista === "semanas" ? <HojaSemanas d={lectura.datos} c={c} filtros={filtros} />
         : lectura.vista === "cuota" ? <HojaCuota d={lectura.datos} c={c} edita={escribe(ctx.rol)} />
         : <HojaCanaston d={lectura.datos} c={c} filtros={filtros} edita={escribe(ctx.rol)} />)}

@@ -145,7 +145,7 @@ function CabeceraCobro({ r, numero, semana, gestion }: { r: ReciboImpreso; numer
       <T x={50} y={101}>Lugar y Fecha :</T><T x={132} y={101}>{LUGAR}, {f.larga}</T>
       <T x={390} y={95}>{r.hora}</T><T x={420} y={95}>Linea:</T><T x={450} y={95} b>{r.linea ?? ""}</T>
       <T x={50} y={113}>Señor(es) :</T><T x={132} y={113} b>{(r.titular ?? "").toUpperCase()}</T>
-      <T x={420} y={113}>Placa</T><T x={450} y={113} b>{r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : ""}</T>
+      <T x={420} y={113}>Placa</T><T x={450} y={113} b>{r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : ""}{r.movil ? ` · Móvil ${r.movil}` : ""}</T>
     </>
   );
 }
@@ -276,7 +276,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
       </header>
       <dl className="eg-doc-datos">
         <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>
-        {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
+        {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.movil ? ` · Móvil ${r.movil}` : ""}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
         {!r.lineas && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
         <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × {simbolo(r)} {formatearMonto(aCentavos(r.precio))}</dd></>}
         {periodo && <><dt>Periodo</dt><dd>{periodo}</dd></>}
@@ -301,7 +301,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
   );
 }
 
-// Rollo de 80 mm por omisión. La lista está en Ahorros, Otros ingresos y Vender material (en Cobrar no); vale para todo el navegador.
+// Rollo de 80 mm por omisión. La lista está en Devolución de ahorros, Otros ingresos y Vender material (en Cobrar no); vale para todo el navegador.
 export function AjustarImpresion() {
   const [{ papel }, guardar] = useAjuste();
   return (

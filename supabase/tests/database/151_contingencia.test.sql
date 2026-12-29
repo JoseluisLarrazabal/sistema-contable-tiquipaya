@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(60);
 
 -- CNT-01: recibos del talonario de contingencia. Se fija el reloj (miércoles 16-jun-2027), no app.hoy: su fecha de contingencia es lo que se prueba.

@@ -2,18 +2,11 @@
 
 import { crearAccion } from "@/lib/accion";
 import { aBs, parsearMonto } from "@/lib/dinero";
-import { entero, fecha, Invalida, maxDesdeDerecho, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
+import { entero, fecha, Invalida, maxDesdeDerecho, modalidad, numeroMovil, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
 const motivo = (f: FormData, obligatorio = false) => texto(f, "motivo", "Motivo", 200, obligatorio);
-
-// ID-05: solo dígitos y sin ceros delante, para que 777, 0777 y «Móvil 777» no sean tres móviles. La base lo exige igual.
-function numeroMovil(f: FormData): string | null {
-  const n = texto(f, "nro_movil", "Número de móvil", 20);
-  if (n !== null && !/^[1-9]\d{0,5}$/.test(n)) throw new Invalida("Escribe el número de móvil solo con números, sin ceros delante.", "nro_movil");
-  return n;
-}
 
 export const guardarPersona = accion(async (f, rpc) => {
   const id = uuidOpcional(f, "id");

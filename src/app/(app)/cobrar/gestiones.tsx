@@ -17,7 +17,7 @@ export function Gestiones({ anual, elegida }: { anual: Anual; elegida: AnualDebi
           <span className="gest-est">
             {primera.motivo ? `No se cobra aquí: ${primera.motivo}`
               : primera.estado === "sin_datos" ? "Faltan los datos: los carga la contadora"
-              : primera.estado === "revisar" ? "Pagó en parte con otra modalidad: Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta"
+              : primera.estado === "revisar" ? "Pagó en parte con otra modalidad: Contabilidad la cobra volviendo a la modalidad anterior"
               : primera.precio === null ? "Falta el precio de esa gestión: lo carga la contadora"
               : `Se cobra ahora · ${formatearBs(primera.precio)}`}
           </span>

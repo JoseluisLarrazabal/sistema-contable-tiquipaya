@@ -4,7 +4,6 @@ import { crearCliente } from "@/lib/supabase/server";
 import { UUID } from "@/lib/socios-entrada";
 import { envioCobroValido, llamadaDeCobro, type EnvioCobro } from "@/lib/cobro-entrada";
 import { leerDatosCobro, type DatosCobro } from "@/lib/cobro-vehiculo";
-import { leerTodas } from "@/lib/cobro-envio";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { motivoDeRpc } from "@/lib/envio-servidor";
 import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
@@ -43,23 +42,6 @@ export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro,
     return { ok: false, motivo: motivoDeRpc(error) };
   }
   return { ok: true, cobro: data as Cobro };
-}
-
-export type Pendiente = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; gestion: number; semana: number; debe: number };
-export type RespuestaPendientes = { ok: true; filas: Pendiente[] } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
-
-// Radiomóviles y camionetas con semanas sin pagar de la gestión en curso (solo informa: no cobra).
-export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
-  const supabase = await crearCliente();
-  let falla: { code?: string; message: string } | null = null;
-  // PostgREST corta cada respuesta en max_rows (1000): se lee por páginas para no entregar una lista cortada sin avisar.
-  const filas = await leerTodas<Pendiente>(async (desde, hasta) => {
-    const { data, error } = await supabase.rpc("frecuencias_pendientes").range(desde, hasta);
-    if (error) { falla = error; return null; }
-    return data as Pendiente[];
-  });
-  if (!filas) return { ok: false, motivo: falla ? motivoDeRpc(falla) : "servicio" };
-  return { ok: true, filas };
 }
 
 export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean; con_hoja: boolean };

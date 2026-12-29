@@ -4,8 +4,9 @@
 // debe: semana de frecuencia atrasada; se paga en orden. precio (centavos): solo las de una gestión pasada, que cobran el suyo.
 // orden: semana de frecuencia en curso o futura sin pagar; no está atrasada, pero tampoco se salta.
 // optativa: de una gestión pasada de un autorizado; la semana en curso no la arrastra.
+// condonada: hoja de ruta que Contabilidad perdonó; no se cobra mientras siga así.
 export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean; adelantada?: boolean;
-  debe?: boolean; orden?: boolean; precio?: number | null; optativa?: boolean };
+  debe?: boolean; orden?: boolean; precio?: number | null; optativa?: boolean; condonada?: boolean };
 
 // La gestión en curso de la lista: la de la primera semana que no viene de una gestión pasada.
 export const gestionBase = (semanas: Semana[]) => (semanas.find((s) => s.precio === undefined) ?? semanas[0])?.gestion;
@@ -56,7 +57,7 @@ export function listaSemanas(items: SemanaRef[], base?: number): string {
 // siguiente sin pasar de año) y, de una frecuencia, no las pasadas que no se deben: lo no pagado es seleccionable.
 // Con el vehículo de baja o sin titular nada lo es.
 // limite: la última gestión que se puede vender (una nivelación o unos datos por cargar bloquean las posteriores); null = sin límite.
-export const seleccionable = (s: Semana, puedeCobrar: boolean, limite: number | null = null) => puedeCobrar && !estaPagada(s) && (limite === null || s.gestion <= limite);
+export const seleccionable = (s: Semana, puedeCobrar: boolean, limite: number | null = null) => puedeCobrar && !estaPagada(s) && !s.condonada && (limite === null || s.gestion <= limite);
 
 export function seleccionInicial(semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Set<string> {
   // Quien debe empieza por la más antigua.
@@ -92,13 +93,14 @@ const mesDe = (s: Semana) => (s.lunes < `${s.gestion}-01` ? `${s.gestion}-01` : 
 // siendo por semana y los límites son los de siempre: libres son las sin pagar que hoy se pueden cobrar, las que marca la casilla del mes.
 // pasada: el mes es de una gestión anterior (el servidor solo da lo que se debe de ella).
 // total: las semanas que tiene el mes; semanas: las que dio el servidor (en el último mes pueden ser menos: solo da hasta fines del siguiente).
-export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[]; pasada: boolean };
+// despues: las que vienen tras la última dada; las que faltan antes (alta, baja) no se deben.
+export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[]; pasada: boolean; despues: number };
 
 const DIA = 86_400_000;
-function semanasDelMesEnGestion(s: Semana): number {
+function lunesDelMes(s: Semana): string[] {
   const primera = Date.parse(s.lunes) - 7 * DIA * (s.semana - 1);
   const lunes = Array.from({ length: 52 }, (_, k) => new Date(primera + 7 * DIA * k).toISOString().slice(0, 10));
-  return lunes.filter((l) => mesDe({ ...s, lunes: l }) === mesDe(s)).length;
+  return lunes.filter((l) => mesDe({ ...s, lunes: l }) === mesDe(s));
 }
 export function porMeses(semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Mes[] {
   const meses: Mes[] = [];
@@ -106,8 +108,9 @@ export function porMeses(semanas: Semana[], puedeCobrar: boolean, limite: number
   for (const s of semanas) {
     const clave = mesDe(s);
     let m = meses.find((x) => x.clave === clave);
-    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), total: semanasDelMesEnGestion(s), semanas: 0, pagadas: 0, libres: [], pasada: s.gestion < enCurso }));
+    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), total: lunesDelMes(s).length, despues: 0, semanas: 0, pagadas: 0, libres: [], pasada: s.gestion < enCurso }));
     m.semanas++;
+    m.despues = lunesDelMes(s).filter((l) => l > s.lunes).length;
     if (estaPagada(s)) m.pagadas++;
     else if (seleccionable(s, puedeCobrar, limite)) m.libres.push(s);
   }

@@ -51,9 +51,13 @@ limpiar() {
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX','$CON'); commit;" >/dev/null 2>"$OUT/limpiar.err" \
     || { echo "no se pudo limpiar:"; cat "$OUT/limpiar.err"; exit 1; }
 }
-cleanup() { limpiar || true; rm -rf "$OUT"; }
+TOPE_DEF=
+cleanup() { [ -z "$TOPE_DEF" ] || q -c "$TOPE_DEF" >/dev/null 2>&1; limpiar || true; rm -rf "$OUT"; }
 trap cleanup EXIT
 limpiar
+# La carga del sistema anterior llega hasta la gestión 2026 (233 lo prueba): aquí se abre el tope para armar semanas cumplidas sea cual sea la fecha.
+TOPE_DEF=$(q -c "select pg_get_functiondef('app.ultima_gestion_previa()'::regprocedure)")
+q -c "create or replace function app.ultima_gestion_previa() returns integer language sql immutable set search_path = '' as \$\$ select 2200 \$\$" >/dev/null
 
 ok() { echo "OK: $1"; }
 fallo() { echo "FALLO: $1"; FALLOS=$((FALLOS + 1)); }

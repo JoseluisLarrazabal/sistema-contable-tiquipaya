@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select no_plan();
 
 -- ARQ-09 y COM-04: el nombre de quien firma en arqueos y pagos. Todos los nombres son ficticios. «Hoy» es el jueves 17-jun-2027.

@@ -1,6 +1,8 @@
 -- CAN-01: requisitos y entrega del Canastón. El reloj se simula con app.hoy(uuid): 1-dic-2027, gestión 2027.
 begin;
 select plan(103);
+-- Estas pruebas arman semanas ya cumplidas con la carga del sistema anterior en gestiones 2027+: aquí se abre su tope (233 lo prueba).
+create or replace function app.ultima_gestion_previa() returns integer language sql immutable set search_path = '' as $$ select 2200 $$;
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-12-01', true);

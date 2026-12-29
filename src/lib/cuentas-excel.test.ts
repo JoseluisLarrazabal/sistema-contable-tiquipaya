@@ -33,6 +33,10 @@ test("lista: importes como números, el total en la columna del saldo y ningún 
   assert.equal(v.find((f) => f[0] === "CXC 000001")![col], 300.1);
   assert.equal(v.at(-1)![col], 300.1);
   assert.match(String(v[2][0]), /en estado «Parcial»$/);
+  const conCuenta = hojaCuentas(lista, "SMTT", "cobrar", "2026-12-23", undefined, undefined, "Préstamos a socios");
+  assert.match(String(valores(conCuenta.filas as unknown[][])[2][0]), / · Cuenta: Préstamos a socios$/);
+  const deUno = hojaEstadoCuenta(lista, [], "SMTT", "Persona", "cobrar", "2026-12-23", undefined, undefined, "Préstamos a socios");
+  assert.match(String(valores(deUno.filas as unknown[][])[3][0]), / · Cuenta: Préstamos a socios$/);
   const celdas = (h.filas as { value: unknown; type: unknown }[][]).flat().filter((c) => String(c.value).includes("=HYPERLINK"));
   assert.ok(celdas.length > 0 && celdas.every((c) => c.type === String));
 });
