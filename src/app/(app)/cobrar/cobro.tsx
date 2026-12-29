@@ -779,10 +779,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   );
 }
 
-// Pagadas, las que debe y el mínimo de la gestión mostrada. El derecho al trabajo no tiene mínimo.
+// Pagadas, las que debe y el mínimo de la gestión mostrada. Con solo derecho al trabajo no hay mínimo.
 function Cuenta({ datos, gestion }: { datos: DatosCobro; gestion: number }) {
   const c = cuentaDeSemanas(datos, gestion);
-  const hoja = datos.cobra === "hoja" ? datos.cuenta : null;
+  const hoja = datos.cuenta; // solo vehículos de hoja de ruta
   return (
     <dl className="semanas-cuenta" aria-label={`Resumen de ${gestion}`}>
       <div><dt>Semanas pagadas</dt><dd>{c.pagadas}</dd></div>

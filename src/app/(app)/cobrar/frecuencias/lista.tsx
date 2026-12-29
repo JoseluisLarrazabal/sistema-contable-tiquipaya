@@ -8,8 +8,8 @@ import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
 // Hojas de ruta o frecuencias: qué semanas debe cada vehículo y cuáles pagó. Solo informa: «Cobrar» lleva a /cobrar con el vehículo elegido.
-export function Lista({ d, vista, filtro, c, puedeCobrar }: {
-  d: ReporteFrecuencias; vista: Vista; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean;
+export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
+  d: ReporteFrecuencias; vista: Vista; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean; verRecibos: boolean;
 }) {
   const [texto, setTexto] = useState("");
   const ir = useRouter();
@@ -61,7 +61,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar }: {
         <p className="kdx-resumen">{resumen}</p>
         <table className="rep-tbl">
           <thead><tr>
-            <th scope="col">Placa</th>{hojas ? <th scope="col">Línea</th> : <th scope="col" className="c-opc">Código</th>}<th scope="col">Titular</th>
+            <th scope="col">Placa</th>{hojas ? <th scope="col" className="c-opc">Línea</th> : <th scope="col" className="c-opc">Código</th>}<th scope="col">Titular</th>
             {ve.debe && <><th scope="col" className="num">Debe</th><th scope="col">Semanas que debe</th></>}
             {ve.pago && <th scope="col">Pagadas: semanas · recibo · cobrado el</th>}
             {cobrar && <th scope="col" className="rep-ui"><span className="sr-only">Cobrar</span></th>}
@@ -76,13 +76,13 @@ export function Lista({ d, vista, filtro, c, puedeCobrar }: {
               return (
                 <tr key={v.vehiculo_id} className={sePuede ? "fr-fila" : undefined} onClick={sePuede ? (e) => alClicFila(e, href) : undefined}>
                   <th scope="row" className="mono">{placa}{v.movil && <span className="kdx-linea">Móvil {v.movil}</span>}</th>
-                  {hojas ? <td>{v.linea ?? "—"}</td> : <td className="c-opc">{v.codigo}</td>}
+                  <td className="c-opc">{hojas ? (v.linea ?? "—") : v.codigo}</td>
                   <td>{v.titular ?? "—"}</td>
                   {ve.debe && <><td className="num">{cuantasDebe(v) || ""}</td><td>{textoDebe(v.debe, d.gestion, v.revisar, v.nivelar)}</td></>}
                   {ve.pago && (
                     <td>{v.pagadas.map((p) => (
                       <span key={`${p.recibo}-${p.gestion}`} className="kdx-linea">
-                        {textoPago(p, d.gestion)} · <Link prefetch={false} href={rutaRecibo(reciboConAnio(p.recibo, p.fecha))} className="mono">{p.recibo}</Link> · {formatearFecha(p.fecha)}
+                        {textoPago(p, d.gestion)} · {verRecibos ? <Link prefetch={false} href={rutaRecibo(reciboConAnio(p.recibo, p.fecha))} className="mono">{p.recibo}</Link> : <span className="mono">{p.recibo}</span>} · {formatearFecha(p.fecha)}
                       </span>
                     ))}</td>
                   )}

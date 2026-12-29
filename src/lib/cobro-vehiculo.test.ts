@@ -194,6 +194,9 @@ test("encima de la rejilla: pagadas, las que debe y las de gestiones anteriores"
   const semanas = [s(50, { gestion: 2026, debe: true }), s(1, { recibo: "FR 1" }), s(2, { debe: true }), s(3, { orden: true, actual: true }), s(4, { orden: true })];
   assert.deepEqual(cuentaDeSemanas(leerDatosCobro({ cobra: "frecuencia_semanal", semanas }), 2027), { pagadas: 1, debe: 2, anteriores: 1 });
   // En hoja de ruta manda la base: la rejilla también ofrece semanas anteriores al alta.
-  const hoja = leerDatosCobro({ cobra: "hoja", semanas: [s(1), s(2, { recibo: "HR 1" })], cuenta: { gestion: 2027, debe: 0, minimo: 48, faltan: 47 } });
-  assert.deepEqual(cuentaDeSemanas(hoja, 2027), { pagadas: 1, debe: 0, anteriores: 0 });
+  const hoja = leerDatosCobro({ cobra: "hoja", semanas: [s(1), s(2, { recibo: "HR 1" })], cuenta: { gestion: 2027, debe: 0, pagadas: 3, anteriores: 8 } });
+  assert.deepEqual(cuentaDeSemanas(hoja, 2027), { pagadas: 3, debe: 0, anteriores: 8 });
+  // Derecho al trabajo: hojas y derecho los cuenta la base; las de derecho pagadas salen de la rejilla.
+  const derecho = leerDatosCobro({ cobra: "derecho_trabajo", semanas: [s(11, { recibo: "OI 1" }), s(12, { debe: true })], cuenta: { gestion: 2027, debe: 10, derecho: 1, pagadas: 2 } });
+  assert.deepEqual(cuentaDeSemanas(derecho, 2027), { pagadas: 3, debe: 11, anteriores: 0 });
 });

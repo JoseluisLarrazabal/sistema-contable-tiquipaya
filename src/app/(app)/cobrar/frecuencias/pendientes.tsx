@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
+import { LECTURA } from "@/lib/menu";
 import { sumarDias, validarPeriodo } from "@/lib/reportes";
 import { FILTROS, leerFiltro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
 import { Icono } from "@/components/icono";
@@ -62,7 +63,7 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
         {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
         {datos && <div className="rep-acciones"><BotonImprimir /></div>}
       </div>
-      {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} />}
+      {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} verRecibos={LECTURA.includes(ctx.rol)} />}
     </>
   );
 }

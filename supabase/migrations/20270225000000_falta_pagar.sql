@@ -61,7 +61,7 @@ begin
     union all
     select v.id, a.gestion, a.semana, a.lunes, true
     from veh v cross join lateral app.derecho_atrasadas(v_org, v.id, v_hoy + 7) a
-    where v.activo and a.lunes <= v_hoy
+    where v.activo and a.lunes <= v_hoy and (a.lunes < date_trunc('week', v_hoy)::date or app.bloqueo_de(v_org, v.id) is null)
       and exists (select 1 from app.derecho_trabajo d where d.org_id = v_org and d.vehiculo_id = v.id)),
   antes as materialized (
     select v.id as vehiculo_id, h.gestion, h.estado, h.faltante, app.inicio_gestion(v_org, h.gestion) as desde
@@ -115,7 +115,7 @@ end $$;
 revoke all on function public.hojas_reporte(date, date) from public, anon;
 grant execute on function public.hojas_reporte(date, date) to authenticated;
 
--- Ventanilla: lo que debe de la gestión en curso y lo que le falta para el mínimo. Mientras la base pide el total porque todavía no
+-- Ventanilla (todo vehículo de hoja de ruta, pague hoja o derecho): lo que debe y lo que le falta para el mínimo, como en la lista. Mientras la base pide el total porque todavía no
 -- compró, el mínimo que se muestra sale de lo que debe HOY (hasta el margen, el reducido; la contadora espera verlo así). Es solo lo que
 -- se muestra: lo que se cobra lo sigue diciendo faltante_hojas_a. «reducido»: cuántas tiene que pagar para que le baje.
 create function app.cobro_hoja_cuenta(p_org uuid, p_vehiculo uuid, p_hoy date) returns jsonb
@@ -124,15 +124,21 @@ language sql stable set search_path = '' as $$
   p as (select coalesce(max(pg.minimo_hojas), 48) as minimo, coalesce(max(pg.minimo_hojas_cero), 52) as total, coalesce(max(pg.margen_hojas), 12) as margen
         from g join app.gestion x on x.org_id = p_org and x.anio = g.g join app.parametro_gestion pg on pg.org_id = x.org_id and pg.gestion_id = x.id),
   s as (select min(e.semana) as semana from g cross join lateral app.semanas_en_servicio(p_org, g.g, p_vehiculo) e),
-  d as (select count(*)::int as debe from app.hojas_semanas_debidas(p_org, p_hoy, p_vehiculo))
-  select jsonb_build_object('gestion', g.g, 'debe', d.debe)
+  d as (select count(*)::int as debe from app.hojas_semanas_debidas(p_org, p_hoy, p_vehiculo)),
+  -- las semanas de derecho al trabajo sin pagar, con la misma regla que la lista
+  t as (select count(*) filter (where a.gestion = g.g) as ahora, count(*) filter (where a.gestion < g.g) as antes
+        from g cross join app.derecho_atrasadas(p_org, p_vehiculo, p_hoy + 7) a
+        where a.lunes <= p_hoy and (a.lunes < date_trunc('week', p_hoy)::date or app.bloqueo_de(p_org, p_vehiculo) is null))
+  select jsonb_build_object('gestion', g.g, 'debe', d.debe, 'derecho', t.ahora,
+      'anteriores', t.antes + (select coalesce(sum(h.faltante), 0) from app.hojas_debidas(p_org, p_vehiculo, g.g) h where h.estado = 'falta'))
+    || case when f.estado <> 'sin_datos' and not f.exento then jsonb_build_object('pagadas', f.base + f.nivelado) else '{}'::jsonb end
     || case when s.semana > 1 then jsonb_build_object('desde_semana', s.semana) else '{}'::jsonb end
     || case when f.estado in ('falta', 'al_dia') and not f.exento
             then jsonb_build_object('minimo', m.minimo, 'faltan', greatest(0, f.faltante - (f.minimo - m.minimo)))
               || case when m.minimo = p.total and p.minimo < p.total
                       then jsonb_build_object('reducido', jsonb_build_object('minimo', p.minimo, 'margen', p.margen, 'paga', d.debe - p.margen)) else '{}'::jsonb end
             else '{}'::jsonb end
-  from g cross join p cross join s cross join d cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, g.g) f
+  from g cross join p cross join s cross join d cross join t cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, g.g) f
   cross join lateral (select case when f.minimo = p.total and d.debe <= p.margen then p.minimo else f.minimo end as minimo) m
 $$;
 revoke all on function app.cobro_hoja_cuenta(uuid, uuid, date) from public, anon, authenticated;
@@ -141,12 +147,14 @@ revoke all on function app.cobro_hoja_cuenta(uuid, uuid, date) from public, anon
 do $$
 declare
   v_def text := pg_get_functiondef('public.cobro_vehiculo(uuid)'::regprocedure);
-  v_viejo constant text := 'v_res := v_res || jsonb_build_object(''atrasadas'',';
+  v_viejo constant text := 'return app.cobro_vehiculo_bloqueo(';
   v_n int := (length(v_def) - length(replace(v_def, v_viejo, ''))) / length(v_viejo);
 begin
   if v_n <> 1 then
     raise exception 'el parche de cobro_vehiculo esperaba 1 coincidencia y halló %', v_n;
   end if;
-  execute replace(v_def, v_viejo, 'v_res := v_res || jsonb_build_object(''cuenta'', app.cobro_hoja_cuenta(v_org, v_veh.id, v_hoy));
-      ' || v_viejo);
+  execute replace(v_def, v_viejo, 'if v_veh.modalidad = ''hoja_ruta'' then
+    v_res := v_res || jsonb_build_object(''cuenta'', app.cobro_hoja_cuenta(v_org, v_veh.id, v_hoy));
+  end if;
+  ' || v_viejo);
 end $$;

@@ -1,6 +1,6 @@
 -- «Falta pagar»: la lista de hojas dice lo mismo que la ventanilla. Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027.
 begin;
-select plan(23);
+select plan(27);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -139,6 +139,9 @@ select is((pg_temp.cuenta('k') ->> 'debe')::int, 23, 'ni en la ventanilla');
 select is(pg_temp.fila('x'), null, 'el dado de baja sin pagos no sale');
 select is(pg_temp.lista('d'), pg_temp.rango(1, 10) || ' ' || (select string_agg(n || 'D', ' ' order by n) from generate_series(11, 24) n),
   'derecho al trabajo: cada semana una sola vez, como hoja o como derecho');
+select is(concat_ws(' ', pg_temp.cuenta('d') ->> 'debe', pg_temp.cuenta('d') ->> 'derecho', pg_temp.cuenta('d') ->> 'pagadas'), '10 14 0',
+  'la tarjeta suma las mismas 24: 10 hojas y 14 de derecho');
+select is((pg_temp.cuenta('e') ->> 'anteriores')::int, (pg_temp.fila('e') #>> '{nivelar,0,hojas}')::int, 'la tarjeta dice lo pendiente de gestiones pasadas');
 select is(pg_temp.fila('r'), null, 'el radiomóvil no está en hojas');
 select is(pg_temp.fila('e') #>> '{nivelar,0,gestion}', '2026', 'la gestión pasada sale por nivelar');
 select is(pg_temp.fila('e') #> '{nivelar,0,hojas}', public.cobro_vehiculo(pg_temp.v('e')) #> '{nivelacion,pendientes,0,faltante}', 'con las hojas que pide la ventanilla');
@@ -165,6 +168,14 @@ select is(pg_temp.min(12), '12 52 52 1', 'una más: 52, y baja si paga 1');
 select set_config('test.hoy', pg_temp.lun(30)::text, true);
 insert into ids select 'j', public.registrar_vehiculo('J', 'hoja_ruta', null, '1008AAA', pg_temp.v('socio'), pg_temp.lun(30));
 select is(concat_ws(' ', pg_temp.cuenta('j') ->> 'minimo', pg_temp.cuenta('j') ->> 'faltan'), '27 27', 'quien entra después del 1 de julio: 27, como lo da la base');
+
+-- derecho al trabajo y bloqueado: la semana en curso no se le cuenta
+select set_config('test.hoy', '2027-06-10', true);
+select pg_temp.con();
+select public.bloquear_socio(pg_temp.v('socio'), pg_temp.v('d'), 'Debe una multa');
+select pg_temp.adm();
+select is(jsonb_array_length(pg_temp.fila('d') -> 'debe'), 23, 'en la lista, hasta la semana anterior');
+select is(concat_ws(' ', pg_temp.cuenta('d') ->> 'debe', pg_temp.cuenta('d') ->> 'derecho'), '10 13', 'y en la tarjeta igual');
 
 select * from finish();
 rollback;
