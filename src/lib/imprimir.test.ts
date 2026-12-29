@@ -39,3 +39,10 @@ test("imprimirComo espera el emblema antes de abrir el diálogo, y un fallo de p
   imprimir = () => { throw new Error("sin impresora"); };
   await assert.rejects(imprimirComo("documento"), /sin impresora/);
 });
+
+// En Windows Chrome puede armar el recibo en hoja carta y el controlador la reduce al rollo: con milímetros fijos salía a un tercio.
+test("el recibo en rollo se mide según el ancho de la hoja, sin milímetros ni puntos fijos", () => {
+  const reglas = readFileSync("src/app/globals.css", "utf8").split("\n").filter((l) => /^\.tk[\s.:{-]/.test(l));
+  assert.ok(reglas.length > 10);
+  assert.deepEqual(reglas.filter((l) => /\d(mm|pt|cm|px|rem)\b/.test(l)), []);
+});

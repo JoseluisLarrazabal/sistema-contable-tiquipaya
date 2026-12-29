@@ -566,26 +566,28 @@ div.caja-card:hover { background: var(--color-surface); } /* solo se mira: no pa
 .print-root { display: none; }
 /* Recibo en rollo de 80 mm (72 imprimibles). Todo en negro: el papel térmico no da grises.
    Medido en una Epson TM-T20IV: 1 mm libre a cada lado de lo imprimible para que un desvío del rollo no corte letras, y un trazo fino que engrosa la letra normal, que sale tenue. */
+/* Las medidas son partes del ancho de la hoja (80 mm = 100vw), no milímetros fijos: si Chrome tiene elegida otra hoja (en Windows, carta o A4), el
+   controlador la reduce al rollo y el recibo salía a un tercio. Así llena el ancho y, ya reducido, mide lo mismo. */
 @page rollo { size: auto; margin: 0; }
-.tk { page: rollo; box-sizing: border-box; width: 80mm; padding: 0 5mm; color: #000; background: #fff; -webkit-text-stroke: 0.2pt #000; font: 10pt/1.3 Helvetica, Arial, "Liberation Sans", sans-serif; overflow-wrap: anywhere; break-after: page; }
+.tk { --mm: 1.25vw; --pt: 0.441vw; page: rollo; box-sizing: border-box; width: calc(80 * var(--mm)); padding: 0 calc(5 * var(--mm)); color: #000; background: #fff; -webkit-text-stroke: calc(0.2 * var(--pt)) #000; font: calc(10 * var(--pt))/1.3 Helvetica, Arial, "Liberation Sans", sans-serif; overflow-wrap: anywhere; break-after: page; }
 .tk:last-child { break-after: auto; }
 .tk p, .tk h1, .tk dl, .tk ul { margin: 0; padding: 0; max-width: none; }
-.tk h1 { min-width: 0; text-wrap: balance; font: 700 14pt/1.15 Helvetica, Arial, "Liberation Sans", sans-serif; text-align: center; text-transform: uppercase; }
-.tk .tk-num { font-size: 11pt; font-weight: 700; text-align: center; }
+.tk h1 { min-width: 0; text-wrap: balance; font: 700 calc(14 * var(--pt))/1.15 Helvetica, Arial, "Liberation Sans", sans-serif; text-align: center; text-transform: uppercase; }
+.tk .tk-num { font-size: calc(11 * var(--pt)); font-weight: 700; text-align: center; }
 .tk-centro { text-align: center; }
-.tk-cab { display: flex; align-items: center; justify-content: center; gap: 2mm; }
-.tk-cab img { width: 20mm; height: 20mm; flex: none; filter: grayscale(1) contrast(6); }
-.tk .tk-sello { margin-top: 2mm; border: 1.5pt solid #000; font-size: 14pt; font-weight: 700; text-align: center; letter-spacing: 2pt; }
-.tk dl { display: grid; grid-template-columns: fit-content(28mm) minmax(0, 1fr); column-gap: 2mm; margin-top: 2mm; padding: 1.5mm 0; border-top: 1pt solid #000; }
+.tk-cab { display: flex; align-items: center; justify-content: center; gap: calc(2 * var(--mm)); }
+.tk-cab img { width: calc(20 * var(--mm)); height: calc(20 * var(--mm)); flex: none; filter: grayscale(1) contrast(6); }
+.tk .tk-sello { margin-top: calc(2 * var(--mm)); border: calc(1.5 * var(--pt)) solid #000; font-size: calc(14 * var(--pt)); font-weight: 700; text-align: center; letter-spacing: calc(2 * var(--pt)); }
+.tk dl { display: grid; grid-template-columns: fit-content(calc(28 * var(--mm))) minmax(0, 1fr); column-gap: calc(2 * var(--mm)); margin-top: calc(2 * var(--mm)); padding: calc(1.5 * var(--mm)) 0; border-top: calc(1 * var(--pt)) solid #000; }
 .tk dl div { display: contents; }
 .tk dd { margin: 0; font-weight: 700; }
-.tk ul { list-style: none; border-top: 1pt solid #000; }
-.tk li { break-inside: avoid; display: flex; flex-direction: column; padding: 1.5mm 0; border-bottom: 0.5pt dashed #000; }
-.tk-monto, .tk .tk-total { display: flex; justify-content: space-between; gap: 2mm; font-variant-numeric: tabular-nums; }
+.tk ul { list-style: none; border-top: calc(1 * var(--pt)) solid #000; }
+.tk li { break-inside: avoid; display: flex; flex-direction: column; padding: calc(1.5 * var(--mm)) 0; border-bottom: calc(0.5 * var(--pt)) dashed #000; }
+.tk-monto, .tk .tk-total { display: flex; justify-content: space-between; gap: calc(2 * var(--mm)); font-variant-numeric: tabular-nums; }
 .tk-anulada .tk-imp { text-decoration: line-through; }
-.tk .tk-total { margin: 1.5mm 0; font-size: 14pt; font-weight: 700; }
+.tk .tk-total { margin: calc(1.5 * var(--mm)) 0; font-size: calc(14 * var(--pt)); font-weight: 700; }
 .bol-enc { white-space: pre-line; }
-.tk .tk-firma { margin-top: 16mm; border-top: 1pt solid #000; text-align: center; }
+.tk .tk-firma { margin-top: calc(16 * var(--mm)); border-top: calc(1 * var(--pt)) solid #000; text-align: center; }
 .dlg-botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media print {
   @page { size: letter; margin: 0; }
