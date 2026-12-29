@@ -328,7 +328,7 @@ sesion m4 "$(rpc $CON "$(condonar 15)" 0)"
 esperar_bloqueo "condonar_hoja" && ok "(m2) la condonación espera a la venta" || fallo "(m2) la condonación no esperó"
 wait
 comprobar "(m2) se vende y la condonación se rechaza" "ok fail" "$(cat "$OUT/m3.res") $(cat "$OUT/m4.res")"
-grep -qE 'está pagada \(HR [0-9]+\)' "$OUT/m4.err" && ok "(m2) con el motivo claro" || fallo "(m2) mensaje inesperado: $(cat "$OUT/m4.err")"
+grep -qE 'está pagada \((HR|NV) [0-9]+\)' "$OUT/m4.err" && ok "(m2) con el motivo claro" || fallo "(m2) mensaje inesperado: $(cat "$OUT/m4.err")"
 comprobar "(m2) pagada y sin condonación" "1/0" "$(ops 25)/$(condonadas 15)"
 
 # ---------------------------------------------------------------- (l) cambiar la modalidad mientras se vende el adelanto de una camioneta
