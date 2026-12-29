@@ -12,13 +12,13 @@
 | Parte | Puntos | Qué | Migración | Estado |
 |---|---|---|---|---|
 | 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | Aplicado en producción el 28-dic: 67 vehículos nuevos, 67 de baja, 19 a camioneta. Quedan 38 filas dudosas |
-| 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000` | En curso |
+| 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000`; sigue `20270211500000` | En producción (#180, 28-dic). En curso: rendir solo fondos y anticipos, y encender las cuentas apagadas |
 | 3. Hojas y frecuencias | 13, 16, 20 | Tres cuentas de ingreso, sin cuenta por cobrar | `20270212000000` | En curso |
 | 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270213000000` | Después de la 3 |
 | 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | Después de la 4 |
 | 6. Pendientes de 2026 | — | Cargar quién debe qué semanas de hojas y frecuencias | `20270216000000` | En espera: el CTO pasa las listas; no frena nada (28-dic) |
 | 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Después de la 3 |
-| 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | Construido; falta revisar |
+| 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | En producción (#179, 28-dic). Las 80 cuentas apagadas se encienden con `20270211500000` |
 | 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | por definir | Después de la 2; falta el formato |
 | 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | por definir | Después de la 5 y la 8 |
 | 11. Socios bloqueados | — | Los (0) con motivo quedan activos y bloqueados; los demás se borran | `20270218000000` | Después de la 3 |
