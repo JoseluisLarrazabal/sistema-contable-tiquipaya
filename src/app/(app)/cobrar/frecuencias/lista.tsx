@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
@@ -10,11 +11,16 @@ import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 const POR_PANTALLA = 100;
 
 // Hojas de ruta o frecuencias: qué semanas debe cada vehículo y cuáles pagó. Solo informa: «Cobrar» lleva a /cobrar con el vehículo elegido.
-export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
+export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sinAnteriores }: {
   d: ReporteFrecuencias; vista: Vista; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean; verRecibos: boolean;
+  aviso: { texto: string; ver: { href: string; desde: string } | null } | null; sinAnteriores: boolean; // lo que la lista deja fuera
 }) {
   const [texto, setTexto] = useState("");
   const [pagina, setPagina] = useState(0);
+  // Otro filtro u otras fechas es otra lista: se vuelve a la primera página (la búsqueda se conserva).
+  const clave = [filtro, d.desde, d.hasta].join("|");
+  const [de, setDe] = useState(clave);
+  if (de !== clave) { setDe(clave); setPagina(0); }
   const ir = useRouter();
 
   // Con cacheComponents la página sigue montada al volver con «Atrás»: se relee cada vez que se vuelve a mostrar (un cobro cambia la lista).
@@ -63,6 +69,10 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
             <p className="rep-periodo">Semanas por su lunes, del {formatearFecha(d.desde)} al {formatearFecha(d.hasta)}{texto.trim() ? ` · Búsqueda: «${texto.trim()}»` : ""}</p>
           </div>
         </header>
+        {aviso && (
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{aviso.texto}
+            {aviso.ver && <span className="rep-ui"> <Link href={aviso.ver.href} className="enlace">Ver desde el {aviso.ver.desde}</Link></span>}</span></p>
+        )}
         <p className="kdx-resumen">{resumen}</p>
         <table className="rep-tbl">
           <thead><tr>
@@ -108,7 +118,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
         )}
         <p className="kdx-resumen fr-total"><b>Total:</b> {resumen}</p>
         <footer className="rep-pie">{ve.debe && <p>{hojas
-          ? "«Debe» cuenta las semanas ya empezadas sin hoja, desde que el vehículo está en servicio; de gestiones pasadas, las hojas que faltan para el mínimo."
+          ? `«Debe» cuenta las semanas ya empezadas sin hoja, desde que el vehículo está en servicio${sinAnteriores ? "" : "; de gestiones pasadas, las hojas que faltan para el mínimo"}.`
           : "«Debe» cuenta las semanas ya empezadas sin pagar; la volqueta paga por año."}</p>}Emitido el {c.emitido} · {c.usuario}</footer>
       </article>
     </>

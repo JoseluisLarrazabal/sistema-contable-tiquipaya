@@ -78,13 +78,24 @@ export function inicioGestion(gestion: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-// Lo de la gestión en curso, que es lo que la lista muestra si no se elige «Desde», y cuánto deben de antes los que quedan fuera.
-export function soloGestionEnCurso(d: ReporteFrecuencias) {
-  const antes = <T extends { gestion: number }>(xs: T[]) => xs.filter((x) => x.gestion < d.gestion);
-  const ahora = <T extends { gestion: number }>(xs: T[]) => xs.filter((x) => x.gestion >= d.gestion);
-  const deben = d.vehiculos.filter((v) => antes(v.debe).length || antes(v.nivelar ?? []).length || antes(v.revisar).length).length;
-  return {
-    deben,
-    datos: { ...d, desde: inicioGestion(d.gestion), vehiculos: d.vehiculos.map((v) => ({ ...v, debe: ahora(v.debe), nivelar: ahora(v.nivelar ?? []), revisar: ahora(v.revisar), pagadas: ahora(v.pagadas) })) },
-  };
+// El inicio de la gestión en curso: es la del domingo de esta semana (la que contiene el 1 de enero ya es del año nuevo).
+export function inicioEnCurso(hoy: string): string {
+  const d = new Date(`${hoy}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 6 - ((d.getUTCDay() + 6) % 7));
+  return inicioGestion(d.getUTCFullYear());
+}
+
+// Lo que hay de gestiones anteriores en el reporte completo, por vehículos. «Por revisar» (o sin datos) no es deber: se cuenta aparte.
+export function avisoAnteriores(d: ReporteFrecuencias): string | null {
+  const antes = (x: { gestion: number }) => x.gestion < d.gestion;
+  const deben = d.vehiculos.filter((v) => v.debe.some(antes) || v.nivelar?.some(antes));
+  const revisar = d.vehiculos.filter((v) => !deben.includes(v) && v.revisar.some(antes)).length;
+  const pagaron = d.vehiculos.filter((v) => v.pagadas.some(antes)).length;
+  const de = (n: number, uno: string, varios: string) => (n ? [`${n} ${n === 1 ? `vehículo ${uno}` : `vehículos ${varios}`}`] : []);
+  const partes = [
+    ...de(deben.length, "debe", "deben"),
+    ...de(revisar, "está por revisar o sin datos", "están por revisar o sin datos"),
+    ...de(pagaron, "tiene pagos", "tienen pagos"),
+  ];
+  return partes.length ? `Solo la gestión en curso: no incluye gestiones anteriores, donde ${partes.join("; ")}.` : null;
 }
