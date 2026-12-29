@@ -72,8 +72,8 @@ Hoy todo se calcula por persona. En producción no hay ningún ahorro registrado
 
 El recibo no declara el tamaño del papel y usa el que tenga elegido Chrome. En Windows, si ahí dice Carta, la página se arma en carta y el controlador la reduce al rollo: sale a un tercio. En Linux la cola solo tiene papel de rollo y por eso salió bien.
 
-- El recibo declara 80 mm de ancho cuando se imprime en rollo.
-- Falta comprobarlo en ese equipo. Los pasos de configuración van en [`formatos-impresion.md`](formatos-impresion.md).
+- Las medidas del recibo son partes del ancho de la hoja: con carta o A4 elegida llena el ancho y, ya reducido al rollo, mide lo de siempre. En rollo no cambia. Comprobado generando el papel en carta, A4 y rollo.
+- Los pasos de configuración del equipo están en [`formatos-impresion.md`](formatos-impresion.md). Falta imprimir uno en el equipo de la contadora.
 
 ## Verificación
 
