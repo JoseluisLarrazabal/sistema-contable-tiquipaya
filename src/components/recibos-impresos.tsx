@@ -65,7 +65,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
 // Sin tamaño propio: el recibo empieza arriba en la hoja de la impresora y el controlador recorta el papel que sobra. Con un alto declarado, Chrome lo
 // centraba en esa hoja y llenaba el hueco con la fecha, la dirección y «1/1» (visto en la Epson TM-T20IV).
 function Rollo({ hojas }: { hojas: { clave: string; contenido: React.ReactNode }[] }) {
-  return hojas.map((h) => <article className="tk" key={h.clave}>{h.contenido}</article>);
+  return hojas.map((h) => <article className="tk" key={h.clave}><div className="tk-cuerpo">{h.contenido}</div></article>);
 }
 
 // Con carga inmediata: la copia de impresión está oculta en pantalla y una imagen diferida no llegaría al papel.
