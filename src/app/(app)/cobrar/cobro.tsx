@@ -288,7 +288,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     if (!base || unidades === 0 || sinAtrasadas) return null;
     const otro = { ...(otroPrecio !== null && { precio: aBs(otroPrecio) }), ...(cajaSel && { caja: cajaSel }) };
     if (modo === "hoja") return { ...otro, modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso, ...(ahorro > 0 && cajaAhorroSel && { cajaAhorro: cajaAhorroSel }) };
-    if (modo === "frecuencia_semanal") return { ...otro, modo, lunes: lunesSel, total: aBs(total) };
+    if (modo === "frecuencia_semanal") return { ...otro, modo, lunes: lunesSel, total: aBs(total), ...(deDerecho && { derecho: true }) };
     if (modo === "frecuencia_anual" && debeAnual) return { ...otro, modo, gestion: debeAnual.gestion, total: aBs(total) };
     if (modo === "nivelacion" && aviso?.tipo === "falta") return { ...otro, modo, gestion: aviso.gestion, total: aBs(total), cantidad: aviso.faltante, unidad: aviso.unidad };
     return null;
@@ -515,6 +515,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const primerTab = Math.max(0, semanas.some((s) => s.debe && !s.optativa) ? semanas.findIndex((s) => s.debe && !s.optativa) : semanas.findIndex((s) => s.actual));
 
   const deHojas = datos?.cobra === "hoja";
+  const deDerecho = datos?.cobra === "derecho_trabajo";
   const anual = datos?.cobra === "frecuencia_anual";
   const unidad = modo === "nivelacion" ? "Nivelación por cobrar" : anual ? (debeAnual ? "" : "Al día") : !vista.semanasActivas ? "" : lunesSel.length === 0 ? "Ninguna elegida" : `${lunesSel.length} ${lunesSel.length === 1 ? "elegida" : "elegidas"}`;
   const mostrar = congelado && enviado ? enviado : null; // lo enviado manda en el panel mientras se espera la respuesta
@@ -522,7 +523,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const faltan = hayEfectivo && efectivo !== null ? totalPanel - efectivo : 0;
   const conEfectivo = hayEfectivo && efectivo !== null && (mostrar !== null || (unidades > 0 && !sinAtrasadas));
   const ahorroPanel = mostrar ? (mostrar.modo === "hoja" && mostrar.ahorro ? Math.round(mostrar.ahorro * 100) : 0) : ahorro;
-  const nombre = datos?.cobra === "frecuencia_semanal" ? "Frecuencia semanal" : datos?.cobra === "frecuencia_camioneta" ? "Frecuencia de camionetas" : "Semanas";
+  const nombre = deDerecho ? "Derecho al trabajo" : datos?.cobra === "frecuencia_semanal" ? "Frecuencia semanal" : datos?.cobra === "frecuencia_camioneta" ? "Frecuencia de camionetas" : "Semanas";
   const titulo = anual ? "Frecuencia anual" : gestion ? `${nombre} de ${gestion}` : nombre;
 
   function cobrarNivelacion() {
@@ -538,6 +539,12 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
           <p className="hint" aria-live="polite">{vehiculo && carga === "ok" && !motivoNo ? unidad : ""}</p>
         </div>
         {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayVendibles={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => { cambioDeCobro(); setNivelando(false); }} />}
+        {fase === "edicion" && carga === "ok" && !motivoNo && datos?.derecho && (
+          <div className="niv" role="status"><Icono nombre="circle-alert" /><div>
+            <b>{deDerecho ? "Se cobra derecho al trabajo, no hoja de ruta." : "Este vehículo tiene derecho al trabajo."}</b>
+            <span>{datos.derecho.desde && `Rige desde el ${formatearFecha(datos.derecho.desde)}.`}{datos.derecho.primero && ` Antes: ${datos.derecho.primero}.`}</span>
+          </div></div>
+        )}
         {fase === "edicion" && carga === "ok" && datos?.canaston && (
           <div className="niv" role="status"><Icono nombre="triangle-alert" /><div>
             <b>Canastón {datos.canaston.gestion}: {datos.canaston.faltan === 1 ? "le falta" : "le faltan"} {cuantas(datos.canaston.faltan, datos.cobra === "hoja" ? "hojas" : "semanas")}.</b>
@@ -670,7 +677,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     {(modo === "hoja" || modo === "frecuencia_semanal") && (
                       <>
                         {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? (porMes ? "Elige los meses que paga." : "Elige las semanas que paga.") : datos.bloqueo ? "Bloqueado: no hay nada atrasado que cobrar." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
-                        {(modo === "hoja" ? lineasDeHojas(lunesSel, semanas, precioCobro ?? 0, atraso) : lineasDeFrecuencias(lunesSel, semanas, total, otroPrecio))
+                        {(modo === "hoja" ? lineasDeHojas(lunesSel, semanas, precioCobro ?? 0, atraso) : lineasDeFrecuencias(lunesSel, semanas, total, otroPrecio, deDerecho ? "Derecho al trabajo" : undefined))
                           .map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)}
                       </>
                     )}

@@ -25,7 +25,7 @@ export function Bloqueos({ filas, puede, persona, vehiculo, vehiculos }: {
       {vigentes.map((b) => (
         <details className="acc" name="acciones" key={b.id}>
           <summary>Bloqueado: {b.motivo}</summary>
-          <p className="hint">Desde el {formatearFecha(b.desde)}{b.usuario && `, por ${b.usuario}`}. Alcance: {sobre(b)}{vehiculo && b.persona_id !== persona && ` (de ${b.persona})`}.</p>
+          <p className="hint">Desde el {formatearFecha(b.desde)}{b.usuario && `, por ${b.usuario}`}. Alcance: {sobre(b)}{b.persona_id !== persona && ` (de ${b.persona})`}.</p>
           {puede ? (
             <FormAccion accion={desbloquearSocio} boton="Desbloquear" aviso>
               <input type="hidden" name="bloqueo" value={b.id} />
@@ -75,10 +75,10 @@ export function Bloqueos({ filas, puede, persona, vehiculo, vehiculos }: {
 }
 
 // El aviso de arriba de las fichas, donde se ve sin buscar.
-export function AvisoBloqueo({ filas }: { filas: Bloqueo[] }) {
+export function AvisoBloqueo({ filas, vehiculos }: { filas: Bloqueo[]; vehiculos?: string }) {
   const vigentes = filas.filter((b) => !b.levantado_el);
   if (!vigentes.length) return null;
   return (
-    <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span><b>Bloqueado.</b> {vigentes.map((b) => b.motivo).join(" · ")}. <a href="#bloqueo">Ver bloqueo</a></span></div></div>
+    <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span><b>Bloqueado.</b> {vigentes.map((b) => b.motivo).join(" · ")}.{vehiculos && ` Vehículo: ${vehiculos}.`} <a href="#bloqueo">Ver bloqueo</a></span></div></div>
   );
 }

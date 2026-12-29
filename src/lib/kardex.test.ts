@@ -47,6 +47,8 @@ test("la conclusión de las hojas, en una frase", () => {
   assert.equal(fraseNivelacion(conN({ estado: "falta" }), bs), "Cuenta 45 de 48 hojas: faltan 3 (Bs 270.00 al precio de esa gestión).");
   assert.equal(fraseNivelacion(conN({ estado: "falta", base: 47, faltante: 1, total: null }), bs), "Cuenta 47 de 48 hojas: falta 1.");
   assert.equal(fraseNivelacion(conN({ base: 45, nivelado: 3, faltante: 0 }), bs), "Cuenta 48 de 48 hojas: está al día.");
+  const conDerecho = { ...conN({ base: 45, nivelado: 3, faltante: 0 }), semanas: [{ estado: "derecho" }, { estado: "derecho_debe" }, { estado: "derecho_debe" }] } as Kardex;
+  assert.equal(fraseNivelacion(conDerecho, bs), "Cuenta 48 de 48 hojas: está al día en las hojas. Debe 2 semanas de derecho al trabajo.");
   assert.match(fraseNivelacion(conN({ estado: "sin_datos" }), bs), /^Sin datos de la gestión 2027/);
   assert.equal(fraseNivelacion(conN({ exento: true, motivo: "Vehículo nuevo" }), bs), "Exento en la gestión 2027: Vehículo nuevo.");
   assert.equal(fraseNivelacion({ nivelacion: null } as Kardex, bs), "");

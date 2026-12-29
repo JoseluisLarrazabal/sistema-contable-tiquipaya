@@ -11,7 +11,7 @@ export const unidadDe = (cobra: Cobra) => (cobra === "hoja" ? "hojas" : "semanas
 export type Anulacion = { recibo: string; fecha: string; hora: string; usuario: string | null; motivo: string | null };
 export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null };
 export type Condonacion = { motivo: string; usuario: string | null; fecha: string };
-export type Semana = { semana: number; lunes: string; estado: "comprada" | "regularizada" | "cubierta" | "condonada" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; condonacion?: Condonacion | null; anuladas: Compra[] };
+export type Semana = { semana: number; lunes: string; estado: "comprada" | "regularizada" | "cubierta" | "condonada" | "derecho" | "derecho_debe" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; condonacion?: Condonacion | null; anuladas: Compra[] };
 export type Kardex = {
   vehiculo: { id: string; codigo: string; movil?: string | null; placa: string | null; titular: string | null; linea: string | null; modalidad: string; baja_fecha: string | null; alta: string | null };
   gestion: number; hoy: string; cobra: Cobra; gestiones: number[];
@@ -55,7 +55,7 @@ export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] a
 
 export const SIN_MULTAS = "Todavía no se puede entregar: falta configurar los conceptos de multa (Configuración, ficha del concepto).";
 export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: en hoja de ruta esas salen como sin comprar; en las frecuencias cubren las primeras y no se listan.";
-export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", cubierta: "No se debe", condonada: "Condonada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
+export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", cubierta: "No se debe", condonada: "Condonada", derecho: "Derecho al trabajo", derecho_debe: "Debe derecho al trabajo", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
 
 // La regla del mínimo de la gestión, en una frase (pantalla, papel y Excel).
@@ -173,18 +173,21 @@ export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): strin
   const u = unidadDe(k.cobra);
   const anual = k.cobra === "frecuencia_anual";
   if (n.estado === "sin_datos") return anual ? `Sin datos de la gestión ${k.gestion}: falta cargar si se pagó antes del sistema.` : `Sin datos de la gestión ${k.gestion}: falta cargar las ${u} del sistema anterior. No se puede decir si cumple.`;
-  if (n.exento) return `Exento en la gestión ${k.gestion}${n.motivo ? `: ${n.motivo}` : ""}.`;
+  const dt = (k.semanas ?? []).filter((s) => s.estado === "derecho_debe").length;
+  const derecho = dt ? ` Debe ${dt === 1 ? "1 semana" : `${dt} semanas`} de derecho al trabajo.` : "";
+  if (n.exento) return `Exento en la gestión ${k.gestion}${n.motivo ? `: ${n.motivo}` : ""}.${derecho}`;
   if (n.estado === "revisar") return `Gestión ${k.gestion} por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior.`;
   if (anual) return n.faltante === 0 ? `La frecuencia anual ${k.gestion} está pagada.` : `Falta pagar la frecuencia anual ${k.gestion}${n.total == null ? "" : ` (Bs ${dinero(n.total)})`}.`;
   const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} ${u}${n.condonadas ? ` y ${condonadas(n.condonadas)}` : ""}`;
-  if (n.faltante === 0) return `${cuenta}: está al día.`;
-  return `${cuenta}: ${n.faltante === 1 ? "falta 1" : `faltan ${n.faltante}`}${n.total == null ? "" : ` (Bs ${dinero(n.total)} al precio de esa gestión)`}.`;
+  if (n.faltante === 0) return `${cuenta}: está al día${dt ? " en las hojas" : ""}.${derecho}`;
+  return `${cuenta}: ${n.faltante === 1 ? "falta 1" : `faltan ${n.faltante}`}${n.total == null ? "" : ` (Bs ${dinero(n.total)} al precio de esa gestión)`}.${derecho}`;
 }
 
 // Lo que además hay que saber de una fila del Canastón.
 export function notaCanaston(f: FilaCanaston): string {
   const notas: string[] = [];
-  if ((f.estado === "exento" || f.estado === "revisar") && f.motivo) notas.push(f.motivo);
+  // En hoja de ruta, «no corresponde» solo sale por el derecho al trabajo.
+  if ((f.estado === "exento" || f.estado === "revisar" || (f.estado === "no_corresponde" && f.cobra === "hoja")) && f.motivo) notas.push(f.motivo);
   if (f.estado === "sin_datos") notas.push(`Falta cargar las ${unidadDe(f.cobra)} del sistema anterior`);
   if (f.alta_mitad && f.alta) notas.push(`Entró el ${formatearFecha(f.alta)}`);
   if (f.baja_fecha) notas.push(`De baja desde el ${formatearFecha(f.baja_fecha)}`);

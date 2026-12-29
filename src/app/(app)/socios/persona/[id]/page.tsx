@@ -39,21 +39,27 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual(id);
-  const bloqueado = await bloqueos({ p_persona: id });
+  // La etiqueta y el aviso salen por lo que hoy la alcanza: su bloqueo sin vehículo y los de sus vehículos actuales (no los de uno que ya no es suyo).
+  const propios = await bloqueos({ p_persona: id });
+  const deSusVehiculos = await Promise.all(vehiculos.map(async (v) => ({ v, filas: (await bloqueos({ p_vehiculo: v.id })).filter((b) => !b.levantado_el) })));
+  const vigentes = [...new Map([...propios.filter((b) => !b.levantado_el && !b.vehiculo_id), ...deSusVehiculos.flatMap((x) => x.filas)].map((b) => [b.id, b])).values()];
+  const bloqueado = [...new Map([...propios, ...vigentes].map((b) => [b.id, b])).values()];
+  const cuales = vehiculos.length > 1
+    ? deSusVehiculos.filter((x) => x.filas.length).map((x) => (x.v.placa_actual ? formatearPlaca(x.v.placa_actual) : "sin placa")).join(", ") : "";
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
       <header className="soc-head">
         <h1 id="titulo">{p.nombre}</h1>
         <span className={`etq${p.es_socio ? " etq-ok" : ""}`}>{p.es_socio ? "Socio" : "No es socio"}</span>
-        {bloqueado.some((b) => !b.levantado_el) && <span className="etq etq-falta">Bloqueado</span>}
+        {vigentes.length > 0 && <span className="etq etq-falta">Bloqueado{cuales && `: ${cuales}`}</span>}
       </header>
       <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""}{p.fecha_nacimiento ? ` · Nació el ${formatearFecha(p.fecha_nacimiento)}` : ""}{p.tipo_ingreso ? ` · Ingreso: ${p.tipo_ingreso}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
       <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
 
-      <AvisoBloqueo filas={bloqueado} />
+      <AvisoBloqueo filas={vigentes} vehiculos={cuales} />
 
       <div className="soc-cols">
         <div className="soc-col">
