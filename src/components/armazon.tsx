@@ -50,7 +50,7 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
         <button ref={boton} type="button" className="menu-btn" aria-label={abierto ? "Cerrar menú" : "Abrir menú"} aria-expanded={abierto} aria-controls="lateral" onClick={() => setAbierto(!abierto)}>
           <Icono nombre="menu" />
         </button>
-        <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
+        <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span><span className="brand-sis">SISTEMA CONTABLE </span>SINDICATO MIXTO TIQUIPAYA</span></div>
         <Barra pantalla={children} alIr={() => setAbierto(false)} />
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />

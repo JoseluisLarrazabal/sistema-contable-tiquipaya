@@ -351,7 +351,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     // o el vehículo releído pudieron cambiar) y el efectivo se valida solo contra ese total.
     const reintento = fase === "pendiente";
     if (!reintento && base && !precioValido) {
-      setFalla({ texto: "El precio debe ser un monto como 54 o 54,50." });
+      setFalla({ texto: "El precio debe ser un monto como 54, 54,50 o 1.234,00." });
       return precioRef.current?.focus();
     }
     const plan = cobroAEnviar(fase, envio.current, reintento ? null : calculado());
@@ -362,11 +362,11 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     const intento = intentoCobro({ efectivoTexto: efectivoTxt, efectivo, total: plan.totalCent, nSemanas: 1, ahorroValido: reintento || ahorroValido, puedeCobrar: reintento || base });
     setErrEfectivo("");
     if (intento === "nada") return;
-    if (intento === "ahorro_invalido") return setFalla({ texto: "El ahorro debe ser un monto como 10 o 10,50." });
+    if (intento === "ahorro_invalido") return setFalla({ texto: "El ahorro debe ser un monto como 10, 10,50 o 1.234,00." });
     if (intento !== "cobrar") {
       setErrEfectivo(
         intento === "pedir_efectivo" ? "Escribe el efectivo recibido para cobrar."
-        : intento === "efectivo_invalido" ? "El efectivo debe ser un monto como 200 o 200,50."
+        : intento === "efectivo_invalido" ? "El efectivo debe ser un monto como 200, 200,50 o 1.234,00."
         : `Efectivo insuficiente. Faltan ${formatearBs(plan.totalCent - (efectivo ?? 0))}.`,
       );
       efectivoRef.current?.focus();
@@ -695,7 +695,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     onBlur={() => { if (otroPrecio === null && precioValido) setPrecioEscrito(null); }} // volvió al normal: que no pase a semanas de otra tarifa
                     onChange={(e) => { setPrecioEscrito({ de: precioDe, texto: e.target.value }); cambioDeCobro(); }} />
                   <p className={precioValido ? "hint" : "err"} id="precio-h">
-                    {!precioValido ? "Escribe un monto como 54 o 54,50."
+                    {!precioValido ? "Escribe un monto como 54, 54,50 o 1.234,00."
                       : dosPrecios ? `${precioAtr !== null ? `Normal: ${formatearBs(precioNormal!)}, y ${formatearBs(precioAtr)} las semanas atrasadas.` : "Cada gestión se cobra a su precio."} ${otroPrecio !== null ? "El que escribiste vale para todas, solo en este cobro." : "Si escribes otro, vale para todas."}`
                       : otroPrecio !== null ? `El precio normal es ${formatearBs(precioNormal!)}. El cambio vale solo para este cobro y queda en el asiento.`
                       : `Es el precio normal${precioTexto === "" ? `, ${formatearBs(precioNormal!)}` : ""}. Se puede cambiar solo para este cobro.`}
@@ -710,7 +710,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     aria-describedby="ahorro-h" aria-invalid={!ahorroValido || undefined}
                     onChange={(e) => { setAhorroManual(e.target.value); setAvisoHabitual({}); cambioDeCobro(); }} />
                   <p className={ahorroValido ? "hint" : "err"} id="ahorro-h">
-                    {!ahorroValido ? "Escribe un monto como 10 o 10,50." : ayudaAhorro(titularAhorro, ahorroManual, lunesSel)}
+                    {!ahorroValido ? "Escribe un monto como 10, 10,50 o 1.234,00." : ayudaAhorro(titularAhorro, ahorroManual, lunesSel)}
                   </p>
                   {nuevoHabitual !== null && nuevoHabitual !== titularAhorro?.importe && fase === "edicion" && (
                     <button ref={guardarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>

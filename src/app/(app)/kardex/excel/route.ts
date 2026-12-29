@@ -10,6 +10,7 @@ import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { hoyIso } from "@/lib/fechas";
 import { lineas } from "../../socios/datos";
 import { leerKardex } from "../datos";
+import { mensajeDeError } from "@/lib/errores";
 
 // Descarga en .xlsx de la vista que se está viendo. Mismo control que la página: sesión y rol de lectura; la base vuelve a exigir el rol.
 export async function GET(request: NextRequest) {
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
   const lectura = await leerKardex(supabase, e);
   if (!lectura.ok) {
     if (lectura.codigo === "42501") return respuestaTexto("Tu rol no tiene acceso al kardex.", 403);
-    if (lectura.codigo === "P0001" || lectura.codigo === "P0002") return respuestaTexto(lectura.mensaje, 400);
+    if (lectura.codigo === "P0001" || lectura.codigo === "P0002") return respuestaTexto(mensajeDeError({ code: lectura.codigo, message: lectura.mensaje }).mensaje, 400);
     console.error(`kardex ${e.vista}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
     return respuestaTexto("No se pudo generar el archivo. Intenta de nuevo.", 500);
   }

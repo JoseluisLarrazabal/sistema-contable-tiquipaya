@@ -65,7 +65,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
         <nav aria-label="Reporte" className="rep-tabs">
           {CLAVES.map((k) => (
             <Link key={k} href={ruta(k, p.ok && p.explicito ? p.desde : undefined, p.ok && p.explicito ? p.hasta : undefined)} aria-current={k === clave ? "page" : undefined}>
-              <small>{REPORTES[k].codigo}</small>{REPORTES[k].corto}
+              {REPORTES[k].corto}
             </Link>
           ))}
         </nav>
@@ -86,7 +86,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
             {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, codigos)}>{a.etiqueta}</Link>)}
           </span>
         </form>
-        <p className="hint rep-limite">Hasta {def.maxDias} días por reporte. {def.codigo}.</p>
+        <p className="hint rep-limite">Hasta {def.maxDias} días por reporte.</p>
         {!p.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{p.mensaje}</p>}
         {lectura && !lectura.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el reporte. Intenta de nuevo; si sigue igual, avisa a soporte.</p>}
         {cab && lectura?.ok && (

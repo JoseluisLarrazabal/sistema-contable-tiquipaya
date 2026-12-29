@@ -39,7 +39,7 @@ export function validarEgreso(e: EntradaEgreso): Validada {
   if (!caja || caja.length > 20) return mal("caja", "Elige la caja.");
   if (!concepto || concepto.length > 40) return mal("concepto", "Elige el concepto.");
   const importe = parsearMonto(s(e.importe));
-  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 120 o 120,50.");
+  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 120, 120,50 o 1.234,00.");
   if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10: el comprobante no podría escribirlo en letras.");
   if (importe > MAX_IMPORTE) return mal("importe", "El importe no puede pasar de 999.999,99: el comprobante no podría escribirlo en letras.");
   const persona = s(e.persona).trim();

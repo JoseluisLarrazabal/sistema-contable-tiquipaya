@@ -54,15 +54,15 @@ async function Deudas(rol: Rol) {
         <p className="hint">Una cuenta marcada solo recibe movimientos de deudas. Si la cuenta ya tiene líneas en el libro, no se puede marcar ni desmarcar nunca: en ese caso usa una cuenta nueva del plan.</p>
         <AvisoPagina />
         {marcadas.length === 0 ? <p>Todavía no hay cuentas marcadas.</p> : (
-          <Tabla etiqueta="Cuentas de deudas">
+          <Tabla etiqueta="Cuentas de deudas" apilada>
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Uso</th><th scope="col">Moneda</th><th scope="col">Se rinde</th>{edita && <th scope="col">Acción</th>}</tr></thead>
             <tbody>
               {marcadas.map((m) => (
                 <tr key={m.cuenta_codigo}>
-                  <td className="num">{m.cuenta_codigo}</td><td>{m.nombre ?? "No está en el plan vigente"}</td><td>{TIPOS[m.tipo].titulo}</td><td>{m.moneda ?? "—"}</td><td>{m.tipo === "pagar" ? "—" : m.rinde ? "Sí" : "No"}</td>
+                  <td className="num">{m.cuenta_codigo}</td><td>{m.nombre ?? "No está en el plan vigente"}</td><td>{TIPOS[m.tipo].titulo}</td><td data-rotulo="Moneda">{m.moneda ?? "—"}</td><td data-rotulo="Se rinde">{m.tipo === "pagar" ? "—" : m.rinde ? "Sí" : "No"}</td>
                   {edita && (
                     <td>
-                      <FormAccion accion={desmarcarCuentaDeuda} boton="Desmarcar" aviso>
+                      <FormAccion accion={desmarcarCuentaDeuda} boton={<>Desmarcar<span className="sr-only"> la cuenta {m.cuenta_codigo}</span></>} aviso secundario>
                         <input type="hidden" name="cuenta" value={m.cuenta_codigo} />
                       </FormAccion>
                     </td>

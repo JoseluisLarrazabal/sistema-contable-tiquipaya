@@ -14,6 +14,8 @@ export class ConDetalle extends Invalida {
   detalle: string[];
   constructor(message: string, detalle: string[]) { super(message); this.detalle = detalle; }
 }
+// Pregunta antes de guardar: null cuando la persona ya dijo que sí.
+export const pregunta = (f: FormData, confirmar: string, si: string): Resultado | null => (f.get("confirmar") === "si" ? null : { ok: "", confirmar, si });
 type Rpc = (nombre: string, args: Record<string, unknown>) => Promise<unknown>;
 
 // Fábrica de Server Actions de formulario. Cada acción se autoriza sola (el proxy no cubre las Server Actions) y valida la forma

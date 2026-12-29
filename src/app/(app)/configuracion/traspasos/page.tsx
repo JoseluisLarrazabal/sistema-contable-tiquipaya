@@ -87,7 +87,7 @@ async function Traspasos(rol: Rol) {
         <h2 className="sec">Ahorro en dólares</h2>
         <p className="hint">La cuenta del pasivo donde queda el ahorro en dólares de cada socio. El ahorro en bolivianos usa la suya, la del concepto.</p>
         {!ahorro ? (
-          <p className="hint">Antes hay que crear el concepto del ahorro (uso «ahorro») en <Link href="/configuracion/conceptos" className="enlace">Conceptos</Link>.</p>
+          <p className="hint">Antes hay que crear el concepto del ahorro en <Link href="/configuracion/conceptos" className="enlace">Conceptos</Link>.</p>
         ) : dolares ? (
           <>
             <p>Configurado: <b className="num">{dolares}</b> {nombre(dolares)}.</p>

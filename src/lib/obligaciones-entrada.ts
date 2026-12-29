@@ -52,7 +52,7 @@ export function texto(v: unknown, campo: string, nombre: string, max: number, ob
 
 function monto(v: unknown, campo: string, min: number, max: number): { ok: true; c: number } | Invalido {
   const c = parsearMonto(s(v));
-  if (c === null || c <= 0) return mal(campo, "El importe debe ser un monto como 120 o 120,50.");
+  if (c === null || c <= 0) return mal(campo, "El importe debe ser un monto como 120, 120,50 o 1.234,00.");
   if (c < min) return mal(campo, "El importe mínimo es 0,10: el comprobante no podría escribirlo en letras.");
   if (c > max) return mal(campo, max === MAX_IMPORTE ? "El importe no puede pasar de 999.999,99: el comprobante no podría escribirlo en letras." : "El importe es demasiado grande.");
   return { ok: true, c };

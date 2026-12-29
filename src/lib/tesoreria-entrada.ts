@@ -49,7 +49,7 @@ export function validarAhorro(e: EntradaAhorro): AhorroValido {
 // En centavos, o el motivo por el que no vale.
 function importeAhorro(t: string): number | string {
   const importe = parsearMonto(s(t));
-  if (importe === null || importe <= 0) return "El importe debe ser un monto como 20 o 20,50.";
+  if (importe === null || importe <= 0) return "El importe debe ser un monto como 20, 20,50 o 1.234,00.";
   if (importe < MIN_IMPORTE) return "El importe mínimo es 0,10.";
   if (importe > MAX_IMPORTE) return "El importe no puede pasar de 999.999,99.";
   return importe;
@@ -99,7 +99,7 @@ export function validarTraspaso(e: EntradaTraspaso, cajas: CajaTraspaso[]): Tras
   if (o.codigo === d.codigo) return mal("destino", "El origen y el destino son la misma caja.");
   if (o.lado !== d.lado) return mal("destino", "El ahorro es dinero de los socios en custodia: solo se mueve entre cajas de ahorro y el banco de ahorros.");
   const importe = parsearMonto(s(e.importe));
-  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 500 o 500,50.");
+  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 500, 500,50 o 1.234,00.");
   if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10.");
   if (importe > MAX_IMPORTE) return mal("importe", "El importe no puede pasar de 999.999,99.");
   let recibido: number | null = null;

@@ -6,12 +6,12 @@ import { aCentavos, formatearMonto } from "./dinero.ts";
 
 export type ClaveReporte = "ingresos-documento" | "resumen-ingresos" | "caja-ahorro" | "caja-ingresos" | "nivelaciones";
 
-export const REPORTES: Record<ClaveReporte, { codigo: string; titulo: string; corto: string; maxDias: number; horizontal: boolean }> = {
-  "ingresos-documento": { codigo: "REP-01", titulo: "Ingresos por documento", corto: "Ingresos por documento", maxDias: 31, horizontal: false },
-  "resumen-ingresos": { codigo: "REP-02", titulo: "Resumen de ingresos", corto: "Resumen de ingresos", maxDias: 366, horizontal: false },
-  "caja-ahorro": { codigo: "REP-03", titulo: "Control de ingresos y egresos de la caja de ahorro", corto: "Caja de ahorro", maxDias: 31, horizontal: true },
-  "caja-ingresos": { codigo: "REP-04", titulo: "Control de ingresos y egresos de caja", corto: "Ingresos y egresos", maxDias: 31, horizontal: true },
-  nivelaciones: { codigo: "REP-05", titulo: "Nivelaciones por periodo", corto: "Nivelaciones", maxDias: 366, horizontal: true },
+export const REPORTES: Record<ClaveReporte, { titulo: string; corto: string; maxDias: number; horizontal: boolean }> = {
+  "ingresos-documento": { titulo: "Ingresos por documento", corto: "Ingresos por documento", maxDias: 31, horizontal: false },
+  "resumen-ingresos": { titulo: "Resumen de ingresos", corto: "Resumen de ingresos", maxDias: 366, horizontal: false },
+  "caja-ahorro": { titulo: "Control de ingresos y egresos de la caja de ahorro", corto: "Caja de ahorro", maxDias: 31, horizontal: true },
+  "caja-ingresos": { titulo: "Control de ingresos y egresos de caja", corto: "Ingresos y egresos", maxDias: 31, horizontal: true },
+  nivelaciones: { titulo: "Nivelaciones por periodo", corto: "Nivelaciones", maxDias: 366, horizontal: true },
 };
 export const CLAVES = Object.keys(REPORTES) as ClaveReporte[];
 export const esClave = (v: string | undefined): v is ClaveReporte => v !== undefined && Object.hasOwn(REPORTES, v);

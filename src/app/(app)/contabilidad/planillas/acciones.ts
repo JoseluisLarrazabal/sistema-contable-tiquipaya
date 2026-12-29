@@ -39,7 +39,7 @@ export const guardarLinea = accion(async (f, rpc) => {
 // El promedio escrito a mano va siempre con su origen; vacío, lo calcula la base.
 function promedioEscrito(f: FormData, campoMotivo: string) {
   const escrito = String(f.get("promedio") ?? "").trim(), centavos = escrito ? parsearMonto(escrito) : null;
-  if (escrito && !centavos) throw new Invalida("Escribe un importe mayor que cero, con hasta 2 decimales, o déjalo vacío.", "promedio");
+  if (escrito && !centavos) throw new Invalida("Escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 1234 o 1.234,00), o déjalo vacío.", "promedio");
   const motivo = texto(f, campoMotivo, "De dónde sale", 200);
   if (centavos && !motivo) throw new Invalida("Escribe de dónde sale ese promedio.", campoMotivo);
   return { promedio: centavos ? centavos / 100 : null, motivo };
@@ -109,7 +109,7 @@ function dia(f: FormData, k: string, etiqueta: string, obligatorio = false) {
 }
 function contrato(f: FormData) {
   const centavos = parsearMonto(String(f.get("haber") ?? ""));
-  if (!centavos) throw new Invalida("Escribe un importe mayor que cero, con hasta 2 decimales.", "haber");
+  if (!centavos) throw new Invalida("Escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 1234 o 1.234,00).", "haber");
   return { p_cargo: texto(f, "cargo", "Cargo", 80), p_haber: centavos / 100 };
 }
 

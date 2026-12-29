@@ -5,7 +5,8 @@ import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { LECTURA } from "@/lib/menu";
 import { sumarDias, validarPeriodo } from "@/lib/reportes";
-import { FILTROS, leerFiltro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
+import { formatearFecha } from "@/lib/buscar";
+import { avisoAnteriores, FILTROS, inicioEnCurso, leerFiltro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
@@ -23,25 +24,37 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
   const desde = uno(sp.desde);
   const hasta = uno(sp.hasta);
   const hoy = hoyIso();
-  // Sin «desde», la base empieza en la primera semana que haya; sin «hasta», termina hoy. Un año adelante: lo pagado por adelantado.
+  // Sin «desde» (o con el inicio de la gestión en curso, que el formulario manda al pulsar «Ver») se muestra esa gestión; sin «hasta», hoy.
+  // Un año adelante: lo pagado por adelantado.
   const tope = sumarDias(hoy, 366);
   const periodo = validarPeriodo(desde ?? "2000-01-01", hasta ?? (desde && desde > hoy ? desde : hoy), hoy, 40000, tope);
 
+  const inicio = inicioEnCurso(hoy);
+  const enCurso = periodo.ok && (!desde || desde === inicio) && periodo.hasta >= inicio;
+
   let datos: ReporteFrecuencias | null = null;
+  let todo: ReporteFrecuencias | null = null; // con la gestión en curso se lee además todo, para decir lo que queda fuera
   let error = periodo.ok ? null : periodo.mensaje;
   if (periodo.ok) {
     const supabase = await crearCliente();
-    const r = await supabase.rpc(vista === "hojas" ? "hojas_reporte" : "frecuencias_reporte", { p_desde: desde ? periodo.desde : null, p_hasta: periodo.hasta });
-    if (r.error) {
-      if (r.error.code === "42501") redirect("/sin-acceso");
-      if (r.error.code?.startsWith("PGRST30")) redirect("/entrar");
-      console.error(`falta pagar ${vista}: ${r.error.code} ${r.error.message}`);
+    const leer = (p_desde: string | null) => supabase.rpc(vista === "hojas" ? "hojas_reporte" : "frecuencias_reporte", { p_desde, p_hasta: periodo.hasta });
+    const [r, t] = await Promise.all([leer(enCurso ? inicio : desde ? periodo.desde : null), enCurso ? leer(null) : null]);
+    const falla = r.error ?? t?.error;
+    if (falla) {
+      if (falla.code === "42501") redirect("/sin-acceso");
+      if (falla.code?.startsWith("PGRST30")) redirect("/entrar");
+      console.error(`falta pagar ${vista}: ${falla.code} ${falla.message}`);
       error = "No se pudo leer la lista. Vuelve a intentarlo; si sigue igual, avisa a soporte.";
-    } else datos = r.data as ReporteFrecuencias;
+    } else [datos, todo] = [r.data as ReporteFrecuencias, (t?.data ?? null) as ReporteFrecuencias | null];
   }
+  // Lo anterior no se esconde en silencio: va dentro de la hoja, para que también salga impreso.
+  const sinAnteriores = enCurso || (periodo.ok && periodo.desde > inicio);
+  const texto = todo ? avisoAnteriores(todo)
+    : sinAnteriores && periodo.ok ? `No incluye lo anterior al ${formatearFecha(periodo.desde)}.` : null;
   const c = { org: ctx.orgNombre, usuario: ctx.nombre,
     emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) };
-  const ruta = (f: string) => `${base.ruta}?${new URLSearchParams({ ...base.params, f, ...(desde && { desde }), ...(hasta && { hasta }) })}`;
+  const ruta = (f: string, d = desde) => `${base.ruta}?${new URLSearchParams({ ...base.params, f, ...(d && { desde: d }), ...(hasta && { hasta }) })}`;
+  const aviso = texto ? { texto, ver: todo ? { href: ruta(filtro, todo.desde), desde: formatearFecha(todo.desde) } : null } : null;
   // El delegado solo vende hojas; fiscalización no cobra.
   const puedeCobrar = ctx.rol !== "FIS" && (ctx.rol !== "VEN" || (vista === "hojas" && ctx.cobra.hojas));
 
@@ -63,7 +76,7 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
         {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
         {datos && <div className="rep-acciones"><BotonImprimir /></div>}
       </div>
-      {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} verRecibos={LECTURA.includes(ctx.rol)} />}
+      {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} verRecibos={LECTURA.includes(ctx.rol)} aviso={aviso} sinAnteriores={sinAnteriores} />}
     </>
   );
 }

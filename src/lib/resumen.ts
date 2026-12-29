@@ -1,6 +1,7 @@
 import { montoMoneda } from "./arqueo.ts";
 import { formatearFecha } from "./buscar.ts";
 import { aCentavos } from "./dinero.ts";
+import { sinInternos } from "./errores.ts";
 import { rutaKardex } from "./kardex.ts";
 import { rutaCuentas } from "./obligaciones-entrada.ts";
 import { avisosDePlazo, type Plazos } from "./plazos.ts";
@@ -57,6 +58,6 @@ export function porAtender(d: Datos): Pendiente[] {
     if (canaston) for (const a of avisosDePlazo({ ahorro: null, canaston })) r.push({ texto: a, detalle: "Se puede ver quiénes no llegan.", ruta: rutaKardex({ vista: "canaston", gestion: canaston.gestion }) });
   }
   const pasos = (d.configuracion ?? []).filter((x) => !x.ok || x.aviso);
-  if (pasos.length) r.push({ texto: `${plural(pasos.length, "punto", "puntos")} de la configuración por revisar`, detalle: `${nombres(pasos.map((x) => x.titulo))}.`, ruta: "/configuracion" });
+  if (pasos.length) r.push({ texto: `${plural(pasos.length, "punto", "puntos")} de la configuración por revisar`, detalle: `${nombres(pasos.map((x) => sinInternos(x.titulo)))}.`, ruta: "/configuracion" });
   return r;
 }

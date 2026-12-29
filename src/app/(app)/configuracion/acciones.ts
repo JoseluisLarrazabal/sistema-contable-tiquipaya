@@ -1,13 +1,13 @@
 "use server";
 
 import { evidenciaAjena } from "@/lib/bcb";
-import { crearAccion } from "@/lib/accion";
+import { crearAccion, pregunta } from "@/lib/accion";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasDeDiferencia, esTipo, lineasDeDeuda, lineasDeTraspaso } from "@/lib/obligaciones-entrada";
 import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
-import { cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
+import { cajas, cierreConfiguracion, conceptos, cuentasDeuda, cuentasImputables, feriados, fondos, gestiones, reglas, usuariosDeCaja } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
 
@@ -49,18 +49,26 @@ export const guardarCaja = accion(async (f, rpc) => {
 
 // Una persona puede tener varias cajas del mismo tipo y moneda: se agregan y se quitan de a una, y una es la habitual.
 const cambiarAsignacion = (cambio: "agregar" | "habitual" | "quitar", ok: string) =>
-  accion(async (f, rpc) => {
+  async (f: FormData, rpc: (nombre: string, args: Record<string, unknown>) => Promise<unknown>) => {
     const nueva = await rpc("cambiar_caja_asignada", { p_usuario: uuid(f, "usuario"), p_caja: codigo(f, "caja"), p_accion: cambio });
     return { ok: nueva ? `${ok} Ahora la habitual es ${nueva}.` : ok };
-  });
-export const asignarCaja = cambiarAsignacion("agregar", "Caja asignada.");
-export const hacerHabitual = cambiarAsignacion("habitual", "Caja habitual cambiada.");
-export const quitarCaja = cambiarAsignacion("quitar", "Asignación quitada.");
+  };
+export const asignarCaja = accion(cambiarAsignacion("agregar", "Caja asignada."));
+export const hacerHabitual = accion(cambiarAsignacion("habitual", "Caja habitual cambiada."));
+export const quitarCaja = accion(async (f, rpc) => {
+  const usuario = uuid(f, "usuario"), caja = codigo(f, "caja");
+  const [us, cs] = await Promise.all([usuariosDeCaja(), cajas()]);
+  const u = us.find((x) => x.id === usuario);
+  return pregunta(f, `¿Quitar la caja «${cs.find((c) => c.codigo === caja)?.nombre ?? caja}» a ${u?.nombre ?? u?.email ?? "un usuario inactivo"}? Deja de tenerla asignada. El dinero y lo ya registrado no cambian.`, "Sí, quitar la caja")
+    ?? cambiarAsignacion("quitar", "Asignación quitada.")(f, rpc);
+});
 
 // El código va en mayúsculas, como el de las líneas. Si ya existe, solo cambia el nombre y el inicio de vigencia no se toca (la base lo rechaza).
 export const guardarFondo = accion(async (f, rpc) => {
-  const cod = codigo(f, "codigo").toUpperCase();
-  const existe = (await fondos()).some((x) => x.codigo === cod);
+  const escrito = codigo(f, "codigo"), hay = await fondos();
+  // Uno que ya existe se corrige con su código tal cual («Editar»): pasarlo a mayúsculas intentaría crear otro.
+  const cod = hay.some((x) => x.codigo === escrito) ? escrito : escrito.toUpperCase();
+  const existe = hay.some((x) => x.codigo === cod);
   await rpc("guardar_centro_costo", { p_codigo: cod, p_nombre: texto(f, "nombre", "Nombre", 80, true), p_vigente_desde: existe ? null : desdeFondo(f, "desde") });
   return { ok: existe ? "Fondo guardado: se cambió su nombre." : "Fondo guardado." };
 });
@@ -70,10 +78,10 @@ export const cerrarFondo = accion(async (f, rpc) => {
   try {
     await rpc("cerrar_centro_costo", { p_id: uuid(f, "fondo"), p_vigente_hasta: desdeFondo(f, "hasta"), p_motivo: texto(f, "motivo", "Motivo", 200, true) });
   } catch (e) {
-    const d = e instanceof Invalida ? /posteriores al (\d{4}-\d{2}-\d{2})/.exec(e.message)?.[1] : undefined;
-    if (d) throw new Invalida(`No se puede cerrar el fondo el ${formatearFecha(d)}: tiene movimientos registrados después de esa fecha. Elige una fecha posterior.`);
-    const r = e instanceof Invalida ? /una regla contable reparte a este fondo después del (\d{4}-\d{2}-\d{2})/.exec(e.message)?.[1] : undefined;
-    if (r) throw new Invalida(`No se puede cerrar el fondo el ${formatearFecha(r)}: una regla contable todavía reparte importes a este fondo después de esa fecha. Primero cambia el reparto de la regla para quitarlo, y luego cierra el fondo.`);
+    const d = e instanceof Invalida ? /posteriores al (\d{2}\/\d{2}\/\d{4})/.exec(e.message)?.[1] : undefined;
+    if (d) throw new Invalida(`No se puede cerrar el fondo el ${d}: tiene movimientos registrados después de esa fecha. Elige una fecha posterior.`);
+    const r = e instanceof Invalida ? /una regla contable reparte a este fondo después del (\d{2}\/\d{2}\/\d{4})/i.exec(e.message)?.[1] : undefined;
+    if (r) throw new Invalida(`No se puede cerrar el fondo el ${r}: una regla contable todavía reparte importes a este fondo después de esa fecha. Primero cambia el reparto de la regla para quitarlo, y luego cierra el fondo.`);
     throw e;
   }
   return { ok: "Fondo cerrado." };
@@ -178,6 +186,9 @@ export const marcarCuentaDeuda = accion(async (f, rpc) => {
 
 export const desmarcarCuentaDeuda = accion(async (f, rpc) => {
   const cta = cuenta(f, "cuenta");
+  const m = (await cuentasDeuda()).find((x) => x.cuenta_codigo === cta);
+  const q = pregunta(f, `¿Desmarcar la cuenta ${cta}${m?.nombre ? ` «${m.nombre}»` : ""}? Deja de ser una cuenta por ${m?.tipo ?? "cobrar o pagar"}: no se podrán registrar deudas nuevas en ella.`, "Sí, desmarcarla");
+  if (q) return q;
   await rpc("desmarcar_cuenta_deuda", { p_cuenta: cta });
   return { ok: `Cuenta ${cta} desmarcada.` };
 });
@@ -255,5 +266,8 @@ export const guardarFeriados = accion(async (f, rpc) => {
 });
 
 export const borrarFeriado = accion(async (f, rpc) => {
-  return conAviso("Feriado quitado.", await rpc("borrar_feriado", { p_fecha: String(f.get("fecha")) }));
+  const dia = String(f.get("fecha"));
+  const x = (await feriados()).find((y) => y.fecha === dia);
+  return pregunta(f, `¿Quitar el feriado «${x?.nombre ?? "sin nombre"}» del ${formatearFecha(dia)}? Ese día deja de contar como feriado para pasar el efectivo al banco.`, "Sí, quitar el feriado")
+    ?? conAviso("Feriado quitado.", await rpc("borrar_feriado", { p_fecha: dia }));
 });

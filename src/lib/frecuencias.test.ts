@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cuantasDebe, filtrarVehiculos, leerFiltro, leerVista, porFiltro, textoDebe, textoPago, totales, type VehiculoFrecuencia } from "./frecuencias.ts";
+import { cuantasDebe, filtrarVehiculos, avisoAnteriores, inicioEnCurso, inicioGestion, leerFiltro, leerVista, porFiltro, textoDebe, textoPago, totales, type VehiculoFrecuencia } from "./frecuencias.ts";
 
 const pago = { gestion: 2027, semanas: [1, 2, 3], cantidad: 3, anual: false, recibo: "FR 000001", fecha: "2027-01-04" };
 const filas: VehiculoFrecuencia[] = [
@@ -52,4 +52,21 @@ test("hojas: derecho aparte, gestiones pasadas por nivelar y el total las suma",
   assert.equal(porFiltro([{ ...v, debe: [] }], "deben").length, 1);
   assert.equal(leerVista("frecuencias"), "frecuencias");
   assert.equal(leerVista(undefined), "hojas");
+});
+
+test("la gestión en curso empieza el lunes de la semana del 1 de enero", () => {
+  assert.equal(inicioGestion(2027), "2026-12-28");
+  assert.equal(inicioGestion(2024), "2024-01-01");
+  assert.equal(inicioEnCurso("2026-12-27"), "2025-12-29"); // domingo: todavía 2026
+  assert.equal(inicioEnCurso("2026-12-28"), "2026-12-28");
+  assert.equal(inicioEnCurso("2027-12-26"), "2026-12-28");
+  assert.equal(inicioEnCurso("2027-12-27"), "2027-12-27"); // esa semana ya tiene el 1 de enero de 2028
+});
+
+test("el aviso dice lo anterior que queda fuera, sin llamar deudor a quien está por revisar", () => {
+  const v = (debe: number[], o: Partial<VehiculoFrecuencia> = {}): VehiculoFrecuencia => ({ ...filas[0], debe: debe.map((gestion) => ({ gestion, semana: 1 })), nivelar: [], revisar: [], pagadas: [], ...o });
+  const aviso = (...vehiculos: VehiculoFrecuencia[]) => avisoAnteriores({ hoy: "2027-02-01", gestion: 2027, desde: "2022-12-26", hasta: "2027-02-01", vehiculos });
+  assert.equal(aviso(v([2027])), null);
+  assert.equal(aviso(v([2026]), v([], { nivelar: [{ gestion: 2023, hojas: 3 }] }), v([], { revisar: [{ gestion: 2025, estado: "sin_datos" }] }), v([2027], { pagadas: [{ ...pago, gestion: 2026 }] })),
+    "Solo la gestión en curso: no incluye gestiones anteriores, donde 2 vehículos deben; 1 vehículo está por revisar o sin datos; 1 vehículo tiene pagos.");
 });

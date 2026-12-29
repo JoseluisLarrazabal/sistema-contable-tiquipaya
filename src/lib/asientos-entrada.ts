@@ -64,7 +64,7 @@ export function validarAsiento(e: EntradaAsiento, hoy: string, cuentas?: CuentaO
     if (l.debe && l.haber) return falta("debe", "lleva Debe o Haber, no los dos.");
     const lado = l.haber ? "haber" : "debe";
     const importe = parsearMonto(l[lado]);
-    if (importe === null || importe <= 0) return falta(lado, "escribe el importe en el Debe o en el Haber, como 120 o 120,50.");
+    if (importe === null || importe <= 0) return falta(lado, "escribe el importe en el Debe o en el Haber, como 120, 120,50 o 1.234,00.");
     const x: Record<string, unknown> = { cuenta: l.cuenta, [lado]: aBs(importe) };
 
     if (c && esIngresoOGasto(c) && !l.fondo) return falta("fondo", "elige el fondo.");

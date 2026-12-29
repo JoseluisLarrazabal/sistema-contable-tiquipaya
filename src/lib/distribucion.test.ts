@@ -15,6 +15,7 @@ test("lo que rige hoy sale de la regla y del fondo del concepto", () => {
   assert.equal(d({ fondo: "ADM" }, []), "ADM", "todavía sin cuenta");
   assert.equal(d({}, [regla("2027-01-01", true)]), "Se elige al registrar");
   assert.equal(d({ naturaleza: "egreso" }, [regla("2027-01-01", true, null, "salida")]), "Sin fondo", "en un egreso no se elige");
+  assert.equal(d({ naturaleza: "traspaso", fondo: "ADM" }, [regla("2027-01-01", false, null, "salida")]), "ADM", "el que le quedó a un traspaso se ve, para quitárselo");
   assert.equal(d({ importe_libre: false, precio_vigente: 90 }, [regla("2027-01-01", true, [{ fondo: "ADM", importe: 60 }, { fondo: "FAS", importe: 30 }])]).replace(/\s/g, " "), "ADM Bs 60,00 · FAS Bs 30,00");
 });
 

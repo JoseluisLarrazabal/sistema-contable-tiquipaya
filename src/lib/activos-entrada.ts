@@ -23,7 +23,7 @@ export function categoria(f: FormData, k: string): string {
 // Costo de compra en Bs, hasta dos decimales. «etiqueta» sirve para los otros importes (mejora, deterioro).
 export function costo(f: FormData, k: string, etiqueta = "Costo"): number {
   const cent = parsearMonto(crudo(f, k));
-  if (cent === null || cent <= 0) throw new Invalida(`${etiqueta}: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 12000 o 12000,50).`, k);
+  if (cent === null || cent <= 0) throw new Invalida(`${etiqueta}: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 12000, 12000,50 o 1.234,00).`, k);
   return cent / 100;
 }
 
@@ -31,7 +31,7 @@ export function costo(f: FormData, k: string, etiqueta = "Costo"): number {
 export function depInicial(f: FormData): { dep_inicial: number | null; dep_inicial_hasta: string | null } {
   const v = crudo(f, "dep_inicial"), hasta = crudo(f, "dep_inicial_hasta");
   const cent = v ? parsearMonto(v) : 0;
-  if (cent === null || cent < 0) throw new Invalida("Ya depreciado: escribe un importe con hasta 2 decimales, o déjalo vacío.", "dep_inicial");
+  if (cent === null || cent < 0) throw new Invalida("Ya depreciado: escribe un importe con hasta 2 decimales (por ejemplo 1234 o 1.234,00), o déjalo vacío.", "dep_inicial");
   if (hasta && !fechaReal(hasta)) throw new Invalida("Depreciado hasta: escribe una fecha válida.", "dep_inicial_hasta");
   if (cent > 0 && !hasta) throw new Invalida("Depreciado hasta: indica el último mes ya depreciado.", "dep_inicial_hasta");
   return { dep_inicial: cent > 0 ? cent / 100 : null, dep_inicial_hasta: hasta || null };
@@ -43,7 +43,7 @@ export function datosCalculo(f: FormData, compra: string, total: number) {
   // Puede ser futura: un bien comprado que todavía no se usa.
   if (uso && (!fechaReal(uso) || uso < compra)) throw new Invalida("Disponible desde: no puede ser anterior a la fecha de compra.", "en_uso_desde");
   const cent = r ? parsearMonto(r) : 0;
-  if (cent === null || cent < 0 || cent > Math.round(total * 100)) throw new Invalida("Valor residual: un importe entre 0 y el costo, con hasta 2 decimales, o vacío.", "valor_residual");
+  if (cent === null || cent < 0 || cent > Math.round(total * 100)) throw new Invalida("Valor residual: un importe entre 0 y el costo, con hasta 2 decimales (por ejemplo 1234 o 1.234,00), o vacío.", "valor_residual");
   return { en_uso_desde: uso || null, valor_residual: cent / 100, vida_util_anios: vidaUtil(f, "vida_util_anios"), motivo: texto(f, "motivo", "Motivo del cambio", 200, false) };
 }
 

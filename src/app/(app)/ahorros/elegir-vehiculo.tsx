@@ -40,7 +40,7 @@ export function ElegirVehiculo({ etiqueta = "Vehículo que ahorra", correccion, 
       <CajaBusqueda ref={ref} etiqueta={etiqueta} placeholder="Placa, nombre, documento o código" ocupado={ocupado} errorId={errorId}
         alElegir={(x) => void elegir(x)}
         alEditar={() => { void ultimo(async () => null); setAviso(null); alElegir(null); }} />
-      <p className={aviso?.error ? "err" : "hint"} role="status">{aviso?.texto ?? elegido ?? "Elige el vehículo de la lista."}</p>
+      <p className={aviso?.error ? "err" : "hint"} role="status">{aviso?.texto ?? elegido ?? (errorId ? "" : "Elige el vehículo de la lista.")}{/* con error, lo dice el aviso del formulario */}</p>
     </>
   );
 }

@@ -2,14 +2,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { atajosInforme, consulta, paginas, POR_PAGINA, type Codigo, type Entrada } from "@/lib/informes";
 import { formatearFecha } from "@/lib/buscar";
+import { ahoraEmision, textoEmision } from "@/lib/libros";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
 import { Icono } from "@/components/icono";
+import { mensajeDeError } from "@/lib/errores";
 
 export function fallaDeInforme(error: { code?: string; message: string }, funcion: string): string {
   if (error.code === "42501") redirect("/sin-acceso");
   if (error.code?.startsWith("PGRST30")) redirect("/entrar");
-  if (error.code === "P0001") return error.message;
+  if (error.code === "P0001") return mensajeDeError(error).mensaje;
   console.error(`${funcion}: ${error.code ?? ""} ${error.message}`);
   return "No se pudo cargar el reporte. Intenta de nuevo; si sigue igual, avisa a soporte.";
 }
@@ -85,7 +87,7 @@ export function MarcoInforme({ titulo, ruta, volver, volverA, clave, entrada: e,
             </div>
           </header>
           {children}
-          <footer className="rep-pie">{anuladas ? `${anuladas} ${anuladas === 1 ? "línea anulada: se muestra tachada y no suma" : "líneas anuladas: se muestran tachadas y no suman"}. ` : ""}Emitido por {usuario}</footer>
+          <footer className="rep-pie">{anuladas ? `${anuladas} ${anuladas === 1 ? "línea anulada: se muestra tachada y no suma" : "líneas anuladas: se muestran tachadas y no suman"}. ` : ""}{textoEmision(ahoraEmision(), usuario)}</footer>
         </article>
       )}
     </section>

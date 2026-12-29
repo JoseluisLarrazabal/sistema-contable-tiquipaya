@@ -108,13 +108,18 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>
-        {!aux && <><Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
+      </div>
+      {/* Primero lo de cada día (arqueo y cierre), después lo demás. */}
+      <nav className="cfg-acciones caja-acciones" aria-label="Acciones de caja">
+        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={soloMira(rol) ? "btn" : "btn btn-primary"}>{soloMira(rol) ? "Arqueos" : "Hacer arqueo"}</Link>
+        {!aux && <>
+        <Link href="/caja/cierre" className="btn">Cierre del día</Link>
+        <Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
         <Link href="/caja/banco" className="btn">Banco</Link>
         <Link href="/caja/contingencia" className="btn">Contingencia</Link>
         <Link href="/caja/correcciones" className="btn">Correcciones</Link>
-        <Link href="/caja/cierre" className="btn">Cierre del día</Link></>}
-        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={soloMira(rol) ? "btn" : "btn btn-primary"}>{soloMira(rol) ? "Arqueos" : "Hacer arqueo"}</Link>
-      </div>
+        </>}
+      </nav>
 
       {!periodo.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{periodo.mensaje} Se muestra hoy.</p>}
       {errCajas ? (
@@ -194,7 +199,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
               {errMovs && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron cargar los movimientos. Intenta de nuevo.</p>}
               {filas.length >= TOPE && <p className="hint-alerta" role="status">La lista está incompleta: solo salen los primeros {TOPE} movimientos. Acorta las fechas para verlos todos; los totales de arriba sí están completos.</p>}
               {!errMovs && <div className="recent" tabIndex={0} role="region" aria-label="Movimientos de la caja">
-                <table className="tbl" aria-labelledby="movs">
+                <table className="tbl tbl-envuelve apilada" aria-labelledby="movs">
                   <thead>
                     <tr>{rango && <th scope="col">Fecha</th>}{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th>{!mira && <th scope="col"><span className="sr">Anular</span></th>}</tr>
                   </thead>
@@ -202,19 +207,19 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                     {filas.length === 0 && <tr><td className="vacio" colSpan={columnas}>Sin movimientos en {rango ? "estas fechas" : "esta fecha"}.</td></tr>}
                     {filas.map((m) => (
                       <tr key={m.operacion_id} className={m.anulada ? "void" : undefined}>
-                        {rango && <td className="num">{formatearFecha(m.fecha!)}</td>}
-                        <td className="num">{m.hora}</td>
-                        <td className="num">
+                        {rango && <td className="num" data-rotulo="Fecha">{formatearFecha(m.fecha!)}</td>}
+                        <td className="num" data-rotulo="Hora">{m.hora}</td>
+                        <td className="num" data-rotulo="Recibo">
                           {aux ? m.recibo : <Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.recibo}</Link>}
                           {m.anulada && <span className="tag-void">Anulada</span>}
                           {m.es_anulacion && <span className="tag-void">Anula {m.anula}</span>}
                         </td>
-                        <td className="cut">{m.concepto}{m.contraparte ? ` · ${m.contraparte}` : ""}</td>
-                        <td className="num">{m.placa ? formatearPlaca(m.placa) : ""}</td>
-                        <td className="cut">{m.titular}</td>
-                        <td className="num">{m.entrada == null ? <><span aria-hidden="true">—</span><span className="sr">sin entrada</span></> : celda(m.entrada)}</td>
-                        <td className="num">{m.salida == null ? <><span aria-hidden="true">—</span><span className="sr">sin salida</span></> : celda(m.salida)}</td>
-                        <td className="cut">{m.usuario}</td>
+                        <td data-rotulo="Concepto">{m.concepto}{m.contraparte ? ` · ${m.contraparte}` : ""}</td>
+                        <td className="num" data-rotulo="Placa">{m.placa ? formatearPlaca(m.placa) : ""}</td>
+                        <td data-rotulo="Titular">{m.titular}</td>
+                        <td className="num" data-rotulo="Entrada">{m.entrada == null ? <><span aria-hidden="true">—</span><span className="sr">sin entrada</span></> : celda(m.entrada)}</td>
+                        <td className="num" data-rotulo="Salida">{m.salida == null ? <><span aria-hidden="true">—</span><span className="sr">sin salida</span></> : celda(m.salida)}</td>
+                        <td data-rotulo="Usuario">{m.usuario}</td>
                         {!mira && <td>{!m.anulada && !m.es_anulacion && <AnularMovimiento operacion={m.operacion_id} recibo={m.recibo} />}</td>}
                       </tr>
                     ))}

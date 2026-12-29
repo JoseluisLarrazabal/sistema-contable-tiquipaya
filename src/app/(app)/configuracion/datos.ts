@@ -1,3 +1,4 @@
+import { sinInternos } from "@/lib/errores";
 import type { Feriado } from "@/lib/feriados";
 import { NO_COBRA, type Cobra } from "@/lib/menu";
 import { leerTodas } from "@/lib/cobro-envio";
@@ -27,7 +28,7 @@ function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
 
 export async function estado(): Promise<Item[]> {
   const sb = await crearCliente();
-  return ok(await sb.rpc("estado_configuracion")) as Item[];
+  return (ok(await sb.rpc("estado_configuracion")) as Item[]).map((i) => ({ ...i, titulo: sinInternos(i.titulo), detalle: sinInternos(i.detalle ?? "") }));
 }
 export async function imprimeHoja(): Promise<boolean> {
   return (ok(await (await crearCliente()).from("v_ajustes").select("imprimir_hoja_ruta")) as { imprimir_hoja_ruta: boolean }[])[0]?.imprimir_hoja_ruta ?? true;

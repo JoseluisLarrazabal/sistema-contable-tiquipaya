@@ -6,7 +6,7 @@ import { AVISO_PARCIAL_MAYOR, avisosDescuadre, contrarioMayor, datosHoja, FIRMAS
   type ClaveLibro, type Diario, type Mayor, type NumeroAsiento, type Pendientes, type Subcuentas, type Sumas, type Vista } from "./libros.ts";
 import { dinero } from "./reportes.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
-import { armarArbol, avisosPlan, conPuntos, NIVELES_PLAN, type PlanArbol } from "./plan-arbol.ts";
+import { armarArbol, avisosPlan, conPuntos, NIVELES_PLAN, type PlanArbol, resta } from "./plan-arbol.ts";
 
 // Todos los colores de los Excel de los libros salen de aquí; en pantalla y papel, del bloque --lib-* de globals.css.
 export const COLORES = { oscuro: "#171714", sobreOscuro: "#FFFFFF", acento: "#F5B800", tenue: "#FFF0B8", gris: "#E6E6E0", linea: "#C8C8BF" };
@@ -202,8 +202,8 @@ export function hojaPlan(d: PlanArbol, org: string, emision: string, apagadas: b
     const e = relleno ? { backgroundColor: relleno } : {};
     const nombre = `${"  ".repeat(c.nivel - 1)}${c.nivel === 1 ? c.nombre.toUpperCase() : c.nombre}`;
     filas.push([{ ...texto(conPuntos(c.codigo), !c.imputable), ...e }, { ...texto(nombre, !c.imputable), ...e }, { ...texto(NIVELES_PLAN[c.nivel - 1]), ...e },
-      { ...num(cero(c.saldo), undefined, !c.imputable), ...e }, { ...texto(c.usos ?? ""), wrap: true, ...e }, { ...texto(c.activa ? "" : "Apagada"), ...e }]);
+      { ...num(cero(resta(c) ? -c.saldo : c.saldo), undefined, !c.imputable), ...e }, { ...texto(c.usos ?? ""), wrap: true, ...e }, { ...texto([!c.activa && "Apagada", c.saldo < 0 && "Saldo contrario"].filter(Boolean).join(" · ")), wrap: true, ...e }]);
   }
-  filas.push([], [texto("Un saldo con signo menos es contrario a la naturaleza de la cuenta.")]);
-  return { nombre: "Plan de cuentas", filas, anchos: [14, 52, 12, 16, 48, 10], horizontal: true };
+  filas.push([], [texto("Un saldo con signo menos resta en su grupo, como la depreciación acumulada. «Saldo contrario»: está en el lado opuesto al normal de la cuenta.")]);
+  return { nombre: "Plan de cuentas", filas, anchos: [14, 52, 12, 16, 48, 16], horizontal: true };
 }

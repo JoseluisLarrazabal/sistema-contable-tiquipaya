@@ -5,6 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
+import { nombreMes } from "@/lib/fechas";
 import { escribe, type Rol } from "@/lib/menu";
 import { cambiarMes, releerCierre } from "./acciones";
 import type { Cierre, EstadoMes, Mes } from "./datos";
@@ -13,10 +14,6 @@ const ESTADOS: Record<EstadoMes, { texto: string; clase: string }> = {
   abierto: { texto: "Abierto", clase: "etq etq-ok" },
   en_revision: { texto: "En revisión", clase: "etq etq-aviso" },
   cerrado: { texto: "Cerrado", clase: "etq" },
-};
-const nombreMes = (iso: string) => {
-  const t = new Date(`${iso}T12:00:00Z`).toLocaleDateString("es-BO", { month: "long", year: "numeric", timeZone: "UTC" });
-  return t.charAt(0).toUpperCase() + t.slice(1);
 };
 type Cambio = { mes: Mes; a: EstadoMes; boton: string; titulo: string };
 const cambioDe = (mes: Mes, a: EstadoMes): Cambio => {

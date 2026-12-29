@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { columnas, conQueHacer, haberTexto, hojaPlanilla, importeDe, mesesPlanilla, mesTexto, novedades, opcionesDeuda, tituloPlanilla, totalesPlanilla, type ResultadoLinea, boletaDensa } from "./planilla.ts";
 import { tiempoServicio } from "./finiquito.ts";
+import { mensajeDeError } from "./errores.ts";
 
 const linea = (o: Partial<ResultadoLinea>): ResultadoLinea => ({ nombre: "Ana Prueba", documento: "1", cargo: "Auxiliar", ingreso: "2026-01-01", retiro: null, haber_basico: 3000, dias: 30, haber: 3000, conceptos: [], ganado: 3000, descuentos: 0, liquido: 3000, ...o });
 const r = [
@@ -60,6 +61,9 @@ test("conQueHacer: el periodo que no está abierto dice qué hacer; lo demás qu
   assert.equal(conQueHacer("el periodo de la fecha 31/01/2027 está cerrado"), "El mes de la fecha 31/01/2027 está cerrado. Reábrelo en Contabilidad, Cierre de mes, y repite.");
   assert.match(conQueHacer("el periodo de la fecha 31/01/2027 está en revisión"), /Vuelve a abrirlo en Contabilidad/);
   assert.equal(conQueHacer("Otra cosa."), "Otra cosa.");
+  // Como llega de verdad: con la mayúscula y el punto que pone mensajeDeError.
+  assert.equal(conQueHacer(mensajeDeError({ code: "P0001", message: "el periodo de la fecha 2027-01-31 está cerrado" }).mensaje),
+    "El mes de la fecha 31/01/2027 está cerrado. Reábrelo en Contabilidad, Cierre de mes, y repite.");
 });
 
 test("boleta con letra chica: cuentan los renglones y las líneas del encabezado", () => {

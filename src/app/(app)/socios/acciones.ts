@@ -1,6 +1,6 @@
 "use server";
 
-import { crearAccion, type Resultado } from "@/lib/accion";
+import { crearAccion, pregunta } from "@/lib/accion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aBs, parsearMonto } from "@/lib/dinero";
 import { entero, fecha, Invalida, maxDesdeDerecho, modalidad, nombreRaro, numeroMovil, placa, placaRara, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
@@ -9,8 +9,6 @@ const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
 const motivo = (f: FormData, obligatorio = false) => texto(f, "motivo", "Motivo", 200, obligatorio);
 
-// Pregunta antes de guardar: null cuando la persona ya dijo que sí.
-const pregunta = (f: FormData, confirmar: string, si: string): Resultado | null => (f.get("confirmar") === "si" ? null : { ok: "", confirmar, si });
 const preguntaPlaca = (f: FormData, v: string) =>
   placaRara(v) ? pregunta(f, `La placa «${v.toUpperCase()}» no tiene la forma de siempre (3 o 4 números y 3 letras). Revísala.`, "Sí, la placa está bien: guardar") : null;
 const juntar = (v: string) => v.replace(/\s+/g, " ").trim();
@@ -86,7 +84,7 @@ export const registrarVehiculo = accion(async (f, rpc) => {
   // El ahorro habitual se comprueba antes de registrar: si no vale, no se crea nada.
   const escrito = String(f.get("ahorro") ?? "").trim();
   const ahorro = escrito ? parsearMonto(escrito) : null;
-  if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10 o 10,50, desde 0,10, o déjalo vacío. No se registró el vehículo.", "ahorro");
+  if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10, 10,50 o 1.234,00, desde 0,10, o déjalo vacío. No se registró el vehículo.", "ahorro");
   const derecho = f.get("derecho") === "on"
     ? { p_motivo: texto(f, "derecho_motivo", "Carta o solicitud", 200, true), p_derecho_desde: fecha(f, "derecho_desde", maxDesdeDerecho()) }
     : null;

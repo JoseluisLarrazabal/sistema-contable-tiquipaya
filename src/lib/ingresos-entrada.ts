@@ -41,7 +41,7 @@ export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
   const cant = s(e.cantidad).trim();
   if (!/^\d{1,3}$/.test(cant) || Number(cant) < 1) return mal("cantidad", "La cantidad es un número entero de 1 a 999.");
   const importe = parsearMonto(s(e.importe));
-  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 120 o 120,50.");
+  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 120, 120,50 o 1.234,00.");
   if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10: el recibo no podría escribirlo en letras.");
   if (importe > MAX_IMPORTE) return mal("importe", "El importe no puede pasar de 999.999,99: el recibo no podría escribirlo en letras.");
   const vehiculo = s(e.vehiculo).trim();

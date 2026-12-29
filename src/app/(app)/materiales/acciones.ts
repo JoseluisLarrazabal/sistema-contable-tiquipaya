@@ -65,7 +65,7 @@ const alta = crearAccion("materiales", "/materiales", "CON")(async (f, rpc) => {
   if (!/^[A-Z0-9_-]{1,20}$/.test(codigo)) throw new Invalida("El código admite hasta 20 letras, números, guion o guion bajo.", "codigo");
   if (!v("nombre")) throw new Invalida("Escribe el nombre del artículo.", "nombre");
   const precio = parsearMonto(v("precio"));
-  if (precio === null || precio < 10) throw new Invalida("Escribe el precio de venta en Bs, como 35 o 35,50.", "precio");
+  if (precio === null || precio < 10) throw new Invalida("Escribe el precio de venta en Bs, como 35, 35,50 o 1.234,00.", "precio");
   for (const c of ["cuenta_inventario", "cuenta_venta", "cuenta_costo"]) if (!v(c)) throw new Invalida("Elige la cuenta de la lista.", c);
   const min = leerMinimo(f);
   await rpc("crear_articulo", {

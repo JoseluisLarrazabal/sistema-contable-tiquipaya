@@ -51,39 +51,35 @@ async function Activos() {
         El asiento de la compra se hace aparte y aquí se anota su número. La depreciación y la baja sí hacen su asiento, cuando se registran. {cats.length === 0 && "Antes de registrar un activo, define las categorías en «Categorías y vida útil»."}
       </p>
       <div className="recent" role="region" aria-label="Activos" tabIndex={0}>
-        <table className="tbl cta-tabla">
+        <table className="tbl cta-tabla tbl-envuelve apilada">
           <thead>
             <tr>
               <th scope="col">Código</th>
-              <th scope="col">Activo</th>
-              <th scope="col">Categoría</th>
+              <th scope="col">Activo y categoría</th>
               <th scope="col">Compra</th>
               <th scope="col" className="num">Costo Bs</th>
               <th scope="col" className="num">Depreciado Bs</th>
               <th scope="col" className="num">Valor neto Bs</th>
-              <th scope="col">Ubicación</th>
-              <th scope="col">Responsable</th>
+              <th scope="col">Ubicación y responsable</th>
               <th scope="col">Estado</th>
               <th scope="col" className="num">Asiento</th>
             </tr>
           </thead>
           <tbody>
             {filas.length === 0 && (
-              <tr><td colSpan={11} className="vacio">Todavía no hay activos registrados.{actua && " El primero se da de alta con «Nuevo activo»."}</td></tr>
+              <tr><td colSpan={9} className="vacio">Todavía no hay activos registrados.{actua && " El primero se da de alta con «Nuevo activo»."}</td></tr>
             )}
             {filas.map((f) => (
               <tr key={f.id}>
-                <td><Link href={`/contabilidad/activos/${f.id}`}>{f.codigo}</Link></td>
-                <td>{f.nombre}{f.estado === "baja" && <span className="tag-void">Baja</span>}</td>
-                <td>{f.categoria_nombre}</td>
-                <td>{formatearFecha(f.fecha_compra)}</td>
-                <td className="num">{formatearMonto(valores(f).costo)}</td>
-                <td className="num">{bs(f.acumulada)}</td>
-                <td className="num">{f.estado === "baja" ? "—" : formatearMonto(valores(f).neto)}</td>
-                <td>{f.ubicacion ?? "—"}</td>
-                <td>{f.responsable ?? "—"}</td>
-                <td>{ESTADOS[f.estado]}</td>
-                <td className="num">{asientoDe(f)}</td>
+                <td className="nw" data-rotulo="Código"><Link href={`/contabilidad/activos/${f.id}`}>{f.codigo}</Link></td>
+                <td data-rotulo="Activo">{f.nombre}{f.estado === "baja" && <span className="tag-void">Baja</span>}<span className="hint">{f.categoria_nombre}</span></td>
+                <td className="nw" data-rotulo="Compra">{formatearFecha(f.fecha_compra)}</td>
+                <td className="num" data-rotulo="Costo Bs">{formatearMonto(valores(f).costo)}</td>
+                <td className="num" data-rotulo="Depreciado Bs">{bs(f.acumulada)}</td>
+                <td className="num" data-rotulo="Valor neto Bs">{f.estado === "baja" ? "—" : formatearMonto(valores(f).neto)}</td>
+                <td data-rotulo="Ubicación">{f.ubicacion ?? "—"}{f.responsable && <span className="hint">{f.responsable}</span>}</td>
+                <td data-rotulo="Estado">{ESTADOS[f.estado]}</td>
+                <td className="num" data-rotulo="Asiento">{asientoDe(f)}</td>
               </tr>
             ))}
           </tbody>

@@ -8,10 +8,12 @@ test("parsearMonto acepta coma o punto y 0 a 2 decimales", () => {
   assert.equal(parsearMonto("12.50"), 1250);
   assert.equal(parsearMonto(" 0,05 "), 5);
   assert.equal(parsearMonto("10."), null);
+  assert.equal(parsearMonto("1.234,56"), 123456); // miles bien agrupados con coma decimal
+  assert.equal(parsearMonto("1.234.567,8"), 123456780);
 });
 
 test("parsearMonto rechaza basura", () => {
-  for (const x of ["", "  ", "abc", "-5", "1e3", "1,234,50", "1.234,50", "12,345", ",5", "1 2", "Bs 5", "NaN", "10,"]) assert.equal(parsearMonto(x), null, x);
+  for (const x of ["", "  ", "abc", "-5", "1e3", "1,234,50", "1.234", "12,34.50", "0.123,50", "12.34,50", "1.234.56", "12,345", ",5", "1 2", "Bs 5", "NaN", "10,"]) assert.equal(parsearMonto(x), null, x);
 });
 
 test("formatearBs usa coma decimal y punto de miles", () => {

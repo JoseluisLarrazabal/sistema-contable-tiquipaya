@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agruparReglas, cobradoresDe, cuentaProgramada, problemaDeCuenta, rolesDeCobradores, diferencia, precioEn, reglaEn, exigirReparto, faltas, leerReparto, reglaVigente, traducir, USOS, type Concepto, type LineaRegla } from "./conceptos.ts";
 import { Invalida } from "./socios-entrada.ts";
+import { mensajeDeError } from "./errores.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 const k = (o: Partial<Concepto> = {}): Concepto => ({
@@ -21,6 +22,13 @@ test("faltas: cuenta, precio y reparto que no suma", () => {
   assert.deepEqual(faltas(k({ importe_libre: true, precio_vigente: null }), regla(null)), []);
   assert.deepEqual(faltas(k(), regla([{ fondo: "A", importe: 50 }, { fondo: "B", importe: 40 }])), []);
   assert.deepEqual(faltas(k(), regla([{ fondo: "A", importe: 50 }, { fondo: "B", importe: 39.9 }])), ["un reparto que sume el precio"]);
+});
+
+test("un traspaso con su regla de salida está listo, como lo ve Configuración", () => {
+  const salida = agruparReglas([l({ sentido: "salida" })]);
+  const c = k({ naturaleza: "traspaso", importe_libre: true, precio_vigente: null });
+  assert.deepEqual(faltas(c, reglaVigente(salida, c.naturaleza)), []);
+  assert.deepEqual(faltas(c, reglaVigente(agruparReglas([l({})]), c.naturaleza)), ["la cuenta contable"]);
 });
 
 test("reglaVigente: el sentido sale de la naturaleza y la de moneda propia gana", () => {
@@ -127,10 +135,12 @@ test("traducir: el error del trigger de usos, persona, dólares y confirmación 
   assert.equal(uso.message, "Este concepto tiene un uso asignado: quítalo primero en el bloque Uso.");
   assert.equal(uso.campo, undefined);
   assert.equal(t("la cuenta 21 exige persona en cada asiento: activa «x»").campo, "cuenta");
+  assert.equal(traducir(new Invalida(mensajeDeError({ code: "P0001", message: "la cuenta 21 de este concepto exige persona: no se puede quitar" }).mensaje), "x").campo, "exige_persona");
   assert.equal(t("la cuenta 21 de este concepto exige persona: no se puede quitar").campo, "exige_persona");
   assert.equal(t("la cuenta 45 es en dólares y el concepto HOJA cobra un precio en Bs").campo, "cuenta");
   assert.equal(t("la cuenta 45 de este concepto es en dólares y un concepto con precio cobra en Bs").campo, "cobro");
-  const c = t("desde el 2028-01-31 ya hay programada la cuenta 42: ese día vuelve");
+  // Las acciones pasan a traducir() lo que ya salió de mensajeDeError, no el texto crudo de la base.
+  const c = t(mensajeDeError({ code: "P0001", message: "desde el 2028-01-31 ya hay programada la cuenta 42: ese día vuelve" }).mensaje);
   assert.equal(c.campo, "confirmo");
   assert.match(c.message, /Marca «Confirmo guardar así»: desde el 31\/01\/2028 ya está programada la cuenta 42/);
   assert.equal(t("la regla de HOJA reparte distinto en cada línea: x").campo, "precio");

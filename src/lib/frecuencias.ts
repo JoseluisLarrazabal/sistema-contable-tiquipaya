@@ -69,3 +69,33 @@ export function totales(filas: VehiculoFrecuencia[]) {
     aniosPagados: pagadas.filter((p) => p.anual).length,
   };
 }
+
+// Lunes de la semana del 1 de enero.
+// shortcut: igual que app.inicio_gestion sin calendario propio (gestion_hojas, que ninguna pantalla configura); si se usa, que el reporte devuelva el inicio.
+export function inicioGestion(gestion: number): string {
+  const d = new Date(Date.UTC(gestion, 0, 1));
+  d.setUTCDate(1 - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+// El inicio de la gestión en curso: es la del domingo de esta semana (la que contiene el 1 de enero ya es del año nuevo).
+export function inicioEnCurso(hoy: string): string {
+  const d = new Date(`${hoy}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 6 - ((d.getUTCDay() + 6) % 7));
+  return inicioGestion(d.getUTCFullYear());
+}
+
+// Lo que hay de gestiones anteriores en el reporte completo, por vehículos. «Por revisar» (o sin datos) no es deber: se cuenta aparte.
+export function avisoAnteriores(d: ReporteFrecuencias): string | null {
+  const antes = (x: { gestion: number }) => x.gestion < d.gestion;
+  const deben = d.vehiculos.filter((v) => v.debe.some(antes) || v.nivelar?.some(antes));
+  const revisar = d.vehiculos.filter((v) => !deben.includes(v) && v.revisar.some(antes)).length;
+  const pagaron = d.vehiculos.filter((v) => v.pagadas.some(antes)).length;
+  const de = (n: number, uno: string, varios: string) => (n ? [`${n} ${n === 1 ? `vehículo ${uno}` : `vehículos ${varios}`}`] : []);
+  const partes = [
+    ...de(deben.length, "debe", "deben"),
+    ...de(revisar, "está por revisar o sin datos", "están por revisar o sin datos"),
+    ...de(pagaron, "tiene pagos", "tienen pagos"),
+  ];
+  return partes.length ? `Solo la gestión en curso: no incluye gestiones anteriores, donde ${partes.join("; ")}.` : null;
+}

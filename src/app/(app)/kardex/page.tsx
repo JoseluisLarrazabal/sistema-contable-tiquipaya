@@ -20,6 +20,7 @@ import { Pendientes } from "../cobrar/frecuencias/pendientes";
 import { Buscador } from "./buscador";
 import { leerKardex } from "./datos";
 import { HojaCanaston, HojaCuota, HojaKardex, HojaSemanas } from "./hojas";
+import { mensajeDeError } from "@/lib/errores";
 
 export const metadata = { title: "Kardex" };
 
@@ -68,7 +69,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
     if (lectura.codigo === "42501") redirect("/sin-acceso");
     if (lectura.codigo?.startsWith("PGRST30")) redirect("/entrar");
     // P0001 y P0002 traen un mensaje escrito para la contadora.
-    if (lectura.codigo === "P0001" || lectura.codigo === "P0002") error = `${lectura.mensaje.charAt(0).toUpperCase()}${lectura.mensaje.slice(1)}.`;
+    if (lectura.codigo === "P0001" || lectura.codigo === "P0002") error = mensajeDeError({ code: lectura.codigo, message: lectura.mensaje }).mensaje;
     else {
       console.error(`kardex ${e.vista}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
       error = "No se pudo cargar la consulta. Intenta de nuevo; si sigue igual, avisa a soporte.";

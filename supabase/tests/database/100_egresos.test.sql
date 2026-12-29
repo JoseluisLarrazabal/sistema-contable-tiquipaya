@@ -1,5 +1,5 @@
 begin;
-select plan(187);
+select plan(188);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -455,9 +455,10 @@ select lives_ok($$select pg_temp.flush()$$, 'las verificaciones diferidas de tod
 -- ============================================================ CTB-12: la glosa del asiento
 select is((select count(*)::int from app.asiento a join app.operacion o on o.id = a.operacion_id join app.operacion_detalle d on d.operacion_id = o.id
   where o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and o.serie = 'EG' and o.revierte_a is null
-    and not (a.glosa like 'Por concepto de %' || regexp_replace(d.glosa, '\s+', ' ', 'g') || ', %' and a.glosa like '%, según comprobante ' || app.comprobante(o.serie, o.numero, o.fecha) || ', respaldo ' || btrim(d.respaldo, ' .') || '.')), 0,
+    and not (a.glosa like 'Por concepto de %' || regexp_replace(d.glosa, '\s+', ' ', 'g') || ', %' and a.glosa like '%, según comprobante ' || app.comprobante(o.serie, o.numero, o.fecha) || replace(', respaldo ' || btrim(d.respaldo, ' .'), ', respaldo sin respaldo', ', sin respaldo') || '.')), 0,
   'todo egreso lleva en su asiento lo que escribió la contadora, su comprobante y su respaldo');
 select ok((select count(*) from app.asiento where glosa like '%: Pago de prueba, según comprobante EG-%, respaldo Factura 123.') > 0, '... y hay egresos que lo prueban');
+select ok((select count(*) from app.asiento where glosa like '%, según comprobante EG-%, sin respaldo.') > 0, '«sin respaldo» no se dice dos veces');
 select pg_temp.con();
 select is((select public.asiento_ficha(a.id) ->> 'respaldo' from app.asiento a where a.glosa like '%: Pago de prueba, según comprobante EG-%, respaldo Factura 123.' limit 1), 'Factura 123', 'la ficha del asiento dice el respaldo');
 

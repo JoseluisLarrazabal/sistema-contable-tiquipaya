@@ -8,13 +8,13 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { escribe, type Rol } from "@/lib/menu";
-import { hoyIso as hoyContable } from "@/lib/fechas";
+import { hoyIso as hoyContable, mesesHacia, nombreMes } from "@/lib/fechas";
 import { anularAsientoManual, releerAsientos } from "./acciones";
 import type { AsientoLista } from "./datos";
 
 const bs = (n: number) => (n ? formatearMonto(aCentavos(n)) : "");
 
-export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: string; actual: string; inicial: AsientoLista[] | null; version: number }) {
+export function Lista({ rol, mes, actual, primero, inicial, version }: { rol: Rol; mes: string; actual: string; primero: string; inicial: AsientoLista[] | null; version: number }) {
   const [asientos, setAsientos] = useState(inicial);
   const [alDia, setAlDia] = useState(inicial !== null); // false = la última lectura falló
   const [anular, setAnular] = useState<Asiento | null>(null);
@@ -36,12 +36,16 @@ export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
 
-  const hoy = hoyContable();
+  // Meses con nombre en español: el selector de mes del navegador sale en su idioma.
+  const meses = mesesHacia(primero, [actual, hoyContable().slice(0, 7)].sort()[1]);
+  if (!meses.includes(mes)) meses.push(mes);
   return (
     <section aria-labelledby="asi-lista-t" className="asi-lista">
       <h2 id="asi-lista-t" className="sec">Registrados</h2>
       <Form action="/contabilidad/asientos" scroll={false} className="lib-form" aria-label="Mes de los asientos">
-        <div className="field"><label htmlFor="asi-mes">Mes</label><input id="asi-mes" name="mes" type="month" className="input" defaultValue={mes} max={[actual, hoy.slice(0, 7)].sort()[1]} required /></div>
+        <div className="field"><label htmlFor="asi-mes">Mes</label><select key={mes} id="asi-mes" name="mes" className="input" defaultValue={mes}>
+          {meses.map((x) => <option key={x} value={x}>{nombreMes(`${x}-01`)}</option>)}
+        </select></div>
         <button type="submit" className="btn">Ver</button>
       </Form>
       {!alDia && <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No se pudo leer la lista: puede estar desactualizada. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>}

@@ -1,8 +1,11 @@
 // Dinero en centavos enteros: nunca se suma ni se compara con decimales binarios.
 
-// "12", "12,5", "12.50" -> centavos. Sin separador de miles ("1.234,50" es ambiguo) ni signo. Vacío o basura -> null.
+// "12", "12,5", "12.50", "1.234,56" -> centavos. El punto de miles solo vale bien agrupado y con coma decimal
+// ("1.234" es ambiguo). Sin signo. Vacío o basura -> null.
 export function parsearMonto(texto: string): number | null {
-  const m = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(texto.trim());
+  const t = texto.trim();
+  const conMiles = /^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(t);
+  const m = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(conMiles ? t.replaceAll(".", "") : t);
   if (!m) return null;
   return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
 }
