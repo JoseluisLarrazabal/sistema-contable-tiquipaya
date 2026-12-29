@@ -27,8 +27,8 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
   const cobrar = puedeCobrar && ve.debe;
   const resumen = [
     `${t.vehiculos} ${t.vehiculos === 1 ? "vehículo" : "vehículos"}`,
-    ...(ve.debe ? [`${t.semanas} semanas sin pagar`, ...(t.anios ? [`${t.anios} ${t.anios === 1 ? "año" : "años"} de volqueta sin pagar`] : [])] : []),
-    ...(ve.pago ? [`${t.pagadas} semanas pagadas`, ...(t.aniosPagados ? [`${t.aniosPagados} ${t.aniosPagados === 1 ? "año pagado" : "años pagados"} de volqueta`] : [])] : []),
+    ...(ve.debe ? [`${t.semanas} ${t.semanas === 1 ? "semana" : "semanas"} sin pagar`, ...(t.anios ? [`${t.anios} ${t.anios === 1 ? "año" : "años"} de volqueta sin pagar`] : [])] : []),
+    ...(ve.pago ? [`${t.pagadas} ${t.pagadas === 1 ? "semana pagada" : "semanas pagadas"}`, ...(t.aniosPagados ? [`${t.aniosPagados} ${t.aniosPagados === 1 ? "año pagado" : "años pagados"} de volqueta`] : [])] : []),
   ].join(" · ");
   const vacio = delFiltro.length ? "Ningún vehículo coincide con la búsqueda."
     : filtro === "pagaron" ? "Nadie pagó semanas de esas fechas." : filtro === "deben" ? "Nadie debe semanas de esas fechas." : "No hay vehículos que paguen frecuencias.";
