@@ -190,7 +190,7 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
               </select>
               <ErrorCampo name="uso" />
               {usosPosibles.some(([, u]) => u.serie && u.serie !== c.serie) && (
-                <span className="hint cfg-alerta">{usosPosibles.filter(([, u]) => u.serie && u.serie !== c.serie).map(([, u]) => `«${u.etiqueta}» numera con la serie ${u.serie}`).join("; ")}, y este concepto usa la serie {c.serie}: cámbiala arriba.</span>
+                <span className="hint">Si le das un uso: {usosPosibles.filter(([, u]) => u.serie && u.serie !== c.serie).map(([, u]) => `«${u.etiqueta}» numera con la serie ${u.serie}`).join("; ")}. Este concepto usa la serie {c.serie}, que se cambia arriba.</span>
               )}
               <span className="hint">{c.uso ? `Hoy es el concepto de «${USOS[c.uso]?.etiqueta ?? c.uso}».` : "Si otro concepto ya tiene el uso, lo pierde."}</span>
             </div>

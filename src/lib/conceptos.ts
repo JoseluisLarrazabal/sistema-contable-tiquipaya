@@ -75,7 +75,8 @@ export function rolesDeCobradores(eleccion: string, actuales: readonly string[] 
   return actuales ? [...actuales] : [...COBRADORES.adm_con.roles];
 }
 
-export const sentidoDe = (naturaleza: string): "entrada" | "salida" => (naturaleza === "egreso" ? "salida" : "entrada");
+// El dinero que sale: egresos y traspasos (la regla de un traspaso se guarda como salida). El mismo criterio que estado_configuracion.
+export const sentidoDe = (naturaleza: string): "entrada" | "salida" => (naturaleza === "egreso" || naturaleza === "traspaso" ? "salida" : "entrada");
 
 export function agruparReglas(lineas: LineaRegla[]): Regla[] {
   const m = new Map<string, Regla>();

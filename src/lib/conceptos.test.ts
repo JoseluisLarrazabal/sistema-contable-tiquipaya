@@ -24,6 +24,13 @@ test("faltas: cuenta, precio y reparto que no suma", () => {
   assert.deepEqual(faltas(k(), regla([{ fondo: "A", importe: 50 }, { fondo: "B", importe: 39.9 }])), ["un reparto que sume el precio"]);
 });
 
+test("un traspaso con su regla de salida está listo, como lo ve Configuración", () => {
+  const salida = agruparReglas([l({ sentido: "salida" })]);
+  const c = k({ naturaleza: "traspaso", importe_libre: true, precio_vigente: null });
+  assert.deepEqual(faltas(c, reglaVigente(salida, c.naturaleza)), []);
+  assert.deepEqual(faltas(c, reglaVigente(agruparReglas([l({})]), c.naturaleza)), ["la cuenta contable"]);
+});
+
 test("reglaVigente: el sentido sale de la naturaleza y la de moneda propia gana", () => {
   const salida = agruparReglas([l({ sentido: "salida" })]);
   assert.equal(reglaVigente(salida, "ingreso_libre"), undefined);
