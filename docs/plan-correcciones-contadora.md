@@ -37,7 +37,7 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 
 **Derecho al trabajo.** Es del vehículo, no de la persona: alguien puede tener uno a 90 y otro a 60. Reemplaza a la hoja de ruta, va entero a la Bolsa Común (`4110103`), lleva serie propia y no cuenta para Canastón, nivelación ni ahorro. Quien debe no trabaja: se paga en orden.
 
-**Kardex.** En una semana sin pagar la contadora elige «Condonada» o «Sin pagar», con motivo y en la bitácora. «Pagada» sale solo de un recibo: marcarla a mano permitiría cobrar sin que entre a caja (aprobado por el CTO, 28-dic).
+**Kardex.** **Es la única condonación del sistema, y solo para hojas de ruta** (CTO, 28-dic: «no lo olvides, es la única excepción»): ni frecuencias, ni derecho al trabajo, ni deudas. En una semana de hoja de ruta sin pagar la contadora elige «Condonada» o «Sin pagar», con motivo y en la bitácora. «Pagada» sale solo de un recibo: marcarla a mano permitiría cobrar sin que entre a caja (aprobado por el CTO, 28-dic).
 
 **Cuentas y subcuentas en Contabilidad** (CTO, 28-dic). La cuenta se elige con un buscador que ofrece todas las de movimiento. La subcuenta va en su propio buscador y ofrece solo las de esa cuenta, una por socio y placa: «Socio X · placa Y». Las cuentas de movimiento apagadas se encienden al publicar.
 
