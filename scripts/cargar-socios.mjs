@@ -105,7 +105,7 @@ async function situacion() {
 }
 const plan = await situacion();
 if (plan.choques.length) console.log(`No se tocan ${plan.choques.length} que ya están en el sistema con otro valor (detalle en ${guardar("-ya-en-el-sistema.csv", [["que", "motivo"], ...plan.choques.map((c) => [c.que, c.motivo])])}).`);
-const porExentar = exenta === null ? 0 : plan.vehiculos.length + plan.reactivar.length + plan.exentos.length;
+const porExentar = exenta === null ? 0 : plan.vehiculos.length + plan.reactivar.filter((v) => v.exentar).length + plan.exentos.length;
 console.log(`Por cargar: ${plan.lineas.length} líneas, ${plan.personas.filter((p) => !p.id).length} personas, ${plan.personas.reduce((n, p) => n + p.lineas.length, 0)} afiliaciones, ${plan.vehiculos.length} vehículos, ${plan.reactivar.length} vehículos por reactivar, ${plan.bloqueos.length} bloqueos${exenta === null ? "" : ` y ${porExentar} exenciones de ${exenta}`}.`);
 if (plan.bajas.length || plan.cambian.length) console.log(`Se dan de baja ${plan.bajas.length} vehículos ya cargados, ${plan.cambian.length} cargados como radiomóvil pasan a camioneta y se cierran ${plan.desafiliar.length} afiliaciones de quienes se quedan sin vehículo en esa línea.`);
 if (datos.bajasSinFila.length) console.log(`${datos.bajasSinFila.length} placas de baja no están en la lista: van en el detalle.`);

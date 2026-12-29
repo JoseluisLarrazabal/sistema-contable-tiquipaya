@@ -350,6 +350,10 @@ test("una baja ya aplicada no se vuelve a pedir si después se reactivó", () =>
   const despues = planificar(datos, hay("2027-01-10"), EX, "2025-12-01");
   assert.deepEqual([despues.bajas, despues.desafiliar], [[], []]);
   assert.match(despues.choques.map((c) => c.motivo).join(), /después de la lista/);
+  // transferido por pantalla después de la lista: la placa no cambió, el titular sí
+  const transferido = { ...hay(EX.desde), titulares: [{ vehiculo_id: "v1", persona_id: "p1", vigente_desde: "2027-01-10", vigente_hasta: null }] };
+  const otro = planificar(datos, transferido, EX, "2025-12-01");
+  assert.deepEqual([otro.bajas, otro.desafiliar, otro.choques.length], [[], [], 1]);
 });
 
 test("una placa que hoy o después de la lista es de otro no se intenta registrar: se bloquea a la persona", () => {

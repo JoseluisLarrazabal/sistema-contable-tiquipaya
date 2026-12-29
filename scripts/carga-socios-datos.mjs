@@ -411,10 +411,10 @@ export function planificar(datos, hay, exentar, tope, corte = exentar?.desde) {
   // Un vehículo que se registra ahora a quien ya tiene bloqueada la persona nace bloqueado: se avisa.
   const quedanBloqueados = vehiculos.filter((v) => (hay.bloqueos ?? []).some((x) => !x.levantado && x.vehiculo_id === null && x.persona_id === ids.get(v.persona))).map((v) => v.placa);
   // Quien se queda sin vehículo en esa línea, y tampoco tiene otra fila de ella en la lista, deja de estar afiliado a ella. Lo demás de la persona no cambia.
-  // Una baja ya aplicada no se repite: si Contabilidad lo reactivó o le puso la placa después de la fecha de la lista, lo decide ella.
-  const placaDesde = new Map(hay.placas.filter((h) => !h.vigente_hasta).map((h) => [h.vehiculo_id, h.vigente_desde]));
-  const posterior = (v) => placaDesde.get(v.id) > corte;
-  for (const v of hay.vehiculos.filter((v) => datos.bajas.has(v.placa_actual) && posterior(v))) choque(v.placa_actual, "Está en las bajas y en el sistema se reactivó o cambió después de la lista: si ya no trabaja, darlo de baja por pantalla");
+  // Una baja ya aplicada no se repite: si Contabilidad lo reactivó, lo transfirió o le puso la placa después de la fecha de la lista, lo decide ella.
+  const cambioDespues = new Set([...hay.placas, ...hay.titulares].filter((h) => !h.vigente_hasta && h.vigente_desde > corte).map((h) => h.vehiculo_id));
+  const posterior = (v) => cambioDespues.has(v.id);
+  for (const v of hay.vehiculos.filter((v) => datos.bajas.has(v.placa_actual) && posterior(v))) choque(v.placa_actual, "Está en las bajas y en el sistema se reactivó, se transfirió o cambió de placa después de la lista: si ya no trabaja, darlo de baja por pantalla");
   const seVa = (v) => datos.bajas.has(v.placa_actual) && !posterior(v), decidida = (v) => Boolean(datos.bajas.get(v.placa_actual)), cambia = new Set(cambian.map((c) => c.id));
   const bajas = hay.vehiculos.filter(seVa);
   const codigoDe = new Map(hay.lineas.map((l) => [l.id, l.codigo]));
