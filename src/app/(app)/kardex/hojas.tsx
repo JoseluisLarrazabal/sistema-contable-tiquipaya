@@ -65,7 +65,10 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
   const u = unidadDe(k.cobra);
   const r = k.resumen;
   const perdonadas = gruposCondonados(k.semanas);
-  const anuladas = k.semanas.flatMap((s) => s.anuladas.map((x) => ({ semana: s.semana, x })));
+  const anuladas = [
+    ...k.nivelaciones.filter((x) => x.anulada).map((x) => ({ de: `la nivelación de ${x.cantidad} ${u}`, x })),
+    ...k.semanas.flatMap((s) => s.anuladas.map((x) => ({ de: `la semana ${s.semana}`, x }))),
+  ];
   return (
     <article className="rep-hoja rep-v kdx-carta" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
       <Cabecera c={c} titulo={`Kardex de ${que} · gestión ${k.gestion}`} lineas={[
@@ -100,20 +103,20 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
           {/* En papel las anuladas van en un párrafo, no en dos filas cada una: el kardex tiene que entrar en una hoja. */}
           {anuladas.length > 0 && (
             <div className="kdx-papel">
-              <p className="kdx-niv"><b>Anuladas</b> (no cuentan): {anuladas.map(({ semana, x }) => `${x.recibo} de la semana ${semana}. ${textoAnulacion(x)}`).join(" · ")}</p>
+              <p className="kdx-niv"><b>Anuladas</b> (no cuentan): {anuladas.map(({ de, x }) => `${x.recibo}, de ${de}. ${textoAnulacion(x)}`).join(" · ")}</p>
             </div>
           )}
         </>
       )}
       {k.nivelaciones.length > 0 && (
-        <table className="rep-tbl kdx-niveladas">
+        <table className={`rep-tbl kdx-niveladas${k.nivelaciones.every((x) => x.anulada) ? " kdx-anu" : ""}`}>
           <caption>Nivelaciones de la gestión {k.gestion}</caption>
           <thead><tr><th scope="col" className="num">{hoja ? "Hojas" : "Semanas"}</th><EncCobrado /><th scope="col" className="num">Importe Bs</th></tr></thead>
           <tbody>
             {k.nivelaciones.map((x) => (
               <Fragment key={`${x.fecha} ${x.recibo}`}>
-                <tr className={x.anulada ? "void" : undefined}><td className="num">{x.cantidad}</td><Cobrado x={x} /><td className="num">{dinero(x.importe)}</td></tr>
-                {x.anulada && <tr className="void"><td /><td colSpan={5}>{textoAnulacion(x)}</td></tr>}
+                <tr className={x.anulada ? "void kdx-anu" : undefined}><td className="num">{x.cantidad}</td><Cobrado x={x} /><td className="num">{dinero(x.importe)}</td></tr>
+                {x.anulada && <tr className="void kdx-anu"><td /><td colSpan={5}>{textoAnulacion(x)}</td></tr>}
               </Fragment>
             ))}
           </tbody>

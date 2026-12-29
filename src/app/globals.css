@@ -1204,13 +1204,14 @@ h3.arq-cap { padding-inline: 0; }
 /* El kardex de un vehículo, con sus 52 semanas, entra en una hoja carta vertical (letra de 7,5 pt como mínimo). */
 @page kdx { size: letter portrait; margin: 9mm 12mm 10mm; }
 @media print {
-  .kdx .rep-hoja.kdx-carta { page: kdx; line-height: 1.15; }
+  .kdx .rep-hoja.kdx-carta { page: kdx; line-height: 1.1; }
   .kdx-carta .rep-cab { padding-bottom: 3pt; margin-bottom: 4pt; }
   .kdx-carta .rep-titulo { font-size: 12pt; }
   .kdx-carta :is(.rep-org, .rep-periodo) { font-size: 8pt; margin: 0; }
   .kdx-carta :is(.kdx-resumen, .kdx-niv, caption) { font-size: 8pt; margin-bottom: 3pt; }
   .kdx-carta .kdx-niv { padding: 2pt 6pt; }
-  .kdx-carta .kdx-cond p { display: inline; }
+  .kdx-carta .kdx-niv p { display: inline; }
+  .kdx-carta .kdx-niv p + p::before { content: " "; }
   .kdx-carta .kdx-cond p + p + p::before { content: " · "; }
   .kdx-carta .kdx-anu { display: none; }
   .kdx-carta div.kdx-papel { display: block; }
