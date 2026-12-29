@@ -6,7 +6,10 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { formatearPlaca, formatearFecha } from "@/lib/buscar";
-import { rutaRecibo } from "@/lib/libros";
+import { rutaCajaDia } from "@/lib/dia";
+import { LIBROS, rutaRecibo } from "@/lib/libros";
+import { hoyIso } from "@/lib/fechas";
+import { validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { AnularMovimiento } from "@/components/anular-movimiento";
 import { FechaTexto } from "@/components/fecha-texto";
@@ -17,12 +20,13 @@ export const metadata = { title: "Cajas y arqueo" };
 type Caja = { caja_id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD";
   saldo_inicial: number | string; entradas: number | string; salidas: number | string; anulaciones_previas: number | string; saldo_final: number | string };
 type Mov = { operacion_id: string; hora: string; recibo: string; concepto: string | null; placa: string | null; titular: string | null; contraparte: string | null;
-  entrada: number | string | null; salida: number | string | null; usuario: string | null; anulada: boolean; es_anulacion: boolean; anula: string | null };
+  entrada: number | string | null; salida: number | string | null; usuario: string | null; anulada: boolean; es_anulacion: boolean; anula: string | null; fecha?: string };
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+// max_rows de PostgREST: una lista más larga llega cortada sin avisar.
+const TOPE = 1000;
+
 const monto = (v: number | string, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(aCentavos(Number(v)))}`;
 const celda = (v: number | string | null) => (v == null ? "" : formatearMonto(aCentavos(Number(v))));
-const fechaReal = (f: string) => FECHA.test(f) && new Date(`${f}T00:00:00Z`).toISOString().slice(0, 10) === f;
 // Errores de la base: sin acceso o sesión caída igual que el resto de la app; el resto se registra y se muestra genérico.
 function manejar(nombre: string, e: { code?: string; message: string } | null) {
   if (!e) return false;
@@ -47,13 +51,17 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const supabase = await crearCliente();
   // Solo para el max del input y la etiqueta «hoy»; la base decide qué es hoy (app.hoy) cuando no se pide fecha.
-  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/La_Paz" });
-  const pedida = uno(sp.fecha);
-  const valida = pedida && fechaReal(pedida) && pedida <= hoy ? pedida : undefined;
-  const fechaMala = pedida !== undefined && pedida !== "" && !valida;
-  const fecha = valida ?? hoy;
+  const hoy = hoyIso();
+  // «fecha» es el último día del rango (o el único).
+  const periodo = validarPeriodo(uno(sp.desde), uno(sp.fecha), hoy, LIBROS.diario.maxDias);
+  const { desde, hasta: fecha } = periodo.ok ? periodo : { desde: hoy, hasta: hoy };
+  const rango = desde !== fecha;
+  const pedido = periodo.ok && periodo.explicito;
+  const argumentos = pedido ? { p_fecha: fecha, ...(rango && { p_desde: desde }) } : {};
+  const rutaCaja = (id: string) => (pedido ? rutaCajaDia(fecha, id, desde) : `/caja?caja=${id}`);
+  const previas = rango ? `Anulaciones de días anteriores al ${formatearFecha(desde)}` : "Anulaciones de días anteriores";
 
-  const { data, error } = await supabase.rpc("caja_diaria", valida ? { p_fecha: valida } : {});
+  const { data, error } = await supabase.rpc("caja_diaria", argumentos);
   const errCajas = manejar("caja_diaria", error);
   const cajas = (data ?? []) as Caja[];
   // El banco va aparte y nunca se suma con el efectivo; tampoco se arquea.
@@ -73,18 +81,25 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   const nombres = new Map(usuarios.map((u) => [u.id, u.nombre ?? u.email]));
   const responsables = (codigo: string) => asignadas.filter((a) => a.codigo === codigo).flatMap((a) => nombres.get(a.user_id) ?? []).join(", ");
   const elegida = cajas.find((c) => c.caja_id === uno(sp.caja)) ?? efectivo[0] ?? cajas[0];
-  const movs = elegida ? await supabase.rpc("movimientos_caja", { p_caja: elegida.caja_id, ...(valida ? { p_fecha: valida } : {}) }) : null;
+  const movs = elegida ? await supabase.rpc("movimientos_caja", { p_caja: elegida.caja_id, ...argumentos }) : null;
   const errMovs = manejar("movimientos_caja", movs?.error ?? null);
   const filas = (movs?.data ?? []) as Mov[];
-  const etiqueta = fecha === hoy ? "hoy" : formatearFecha(fecha);
+  const etiqueta = rango ? `Del ${formatearFecha(desde)} al ${formatearFecha(fecha)}` : fecha === hoy ? "Hoy" : formatearFecha(fecha);
+  const columnas = (mira ? 8 : 9) + (rango ? 1 : 0);
 
   return (
     <section className="view" aria-labelledby="titulo">
       <div className="sec-head caja-head">
-        <h1 id="titulo" className="h1-caja">{fecha === hoy ? "Cajas de hoy" : `Cajas del ${formatearFecha(fecha)}`}</h1>
+        <h1 id="titulo" className="h1-caja">{rango ? `Cajas del ${formatearFecha(desde)} al ${formatearFecha(fecha)}` : fecha === hoy ? "Cajas de hoy" : `Cajas del ${formatearFecha(fecha)}`}</h1>
         <form method="get" className="fecha-form">
-          <label htmlFor="fecha">Fecha</label>
-          <FechaTexto id="fecha" name="fecha" className="input" defaultValue={fecha} max={hoy} required />
+          <span className="fecha-form">
+            <label htmlFor="desde">Desde (opcional)</label>
+            <FechaTexto id="desde" name="desde" className="input" defaultValue={rango ? desde : ""} max={hoy} />
+          </span>
+          <span className="fecha-form">
+            <label htmlFor="fecha">Hasta</label>
+            <FechaTexto id="fecha" name="fecha" className="input" defaultValue={fecha} max={hoy} required />
+          </span>
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>
@@ -96,7 +111,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
         <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={mira ? "btn" : "btn btn-primary"}>{mira ? "Arqueos" : "Hacer arqueo"}</Link>
       </div>
 
-      {fechaMala && <p className="err" role="alert"><Icono nombre="circle-alert" />La fecha «{pedida}» no es válida o es futura; se muestra hoy.</p>}
+      {!periodo.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{periodo.mensaje} Se muestra hoy.</p>}
       {errCajas ? (
         <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar la caja. Intenta de nuevo.</p>
       ) : cajas.length === 0 ? (
@@ -106,14 +121,14 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           <ul className="cajas" aria-label="Cajas">
             {efectivo.map((c) => (
               <li key={c.caja_id}>
-                <Link href={`/caja?${valida ? `fecha=${valida}&` : ""}caja=${c.caja_id}`} className="caja-card" aria-current={c.caja_id === elegida?.caja_id ? "true" : undefined}>
+                <Link href={rutaCaja(c.caja_id)} className="caja-card" aria-current={c.caja_id === elegida?.caja_id ? "true" : undefined}>
                   <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small>
                     {responsables(c.codigo) && <small>Responsable: {responsables(c.codigo)}</small>}</span>
                   <dl className="lines">
                     <dt>Saldo inicial</dt><dd>{monto(c.saldo_inicial, c.moneda)}</dd>
                     <dt>Entradas</dt><dd>{monto(c.entradas, c.moneda)}</dd>
                     <dt>Salidas</dt><dd>{monto(c.salidas, c.moneda)}</dd>
-                    {Number(c.anulaciones_previas) !== 0 && <><dt>Anulaciones de días anteriores</dt><dd>{monto(c.anulaciones_previas, c.moneda)}</dd></>}
+                    {Number(c.anulaciones_previas) !== 0 && <><dt>{previas}</dt><dd>{monto(c.anulaciones_previas, c.moneda)}</dd></>}
                   </dl>
                   <span className={`caja-fin${Number(c.saldo_final) < 0 ? " neg" : ""}`}><span>Saldo final</span><b className="num">{monto(c.saldo_final, c.moneda)}</b></span>
                 </Link>
@@ -137,13 +152,13 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
               <ul className="cajas" aria-label="Bancos">
                 {bancos.map((c) => (
                   <li key={c.caja_id}>
-                    <Link href={`/caja?${valida ? `fecha=${valida}&` : ""}caja=${c.caja_id}`} className="caja-card" aria-current={c.caja_id === elegida?.caja_id ? "true" : undefined}>
+                    <Link href={rutaCaja(c.caja_id)} className="caja-card" aria-current={c.caja_id === elegida?.caja_id ? "true" : undefined}>
                       <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
                       <dl className="lines">
                         <dt>Saldo inicial</dt><dd>{monto(c.saldo_inicial, c.moneda)}</dd>
                         <dt>Entradas</dt><dd>{monto(c.entradas, c.moneda)}</dd>
                         <dt>Salidas</dt><dd>{monto(c.salidas, c.moneda)}</dd>
-                        {Number(c.anulaciones_previas) !== 0 && <><dt>Anulaciones de días anteriores</dt><dd>{monto(c.anulaciones_previas, c.moneda)}</dd></>}
+                        {Number(c.anulaciones_previas) !== 0 && <><dt>{previas}</dt><dd>{monto(c.anulaciones_previas, c.moneda)}</dd></>}
                       </dl>
                       <span className={`caja-fin${Number(c.saldo_final) < 0 ? " neg" : ""}`}><span>Saldo final</span><b className="num">{monto(c.saldo_final, c.moneda)}</b></span>
                     </Link>
@@ -158,7 +173,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                     <dt>Saldo inicial</dt><dd>{monto(suma(g, "saldo_inicial"), m)}</dd>
                     <dt>Entradas</dt><dd>{monto(suma(g, "entradas"), m)}</dd>
                     <dt>Salidas</dt><dd>{monto(suma(g, "salidas"), m)}</dd>
-                    {suma(g, "anulaciones_previas") !== 0 && <><dt>Anulaciones de días anteriores</dt><dd>{monto(suma(g, "anulaciones_previas"), m)}</dd></>}
+                    {suma(g, "anulaciones_previas") !== 0 && <><dt>{previas}</dt><dd>{monto(suma(g, "anulaciones_previas"), m)}</dd></>}
                   </dl>
                 );
               })}
@@ -169,18 +184,20 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
             <>
               <div className="sec-head caja-det">
                 <h2 id="movs" className="sec">Movimientos de {elegida.nombre}</h2>
-                <span className="hint">{etiqueta === "hoy" ? "Hoy" : etiqueta} · {elegida.moneda === "USD" ? "USD" : "Bs"}</span>
+                <span className="hint">{etiqueta} · {elegida.moneda === "USD" ? "USD" : "Bs"}</span>
               </div>
               {errMovs && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron cargar los movimientos. Intenta de nuevo.</p>}
+              {filas.length >= TOPE && <p className="hint-alerta" role="status">La lista está incompleta: solo salen los primeros {TOPE} movimientos. Acorta las fechas para verlos todos; los totales de arriba sí están completos.</p>}
               {!errMovs && <div className="recent" tabIndex={0} role="region" aria-label="Movimientos de la caja">
                 <table className="tbl" aria-labelledby="movs">
                   <thead>
-                    <tr>{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th>{!mira && <th scope="col"><span className="sr">Anular</span></th>}</tr>
+                    <tr>{rango && <th scope="col">Fecha</th>}{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th>{!mira && <th scope="col"><span className="sr">Anular</span></th>}</tr>
                   </thead>
                   <tbody>
-                    {filas.length === 0 && <tr><td className="vacio" colSpan={mira ? 8 : 9}>Sin movimientos en esta fecha.</td></tr>}
+                    {filas.length === 0 && <tr><td className="vacio" colSpan={columnas}>Sin movimientos en {rango ? "estas fechas" : "esta fecha"}.</td></tr>}
                     {filas.map((m) => (
                       <tr key={m.operacion_id} className={m.anulada ? "void" : undefined}>
+                        {rango && <td className="num">{formatearFecha(m.fecha!)}</td>}
                         <td className="num">{m.hora}</td>
                         <td className="num">
                           <Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.recibo}</Link>
