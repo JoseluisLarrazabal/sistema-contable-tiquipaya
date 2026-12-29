@@ -5,7 +5,8 @@ import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { LECTURA } from "@/lib/menu";
 import { sumarDias, validarPeriodo } from "@/lib/reportes";
-import { FILTROS, leerFiltro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
+import { formatearFecha } from "@/lib/buscar";
+import { FILTROS, inicioGestion, leerFiltro, soloGestionEnCurso, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
@@ -23,7 +24,8 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
   const desde = uno(sp.desde);
   const hasta = uno(sp.hasta);
   const hoy = hoyIso();
-  // Sin «desde», la base empieza en la primera semana que haya; sin «hasta», termina hoy. Un año adelante: lo pagado por adelantado.
+  // Sin «desde» se muestra la gestión en curso (se pide todo y se recorta aquí, para poder decir lo que queda fuera); sin «hasta», hoy.
+  // Un año adelante: lo pagado por adelantado.
   const tope = sumarDias(hoy, 366);
   const periodo = validarPeriodo(desde ?? "2000-01-01", hasta ?? (desde && desde > hoy ? desde : hoy), hoy, 40000, tope);
 
@@ -38,6 +40,13 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
       console.error(`falta pagar ${vista}: ${r.error.code} ${r.error.message}`);
       error = "No se pudo leer la lista. Vuelve a intentarlo; si sigue igual, avisa a soporte.";
     } else datos = r.data as ReporteFrecuencias;
+  }
+  // Lo anterior a la gestión en curso no se esconde en silencio: se dice cuántos deben y desde cuándo mirar.
+  let anteriores: { deben: number; desde: string } | null = null;
+  if (datos && !desde && periodo.ok && periodo.hasta >= inicioGestion(datos.gestion)) {
+    const r = soloGestionEnCurso(datos);
+    if (r.deben) anteriores = { deben: r.deben, desde: datos.desde };
+    datos = r.datos;
   }
   const c = { org: ctx.orgNombre, usuario: ctx.nombre,
     emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) };
@@ -61,6 +70,10 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
           <button type="submit" className="btn btn-primary">Ver</button>
         </form>
         {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
+        {anteriores && filtro !== "pagaron" && (
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>No se muestra lo anterior a la gestión en curso: {anteriores.deben === 1 ? "1 vehículo debe" : `${anteriores.deben} vehículos deben`} de antes.{" "}
+            <Link href={`${ruta(filtro)}&desde=${anteriores.desde}`} className="enlace">Ver desde el {formatearFecha(anteriores.desde)}</Link></span></p>
+        )}
         {datos && <div className="rep-acciones"><BotonImprimir /></div>}
       </div>
       {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} verRecibos={LECTURA.includes(ctx.rol)} />}

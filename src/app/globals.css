@@ -273,6 +273,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
     .tbl-fija tr > :last-child { animation: hay-debajo linear both !important; animation-timeline: scroll(nearest inline) !important; }
   }
 }
+@media screen { .fr-otra { display: none; } }
 .tag-void { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--color-danger); color: var(--color-danger); background: var(--color-danger-weak); font-weight: 700; font-size: 12px; border-radius: var(--radius); }
 
 /* panel de cobro */

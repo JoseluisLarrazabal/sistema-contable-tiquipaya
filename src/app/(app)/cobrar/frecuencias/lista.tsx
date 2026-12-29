@@ -7,11 +7,14 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
+const POR_PANTALLA = 100;
+
 // Hojas de ruta o frecuencias: qué semanas debe cada vehículo y cuáles pagó. Solo informa: «Cobrar» lleva a /cobrar con el vehículo elegido.
 export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
   d: ReporteFrecuencias; vista: Vista; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean; verRecibos: boolean;
 }) {
   const [texto, setTexto] = useState("");
+  const [pagina, setPagina] = useState(0);
   const ir = useRouter();
 
   // Con cacheComponents la página sigue montada al volver con «Atrás»: se relee cada vez que se vuelve a mostrar (un cobro cambia la lista).
@@ -31,7 +34,9 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
   const titulo = FILTROS[filtro].titulo[vista];
   const delFiltro = porFiltro(d.vehiculos, filtro);
   const vistas = filtrarVehiculos(delFiltro, texto);
-  const t = totales(vistas);
+  const t = totales(vistas); // de todo lo filtrado, no solo de la página
+  const paginas = Math.max(1, Math.ceil(vistas.length / POR_PANTALLA));
+  const actual = Math.min(pagina, paginas - 1);
   const ve = { debe: filtro !== "pagaron", pago: filtro !== "deben" };
   const cobrar = puedeCobrar && ve.debe;
   const resumen = [
@@ -47,7 +52,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
     <>
       <div className="field fr-buscar rep-ui">
         <label htmlFor="fr-q">Buscar por placa, código, móvil o titular</label>
-        <input id="fr-q" name="q" className="input" type="search" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <input id="fr-q" name="q" className="input" type="search" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => { setTexto(e.target.value); setPagina(0); }} />
       </div>
       <p aria-live="polite" role="status" className="sr-only">{resumen}</p>
       <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={titulo}>
@@ -68,13 +73,14 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
           </tr></thead>
           <tbody>
             {!vistas.length && <tr><td colSpan={columnas} className="vacio">{vacio}</td></tr>}
-            {vistas.map((v) => {
+            {vistas.map((v, i) => {
               const placa = v.placa ? formatearPlaca(v.placa) : "Sin placa";
               // La búsqueda no conoce el código del vehículo: sin placa se busca por el nombre del titular.
               const href = `/cobrar?${new URLSearchParams({ v: v.vehiculo_id, q: v.placa ?? v.titular ?? "" })}`;
               const sePuede = cobrar && cuantasDebe(v) > 0;
+              // Las de otras páginas siguen en la hoja: se ocultan solo en pantalla y el papel sale completo.
               return (
-                <tr key={v.vehiculo_id} className={sePuede ? "fr-fila" : undefined} onClick={sePuede ? (e) => alClicFila(e, href) : undefined}>
+                <tr key={v.vehiculo_id} className={[sePuede && "fr-fila", Math.floor(i / POR_PANTALLA) !== actual && "fr-otra"].filter(Boolean).join(" ") || undefined} onClick={sePuede ? (e) => alClicFila(e, href) : undefined}>
                   <th scope="row" className="mono">{placa}{v.movil && <span className="kdx-linea">Móvil {v.movil}</span>}</th>
                   <td className="c-opc">{hojas ? (v.linea ?? "—") : v.codigo}</td>
                   <td>{v.titular ?? "—"}</td>
@@ -92,6 +98,14 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
             })}
           </tbody>
         </table>
+        {paginas > 1 && (
+          <nav aria-label="Páginas de la lista" className="rep-acciones rep-ui">
+            <button type="button" className="btn" disabled={actual === 0} onClick={() => setPagina(actual - 1)}>Anterior</button>
+            <span>Página {actual + 1} de {paginas}</span>
+            <button type="button" className="btn" disabled={actual === paginas - 1} onClick={() => setPagina(actual + 1)}>Siguiente</button>
+            <span className="hint">El total y la impresión son de toda la lista.</span>
+          </nav>
+        )}
         <p className="kdx-resumen fr-total"><b>Total:</b> {resumen}</p>
         <footer className="rep-pie">{ve.debe && <p>{hojas
           ? "«Debe» cuenta las semanas ya empezadas sin hoja, desde que el vehículo está en servicio; de gestiones pasadas, las hojas que faltan para el mínimo."

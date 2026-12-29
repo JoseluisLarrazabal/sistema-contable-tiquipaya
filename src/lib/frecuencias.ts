@@ -69,3 +69,22 @@ export function totales(filas: VehiculoFrecuencia[]) {
     aniosPagados: pagadas.filter((p) => p.anual).length,
   };
 }
+
+// Lunes de la semana del 1 de enero.
+// shortcut: igual que app.inicio_gestion sin calendario propio (gestion_hojas, que ninguna pantalla configura); si se usa, que el reporte devuelva el inicio.
+export function inicioGestion(gestion: number): string {
+  const d = new Date(Date.UTC(gestion, 0, 1));
+  d.setUTCDate(1 - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+// Lo de la gestión en curso, que es lo que la lista muestra si no se elige «Desde», y cuánto deben de antes los que quedan fuera.
+export function soloGestionEnCurso(d: ReporteFrecuencias) {
+  const antes = <T extends { gestion: number }>(xs: T[]) => xs.filter((x) => x.gestion < d.gestion);
+  const ahora = <T extends { gestion: number }>(xs: T[]) => xs.filter((x) => x.gestion >= d.gestion);
+  const deben = d.vehiculos.filter((v) => antes(v.debe).length || antes(v.nivelar ?? []).length || antes(v.revisar).length).length;
+  return {
+    deben,
+    datos: { ...d, desde: inicioGestion(d.gestion), vehiculos: d.vehiculos.map((v) => ({ ...v, debe: ahora(v.debe), nivelar: ahora(v.nivelar ?? []), revisar: ahora(v.revisar), pagadas: ahora(v.pagadas) })) },
+  };
+}
