@@ -250,12 +250,12 @@ select matches(pg_temp.err(format($$select public.anular_recibos(%L::uuid[], 'pr
 select is((select count(*)::int from app.operacion where revierte_a = (pg_temp.grupo(pg_temp.k(2)))[1]), 0, 'y el recibo válido del lote no se anuló');
 select matches(pg_temp.err(format($$select public.anular_recibos(array[%L, gen_random_uuid()]::uuid[], 'prueba de lote')$$, (pg_temp.grupo(pg_temp.k(2)))[1])),
   '^P0002: Recibo no encontrado', 'un id inexistente en el lote lo rechaza entero');
--- El cobro completo (la hoja que queda y el ahorro) en una sola llamada, y el de una hoja: todas las anulaciones salen con el orden «la más nueva primero».
+-- Dos cobros de una hoja en una sola llamada: todas las anulaciones salen con el orden «la más nueva primero».
+-- (La última hoja de un cobro con ahorro no se anula dejando el ahorro: eso lo prueba la 234.)
 create temp table res (j jsonb);
 grant all on res to authenticated;
 select lives_ok(format($$insert into res select pg_temp.anular(%L::uuid[] || %L::uuid[], 'cliente se arrepintió')$$,
-  (select array_agg(id order by numero) from app.operacion where grupo_id = pg_temp.k(1) and revierte_a is null and serie = 'HR'
-     and not exists (select 1 from app.operacion a where a.revierte_a = app.operacion.id)),
+  pg_temp.grupo(pg_temp.k(3)),
   array[(pg_temp.grupo(pg_temp.k(2)))[1]]), 'lote de varios recibos de cobros distintos');
 select is((select count(*)::int from app.operacion o where o.revierte_a is not null), 3, 'tres anulaciones en total');
 select is((select jsonb_array_length(j) from res), 2, 'el resultado trae un renglón por recibo');
@@ -291,8 +291,8 @@ select pg_temp.adm();
 select pg_temp.rl('viejo2', 10, 5);
 select pg_temp.con();
 select is((select count(*)::int from public.recibos_anulables(null, pg_temp.k(1))), 3, 'recibos_anulables por cobro: sus tres recibos');
-select is((select string_agg(serie || ':' || anulado::text, ',' order by serie <> 'HR', recibo) from public.recibos_anulables(null, pg_temp.k(1))), 'HR:true,HR:true,AH:false',
-  'dos hojas anuladas y el ahorro no: orden hojas y ahorro');
+select is((select string_agg(serie || ':' || anulado::text, ',' order by serie <> 'HR', recibo) from public.recibos_anulables(null, pg_temp.k(1))), 'HR:true,HR:false,AH:false',
+  'una hoja anulada y la otra no, con el ahorro: orden hojas y ahorro');
 select is((select count(*)::int from public.recibos_anulables(pg_temp.id('viejo2'), null)), 1, 'por recibo suelto (sin grupo): uno');
 select is((select anulable from public.recibos_anulables(pg_temp.id('viejo2'), null)), true, 'un recibo de otro día también es anulable por CON (ROL-04)');
 select is((select motivo_no from public.recibos_anulables(pg_temp.id('viejo2'), null)), null, 'sin motivo de rechazo');
