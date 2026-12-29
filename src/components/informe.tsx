@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { atajosInforme, consulta, paginas, POR_PAGINA, type Codigo, type Entrada } from "@/lib/informes";
 import { formatearFecha } from "@/lib/buscar";
+import { ahoraEmision, textoEmision } from "@/lib/libros";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
 import { Icono } from "@/components/icono";
@@ -85,7 +86,7 @@ export function MarcoInforme({ titulo, ruta, volver, volverA, clave, entrada: e,
             </div>
           </header>
           {children}
-          <footer className="rep-pie">{anuladas ? `${anuladas} ${anuladas === 1 ? "línea anulada: se muestra tachada y no suma" : "líneas anuladas: se muestran tachadas y no suman"}. ` : ""}Emitido por {usuario}</footer>
+          <footer className="rep-pie">{anuladas ? `${anuladas} ${anuladas === 1 ? "línea anulada: se muestra tachada y no suma" : "líneas anuladas: se muestran tachadas y no suman"}. ` : ""}{textoEmision(ahoraEmision(), usuario)}</footer>
         </article>
       )}
     </section>
