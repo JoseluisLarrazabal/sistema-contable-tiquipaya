@@ -194,7 +194,26 @@ set local session_replication_role = origin;
 select is((pg_temp.r('2028-01-01', '2028-01-03') ->> 'cerrado') || (pg_temp.r('2028-01-01', '2028-01-03') ->> 'cierra'), 'falsefalse',
   'todo lo que tenía movimiento está cerrado: no hay nada sin cerrar');
 select is(pg_temp.r('2028-01-02', '2028-01-02') ->> 'cierra', 'true', 'un solo día: como siempre, aunque esté cerrado');
-select is((pg_temp.r('2028-01-01', '2028-01-04') ->> 'cerrado') || (pg_temp.r('2028-01-01', '2028-01-04') ->> 'cierra'), 'falsetrue', 'con un día abierto con movimiento');
+select is(pg_temp.r('2028-01-01', '2028-01-04') ->> 'cierra', 'false', 'después del cierre solo hay movimiento de hoy: todavía no toca cerrarlo');
+select pg_temp.dia('2028-01-05');
+select is((pg_temp.r('2028-01-01', '2028-01-05') ->> 'cerrado') || (pg_temp.r('2028-01-01', '2028-01-05') ->> 'cierra'), 'falsetrue', 'con un día abierto con movimiento');
+
+-- Último cierre el 26, cobros el 27 y el 28, y hoy es 29: el rango que termina hoy tiene que avisar.
+set local session_replication_role = replica;
+insert into app.precierre (id, org_id, fecha, clave, creado_por)
+select '99999999-0000-0000-0000-000000000002', org_id, '2028-01-26', 'p231', (select id from quien where rol = 'CON') from app.caja where codigo = 'ING';
+insert into app.precierre_fin (org_id, precierre_id, tipo, clave, creado_por)
+select org_id, id, 'cierre', 'c231', creado_por from app.precierre where id = '99999999-0000-0000-0000-000000000002';
+set local session_replication_role = origin;
+select pg_temp.dia('2028-01-27');
+select pg_temp.cobra('x27', 'LIBRE', 10);
+select pg_temp.dia('2028-01-28');
+select pg_temp.cobra('x28', 'LIBRE', 10);
+select pg_temp.flush();
+select pg_temp.dia('2028-01-29');
+select is((pg_temp.r('2028-01-25', '2028-01-29') ->> 'cerrado') || (pg_temp.r('2028-01-25', '2028-01-29') ->> 'cierra'), 'falsetrue', 'termina hoy y quedan días sin cerrar');
+select is(pg_temp.r('2028-01-29', '2028-01-29') ->> 'cierra', 'false', 'hoy solo, sin movimiento');
+select pg_temp.dia('2028-01-04');
 
 -- ============================================================ fechas que no valen
 select throws_ok(format('select %s', f), 'P0001', null, f)

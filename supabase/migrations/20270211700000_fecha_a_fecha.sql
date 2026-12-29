@@ -51,7 +51,9 @@ select pg_temp.parchar_rango('public.movimientos_caja(uuid, date)',
          o.fecha$b$,
   'and o.fecha = v_fecha', 'and o.fecha between v_desde and v_fecha',
   'r.id = o.revierte_a and r.fecha < o.fecha))', 'r.id = o.revierte_a and r.fecha < v_desde))',
-  'order by o.created_at', 'order by o.fecha, o.created_at');
+  -- limit: el mismo corte de PostgREST (max_rows), dentro de la consulta para que las columnas caras se calculen solo para lo que sale.
+  'order by o.created_at, o.serie, o.numero;', 'order by o.fecha, o.created_at, o.serie, o.numero
+  limit 1000;');
 
 -- ---------------------------------------------------------------- el día del sindicato
 -- Los libros suman el rango; «excedente_mes» sigue siendo lo del mes del último día, hasta ese día. Cerrado y descuadres: al corte del último día.
@@ -76,9 +78,9 @@ select pg_temp.parchar_rango('public.resumen_dia(date)',
   'select a.fecha = v_fecha as dia,', $b$select a.fecha >= v_desde as dia, a.fecha >= date_trunc('month', v_fecha)::date as mes,$b$,
   $a$a.fecha between date_trunc('month', v_fecha)::date and v_fecha$a$, $b$a.fecha between least(v_desde, date_trunc('month', v_fecha)::date) and v_fecha$b$,
   $a$'fecha', v_fecha, 'hoy', v_hoy,$a$, $b$'desde', v_desde, 'fecha', v_fecha, 'hoy', v_hoy,$b$,
-  -- En un rango, «cierra» mira solo lo posterior al último día cerrado: lo ya cerrado no falta cerrar aunque el último día no tenga cierre.
+  -- En un rango, «cierra» dice si falta cerrar algún día: lo movido después del último cierre y antes de hoy (hoy todavía no toca cerrarlo).
   'o.fecha = v_fecha and o.origen is distinct from', $b$o.fecha between v_desde and v_fecha
-                        and (v_desde = v_fecha or o.fecha > coalesce((select max(p.fecha) from app.precierre p
+                        and (v_desde = v_fecha or o.fecha < v_hoy and o.fecha > coalesce((select max(p.fecha) from app.precierre p
                              join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
                              where p.org_id = v_org), '-infinity'))
                         and o.origen is distinct from$b$,
