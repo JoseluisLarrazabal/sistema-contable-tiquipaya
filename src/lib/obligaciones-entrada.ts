@@ -1,6 +1,8 @@
 import { aBs, parsearMonto, equivalenteBs } from "./dinero.ts";
 import { bienFormado, colapsar, MALOS, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
-import { fechaReal } from "./fechas.ts";
+import { formatearFecha } from "./buscar.ts";
+import { fechaReal, hoyIso } from "./fechas.ts";
+import { validarPeriodo } from "./reportes.ts";
 import { UUID } from "./socios-entrada.ts";
 import { esMoneda, type Moneda } from "./tesoreria-entrada.ts";
 import type { LineaRegla } from "./conceptos.ts";
@@ -341,26 +343,36 @@ export function validarReclas(e: EntradaReclas): { ok: true; datos: Record<strin
 }
 
 // ---------------------------------------------------------------- filtros de /cuentas (en la URL)
-export type Filtros = { tipo: Tipo; persona?: string; estado?: string; cuenta?: string; errores: string[] };
+export type Filtros = { tipo: Tipo; persona?: string; estado?: string; cuenta?: string; desde?: string; hasta?: string; errores: string[] };
 
-export function leerFiltros(q: Record<string, string | string[] | undefined>): Filtros {
+export function leerFiltros(q: Record<string, string | string[] | undefined>, hoy = hoyIso()): Filtros {
   const uno = (k: string) => (typeof q[k] === "string" && q[k] !== "" ? (q[k] as string) : undefined);
-  const tipo = uno("tipo"), persona = uno("persona"), estado = uno("estado"), cuenta = uno("cuenta");
+  const tipo = uno("tipo"), persona = uno("persona"), estado = uno("estado"), cuenta = uno("cuenta"), desde = uno("desde"), hasta = uno("hasta");
   const errores: string[] = [];
   if (tipo && !esTipo(tipo)) errores.push("La pestaña pedida no existe: se muestra «Por cobrar».");
   if (persona && !UUID.test(persona)) errores.push("El filtro por persona no es válido y no se aplicó.");
   if (estado && !Object.hasOwn(ESTADOS, estado)) errores.push("El filtro por estado no es válido y no se aplicó.");
   if (cuenta && !CUENTA.test(cuenta)) errores.push("El filtro por cuenta no es válido y no se aplicó.");
-  return { tipo: esTipo(tipo) ? tipo : "cobrar", persona: persona && UUID.test(persona) ? persona : undefined, estado: estado && Object.hasOwn(ESTADOS, estado) ? estado : undefined, cuenta: cuenta && CUENTA.test(cuenta) ? cuenta : undefined, errores };
+  // Los dos extremos son opcionales: sin «Desde» no hay piso, sin «Hasta» llega a hoy. Sin tope de días: una deuda puede ser de años atrás.
+  const periodo = desde || hasta ? validarPeriodo(desde ?? "1900-01-01", hasta ?? hoy, hoy, Infinity) : null;
+  if (periodo && !periodo.ok) errores.push(`${periodo.mensaje} No se filtró por fecha.`);
+  return { tipo: esTipo(tipo) ? tipo : "cobrar", persona: persona && UUID.test(persona) ? persona : undefined, estado: estado && Object.hasOwn(ESTADOS, estado) ? estado : undefined, cuenta: cuenta && CUENTA.test(cuenta) ? cuenta : undefined,
+    ...(periodo?.ok ? { desde: desde && periodo.desde, hasta: periodo.hasta } : {}), errores };
 }
 
-export function rutaCuentas(f: { tipo: Tipo; persona?: string; estado?: string; cuenta?: string }): string {
+export function rutaCuentas(f: Omit<Filtros, "errores">): string {
   const q = new URLSearchParams({ tipo: f.tipo });
-  if (f.persona) q.set("persona", f.persona);
-  if (f.estado) q.set("estado", f.estado);
-  if (f.cuenta) q.set("cuenta", f.cuenta);
+  for (const k of ["persona", "estado", "cuenta", "desde", "hasta"] as const) if (f[k]) q.set(k, f[k]);
   return `/cuentas?${q}`;
 }
+
+// Lo que se le pide a lista_obligaciones: la pantalla y el Excel filtran igual.
+export const filtrosRpc = ({ tipo, persona, estado, cuenta, desde, hasta }: Filtros) =>
+  ({ tipo, ...(persona ? { persona_id: persona } : {}), ...(estado ? { estado } : {}), ...(cuenta ? { cuenta } : {}), ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) });
+
+// «Del … al …», como se imprime; vacío si no se filtra por fecha.
+export const textoPeriodo = ({ desde, hasta }: Pick<Filtros, "desde" | "hasta">) =>
+  !hasta ? "" : desde ? `Del ${formatearFecha(desde)} al ${formatearFecha(hasta)}` : `Hasta el ${formatearFecha(hasta)}`;
 
 // ---------------------------------------------------------------- regla de los dos conceptos (/configuracion/deudas)
 export function lineasDeDeuda(sentido: "entrada" | "salida", ganancia: string, perdida: string) {

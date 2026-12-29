@@ -4,7 +4,7 @@ import { entregarExcel, respuestaTexto } from "@/lib/descarga";
 import { descuadrada, hojaCuentas, hojaEstadoCuenta } from "@/lib/cuentas-excel";
 import { hoyIso } from "@/lib/fechas";
 import { LECTURA } from "@/lib/menu";
-import { leerFiltros } from "@/lib/obligaciones-entrada";
+import { filtrosRpc, leerFiltros, textoPeriodo } from "@/lib/obligaciones-entrada";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Ficha, Lista } from "../datos";
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   if (q.errores.length) return respuestaTexto(q.errores[0], 400);
 
   const supabase = await crearCliente();
-  const r = await supabase.rpc("lista_obligaciones", { p_filtros: { tipo: q.tipo, ...(q.persona ? { persona_id: q.persona } : {}), ...(q.estado ? { estado: q.estado } : {}) } });
+  const r = await supabase.rpc("lista_obligaciones", { p_filtros: filtrosRpc(q) });
   const lista = r.data as Lista;
   const vigentes = r.error || !q.persona ? [] : lista.filas.filter((f) => f.estado !== "anulada");
   const fichas: Ficha[] = [];
@@ -38,8 +38,8 @@ export async function GET(request: NextRequest) {
   if (mal) return respuestaTexto(`La deuda ${mal.codigo} tiene un recibo sin contabilizar o cambió hace un momento: entra a «Contabilidad», contabiliza lo pendiente y vuelve a descargar.`, 409);
   const hoy = hoyIso();
   const hoja = q.persona
-    ? hojaEstadoCuenta(lista, fichas, ctx.orgNombre, lista.filas[0].persona, q.tipo, hoy, q.estado)
-    : hojaCuentas(lista, ctx.orgNombre, q.tipo, hoy, q.estado);
+    ? hojaEstadoCuenta(lista, fichas, ctx.orgNombre, lista.filas[0].persona, q.tipo, hoy, q.estado, textoPeriodo(q))
+    : hojaCuentas(lista, ctx.orgNombre, q.tipo, hoy, q.estado, textoPeriodo(q));
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
   return entregarExcel(await crearCliente(), buffer, `${q.persona ? "estado-de-cuenta" : "cuentas"}-${q.tipo}_${hoy}.xlsx`, q.persona ? lista.filas[0].persona : undefined);
 }

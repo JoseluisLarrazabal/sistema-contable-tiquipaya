@@ -9,11 +9,12 @@ import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 const MONEDA = { BOB: "Bs", USD: "USD" };
 const encabezado = (h: string[]): Row => h.map((x) => texto(x, true));
 const filtro = (estado?: string) => (estado ? ` · Solo las deudas en estado «${ESTADOS[estado]}»` : "");
+const nacidas = (periodo?: string) => (periodo ? ` · Deudas nacidas: ${periodo.toLowerCase()}` : "");
 const totales = (l: Lista, columna: number): Row[] => l.totales.map((t) => [
   texto(`Saldo en ${t.moneda === "USD" ? "dólares" : "bolivianos"}`, true), ...Array.from({ length: columna - 1 }, () => texto("")), num(Number(t.saldo), undefined, true), texto(MONEDA[t.moneda])]);
 
-export function hojaCuentas(l: Lista, org: string, tipo: Tipo, hoy: string, estado?: string): HojaExcel {
-  const filas: Row[] = [[texto(`Cuentas ${TIPOS[tipo].titulo.toLowerCase()}`, true)], [texto(org)], [texto(`Al ${formatearFecha(hoy)}${filtro(estado)}`)], [],
+export function hojaCuentas(l: Lista, org: string, tipo: Tipo, hoy: string, estado?: string, periodo?: string): HojaExcel {
+  const filas: Row[] = [[texto(`Cuentas ${TIPOS[tipo].titulo.toLowerCase()}`, true)], [texto(org)], [texto(`Al ${formatearFecha(hoy)}${nacidas(periodo)}${filtro(estado)}`)], [],
     encabezado(["Código", "Fecha", "Persona", "Vehículo", "Descripción", "Vence", "Estado", "Importe", "Aplicado", "Saldo", "Moneda"])];
   const fila = (f: FilaDeuda): Row => [texto(f.codigo), fecha(f.fecha), texto(f.persona), texto(f.vehiculo), texto(f.descripcion), f.vence ? fecha(f.vence) : texto(""),
     texto(ESTADOS[f.estado]), num(Number(f.importe)), num(Number(f.aplicado)), num(Number(f.saldo)), texto(MONEDA[f.moneda])];
@@ -28,8 +29,8 @@ export const descuadrada = (l: Lista, fichas: Ficha[]) => fichas.find((f) => f.e
   && f.movimientos.filter((m) => !m.anulado).reduce((s, m) => s + signo(m), 0) !== aCentavos(Number(l.filas.find((x) => x.id === f.id)?.saldo)));
 
 // Cada deuda con sus movimientos vigentes y el saldo después de cada uno. Lo anulado no se entrega a la persona: sigue en la ficha.
-export function hojaEstadoCuenta(l: Lista, fichas: Ficha[], org: string, persona: string, tipo: Tipo, hoy: string, estado?: string): HojaExcel {
-  const filas: Row[] = [[texto("Estado de cuenta", true)], [texto(org)], [texto(`${tipo === "cobrar" ? "Nos debe" : "Le debemos a"}: ${persona}`, true)], [texto(`Al ${formatearFecha(hoy)} · Solo cuentas ${TIPOS[tipo].titulo.toLowerCase()}${filtro(estado)}`)], []];
+export function hojaEstadoCuenta(l: Lista, fichas: Ficha[], org: string, persona: string, tipo: Tipo, hoy: string, estado?: string, periodo?: string): HojaExcel {
+  const filas: Row[] = [[texto("Estado de cuenta", true)], [texto(org)], [texto(`${tipo === "cobrar" ? "Nos debe" : "Le debemos a"}: ${persona}`, true)], [texto(`Al ${formatearFecha(hoy)} · Solo cuentas ${TIPOS[tipo].titulo.toLowerCase()}${nacidas(periodo)}${filtro(estado)}`)], []];
   for (const f of fichas.filter((x) => x.estado !== "anulada")) {
     filas.push([texto(`${f.codigo} · ${f.descripcion}`, true)],
       [texto([ESTADOS[f.estado], f.vence && `vence el ${formatearFecha(f.vence)}`, f.vehiculo && `vehículo ${f.vehiculo}`, `en ${f.moneda === "USD" ? "dólares" : "bolivianos"}`].filter(Boolean).join(" · "))],
