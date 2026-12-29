@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, lineasDeTraspaso, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaDeDeuda, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda, tasaAbsurda, diferenciaAlCrear } from "./obligaciones-entrada.ts";
+import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, filtrosRpc, leerFiltros, textoPeriodo, lineasDeDeuda, lineasDeTraspaso, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaDeDeuda, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda, tasaAbsurda, diferenciaAlCrear } from "./obligaciones-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const D = "22222222-2222-4222-8222-222222222222";
@@ -279,4 +279,20 @@ test("en bolivianos no queda un resto que no cabe en un recibo", () => {
   const ctx = { tipo: "cobrar" as const, moneda: "BOB" as const, saldo: 10_000, monedaCaja: "BOB" as const, hoy: "2027-05-31" };
   const pago = (importe: string) => validarPago({ ...PAGO_VACIO, obligacion: "a0000000-0000-4000-8000-000000000001", caja: "ING", importe }, ctx).ok;
   assert.deepEqual(["99,95", "99,90", "100"].map(pago), [false, true, true]);
+});
+
+test("filtros de /cuentas: de fecha a fecha, los dos extremos opcionales", () => {
+  const hoy = "2027-06-16";
+  const f = (q: Record<string, string>) => leerFiltros(q, hoy);
+  assert.deepEqual([f({ desde: "2027-01-01" }).desde, f({ desde: "2027-01-01" }).hasta], ["2027-01-01", hoy]);
+  assert.deepEqual([f({ hasta: "2027-03-31" }).desde, f({ hasta: "2027-03-31" }).hasta], [undefined, "2027-03-31"]);
+  assert.equal(textoPeriodo(f({ desde: "2020-01-01", hasta: "2027-03-31" })), "Del 01/01/2020 al 31/03/2027"); // sin tope de días
+  assert.equal(textoPeriodo(f({ hasta: "2027-03-31" })), "Hasta el 31/03/2027");
+  assert.equal(textoPeriodo(f({})), "");
+  for (const q of [{ desde: "2027-02-30" }, { desde: "2027-04-02", hasta: "2027-04-01" }, { hasta: "2027-06-17" }] as Record<string, string>[]) {
+    assert.deepEqual([f(q).errores.length, f(q).desde, f(q).hasta], [1, undefined, undefined]);
+  }
+  const todo = f({ tipo: "pagar", cuenta: "2140103", desde: "2027-01-01", hasta: "2027-03-31" });
+  assert.equal(rutaCuentas(todo), "/cuentas?tipo=pagar&cuenta=2140103&desde=2027-01-01&hasta=2027-03-31");
+  assert.deepEqual(filtrosRpc(todo), { tipo: "pagar", cuenta: "2140103", desde: "2027-01-01", hasta: "2027-03-31" });
 });

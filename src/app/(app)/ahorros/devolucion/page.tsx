@@ -29,8 +29,13 @@ async function Pantalla() {
   const c = datos?.campana;
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p><Link href="/ahorros">Ahorros</Link></p>
-      <h1 id="titulo" className="h1-soc">Devolución de ahorros</h1>
+      <div className="sec-head"><h1 id="titulo" className="h1-soc">Devolución de ahorros</h1>
+        <span className="frm-pie">
+          <Link href="/ahorros/habitual" className="enlace">Ahorro habitual</Link>
+          {escribe(ctx.rol) && <Link href="/ahorros/consulta" className="enlace">Saldos por socio y cobertura</Link>}
+        </span>
+      </div>
+      <p className="hint">El ahorro no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.</p>
       <Devoluciones usuario={ctx.userId} rol={ctx.rol} datos={datos} cajas={cajas} />
       {datos && escribe(ctx.rol) && (
         <details className="acc">

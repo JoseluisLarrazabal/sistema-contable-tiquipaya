@@ -301,7 +301,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
   );
 }
 
-// Rollo de 80 mm por omisión. La lista está en Ahorros, Otros ingresos y Vender material (en Cobrar no); vale para todo el navegador.
+// Rollo de 80 mm por omisión. La lista está en Devolución de ahorros, Otros ingresos y Vender material (en Cobrar no); vale para todo el navegador.
 export function AjustarImpresion() {
   const [{ papel }, guardar] = useAjuste();
   return (

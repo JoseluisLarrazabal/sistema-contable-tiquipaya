@@ -17,10 +17,10 @@
 | 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270213000000` | Después de la 3 |
 | 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | En rama `feat/kardex-y-frecuencias`, sin publicar; falta revisión |
 | 6. Pendientes de 2026 | — | Cargar quién debe qué semanas de hojas y frecuencias | `20270216000000` | En espera: el CTO pasa las listas; no frena nada (28-dic) |
-| 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Después de la 3 |
+| 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Hecho en `feat/ahorro-con-la-hoja`, sin publicar |
 | 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | En producción (#179, 28-dic). Las cuentas apagadas se encendieron con #182 |
 | 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | — | PR #185. El formato definitivo de la boleta lo pasa el CTO |
-| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000` | Cajas, Banco y Resumen en producción (#183, 29-dic). Faltan Frecuencias pendientes (parte 5) y la lista de CxC y CxP (parte 7) |
+| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000`, `20270217100000` | Cajas, Banco y Resumen en producción (#183, 29-dic). CxC y CxP hecho en `feat/ahorro-con-la-hoja`. Faltan Frecuencias pendientes (parte 5) |
 | 11. Socios bloqueados | — | Los (0) con motivo quedan activos y bloqueados; los demás se borran | `20270218000000` | Después de la 3 |
 
 El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en Configuración, Cajas.
@@ -77,3 +77,6 @@ Revisado el 28-dic: Reportes, Contabilidad y bases de reportes ya filtran «desd
 ## Verificación
 
 Los catorce casos de la sección 9 de la regla del CEO, más: deuda de USD 1.000 a 7,50 con BCB a 11,68 sin diferencia de cambio; deuda por pagar a un tercero nuevo; plan de 100 cuotas; derecho al trabajo de Bs 60 fuera del Canastón; semana condonada que no pasa por caja; suite completa, concurrencia y recorrido en el navegador.
+
+**Ahorro, cómo quedó (29-dic).** La base rechaza el ahorro suelto para todos los roles (`registrar_ahorro`, también desde el talonario de contingencia; las otras vías ya rechazaban su concepto). «Ahorros» abre en la devolución; la auxiliar, que no devuelve, entra por el ahorro habitual. Los dos recibos al cobrar ya salían. Lo anterior a la regla se reimprime y se anula en «Consulta de ahorros» (antes solo en la pantalla retirada); secretaría y auxiliar consultan a un socio y reimprimen ahí, sin anular ni pasar. Anular va de la mano: la base no deja un cobro sin ninguna hoja (ni sus atrasadas) y con su ahorro vivo, también si el ahorro se pasó a otro socio; anular solo el ahorro sigue valiendo. Sin cambios, por decisión de quien implementó: la hoja cobrada solo con semanas atrasadas sigue admitiendo ahorro. La nivelación, los radiomóviles, las camionetas y las volquetas no ahorran.
+

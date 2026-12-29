@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(23);
 
 -- FX-04 (lineamiento de caja en dólares, 3.1): «Otros ingresos» en dólares y la moneda en los recibos impresos.

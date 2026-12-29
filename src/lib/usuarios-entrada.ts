@@ -7,8 +7,8 @@ export const ROLES_USUARIO: Record<string, string> = { ADM: "Administración", C
 export const PUEDE_ROL: Record<string, string> = {
   ADM: "Todo, incluidos usuarios, roles y contraseñas.",
   CON: "Todo menos usuarios, roles y contraseñas. Es el único que cambia precios.",
-  AUX: "Cobra en ventanilla, registra ingresos y ahorro. No anula.",
-  SEC: "Solo ahorro: registra, consulta e imprime recibos. No anula ni ve lo demás.",
+  AUX: "Cobra en ventanilla (el ahorro va con la hoja) y registra ingresos. No anula.",
+  SEC: "Solo ahorro: lo devuelve, lleva el ahorro habitual e imprime esos recibos. No anula ni ve lo demás.",
   VEN: "Ve todo y no cambia nada. La venta de hojas y el ahorro se le habilitan en Configuración, Cajas. No anula.",
   FIS: "Ve todo y no cambia nada. Sin usuarios ni roles.",
 };
