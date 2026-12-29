@@ -195,12 +195,12 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
                 {envio.falla?.campo === "repetida" && (
                   <div className="warn eg-dup" role="alert" id={id("repetida")} tabIndex={-1}>
                     <Icono nombre="triangle-alert" />
-                    <span>¿El mismo depósito paga las dos cosas?</span>
+                    <span>{envio.falla.texto}</span>
                     <button type="button" className="btn" onClick={() => void envio.enviar({ repetida: firmaBoleta(f) })}>Registrar de todos modos</button>
                     <button type="button" className="enlace" onClick={() => { poner({ repetida: "" }); document.getElementById(id("respaldo"))?.focus(); }}>Revisar los datos</button>
                   </div>
                 )}
-                <PieEnvio envio={envio} boton={total > 0 ? `Cobrar ${formatearBs(total)}` : "Cobrar"} bloqueado={lineas.length === 0 || !!falta} />
+                <PieEnvio envio={envio.falla?.campo === "repetida" ? { ...envio, falla: null } : envio} boton={total > 0 ? `Cobrar ${formatearBs(total)}` : "Cobrar"} bloqueado={lineas.length === 0 || !!falta} />
               </div>
             </>
           )}
