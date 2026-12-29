@@ -20,7 +20,13 @@ Actualizado el 29-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 
 **Impresión en Cobrar (CTO, 29-dic; #199, publicado).** El recibo sale siempre en rollo de 80 mm con el ahorro en el mismo recibo; la hoja de ruta, en papel oficio sobre su formulario. Falta la prueba en papel del CEO en el Windows de la contadora.
 
-**Correcciones del QA del 29-dic: en curso** («corrige todo», CTO). El CTO las autorizó; van en tres entregas.
+**Materiales (CTO, 29-dic; #201).** Tocar el nombre de un artículo abre su ficha con precio de venta, costo y stock, cada uno con su botón para corregirlo.
+
+**Correcciones del QA del 29-dic: en curso** («corrige todo», CTO). Van en tres entregas: [`plan-correcciones-qa-29-dic.md`](plan-correcciones-qa-29-dic.md).
+
+- **A, socios y vehículos:** migración `20270226000000_bajas_qa` (va antes que la web), prueba 243. La baja pide motivo y se deshace el mismo día; se pregunta ante placa rara, nombre repetido o con símbolos; una hoja de ruta exige categoría; «Afiliar al titular» en el alta; lista de socios con filtros, páginas y Excel. La pregunta de los formularios (`FormAccion`) solo se contesta con su botón, no con Enter.
+- **B, caja, reportes y avisos:** construida y revisada, por publicar. Migración `20270227000000_glosa_sin_respaldo`.
+- **C, configuración (8, 9, 19 y 22):** por construir.
 
 **QA del sistema completo (29-dic): hecho.** 25 defectos (4 graves), flujos repetitivos y lo no probado: [`informe-qa-2026-12-29.md`](informe-qa-2026-12-29.md). El orden propuesto está al final.
 
