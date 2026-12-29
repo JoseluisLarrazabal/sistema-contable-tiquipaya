@@ -15,7 +15,7 @@ function Destino({ fecha }: { fecha: string }) {
     <div className="field">
       <ElegirVehiculo etiqueta="Vehículo correcto" correccion={fecha} elegido={v?.texto} errorId={error && !v ? idError : undefined} alElegir={setV} />
       <input type="hidden" name="vehiculo" value={v?.vehiculo_id ?? ""} />
-      {v && <p className="eg-aviso" role="status"><Icono nombre="triangle-alert" /><span>El depósito quedará a nombre de <b>{v.nombre}</b>, titular el día del depósito.</span></p>}
+      {v && <p className="eg-aviso" role="status"><Icono nombre="triangle-alert" /><span>El depósito quedará a nombre de <b>{v.nombre}</b>.</span></p>}
       {!v && <ErrorCampo name="persona" />}
     </div>
   );
