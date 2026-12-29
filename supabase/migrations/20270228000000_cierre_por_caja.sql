@@ -14,6 +14,9 @@ end $$;
 
 -- Los cierres que ya existen son generales: el valor por defecto los deja así sin tocar ninguna fila.
 alter table app.precierre add column parcial boolean not null default false;
+-- La hora real de cada paso: se compara qué se cerró antes (el aviso de feriados y la lista de Contabilidad), y now() es la del inicio de la transacción.
+alter table app.precierre alter column created_at set default clock_timestamp();
+alter table app.precierre_fin alter column created_at set default clock_timestamp();
 
 -- ============================================================ barrera por caja
 -- ¿Un cierre parcial con esa fecha o posterior ya cerró la caja?
@@ -42,21 +45,6 @@ as $$
 $$;
 revoke execute on function app.caja_fuera_del_general(uuid, uuid, date) from public, anon, authenticated;
 
--- El precierre abierto en el que está la caja: el parcial que la tiene, o el general si la incluye.
--- La auxiliar cuenta contra un general anterior a hoy solo si su caja no se movió después: si no, compara con el saldo de hoy.
-create function app.precierre_de_caja(p_org uuid, p_caja uuid) returns app.precierre
-language sql stable security definer set search_path = ''
-as $$
-  select p.* from app.precierre p where p.org_id = p_org
-    and not exists (select 1 from app.precierre_fin f where f.org_id = p.org_id and f.precierre_id = p.id)
-    and case when p.parcial then exists (select 1 from app.precierre_saldo s where s.org_id = p.org_id and s.precierre_id = p.id and s.caja_id = p_caja)
-             else not app.caja_fuera_del_general(p_org, p_caja, p.fecha)
-               and (app.rol_actual() is distinct from 'AUX' or p.fecha >= app.hoy(p_org)
-                    or not exists (select 1 from app.caja_movimiento m where m.org_id = p_org and m.caja_id = p_caja and m.fecha > p.fecha)) end
-  order by p.parcial desc, p.created_at desc limit 1
-$$;
-revoke execute on function app.precierre_de_caja(uuid, uuid) from public, anon, authenticated;
-
 -- Las cajas que entran en el cierre propio de una persona: las asignadas a ella (la del delegado la cierra Contabilidad).
 create function app.cajas_propias(p_org uuid, p_usuario uuid) returns uuid[]
 language sql stable security definer set search_path = ''
@@ -66,6 +54,36 @@ as $$
   where a.org_id = p_org and a.user_id = p_usuario and k.tipo <> 'banco'
 $$;
 revoke execute on function app.cajas_propias(uuid, uuid) from public, anon, authenticated;
+
+-- ¿La caja ya no puede entrar en un precierre de esa fecha? La incluyó un cierre (general o parcial) de esa fecha o posterior, o tiene
+-- un pase fechado después: ese dinero todavía está en su saldo de ese día y pasaría dos veces.
+create function app.caja_ya_cerrada(p_org uuid, p_caja uuid, p_fecha date) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.cierre_caja c
+      join app.precierre_fin f on f.org_id = c.org_id and f.id = c.fin_id and f.tipo = 'cierre'
+      join app.precierre p on p.org_id = f.org_id and p.id = f.precierre_id
+      where c.org_id = p_org and c.caja_id = p_caja and p.fecha >= p_fecha)
+    or exists (select 1 from app.operacion o where o.org_id = p_org and o.caja_id = p_caja and o.origen = 'cierre_pase' and o.fecha > p_fecha
+      and o.revierte_a is null and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id))
+$$;
+revoke execute on function app.caja_ya_cerrada(uuid, uuid, date) from public, anon, authenticated;
+
+-- El precierre abierto en el que está la caja: el parcial que la tiene, o el general si la incluye.
+-- En sus propias cajas, la auxiliar cuenta contra un general anterior a hoy solo si no se movieron después: si no, compara con el saldo
+-- de hoy. La del delegado sigue en el general.
+create function app.precierre_de_caja(p_org uuid, p_caja uuid) returns app.precierre
+language sql stable security definer set search_path = ''
+as $$
+  select p.* from app.precierre p where p.org_id = p_org
+    and not exists (select 1 from app.precierre_fin f where f.org_id = p.org_id and f.precierre_id = p.id)
+    and case when p.parcial then exists (select 1 from app.precierre_saldo s where s.org_id = p.org_id and s.precierre_id = p.id and s.caja_id = p_caja)
+             else not app.caja_fuera_del_general(p_org, p_caja, p.fecha)
+               and (app.rol_actual() is distinct from 'AUX' or p.fecha >= app.hoy(p_org) or not p_caja = any (app.cajas_propias(p_org, auth.uid()))
+                    or not exists (select 1 from app.caja_movimiento m where m.org_id = p_org and m.caja_id = p_caja and m.fecha > p.fecha)) end
+  order by p.parcial desc, p.created_at desc limit 1
+$$;
+revoke execute on function app.precierre_de_caja(uuid, uuid) from public, anon, authenticated;
 
 -- barrera_cierre y precierre_vigente pasan a hablar solo del general.
 select pg_temp.parchar_caja('app.barrera_cierre(uuid)', 'f.tipo is distinct from ''reapertura''', 'f.tipo is distinct from ''reapertura'' and not p.parcial');
@@ -118,6 +136,32 @@ select pg_temp.parchar_caja('public.recibos_anulables(uuid,uuid)', 'when v_recha
 select pg_temp.parchar_caja('public.recibos_anulables(uuid,uuid)', E'\n  v_rechazo text;', '');
 
 -- ============================================================ arqueo: cada caja con su precierre
+-- ¿Un conteo posterior de la caja reemplaza a este? No, si este es de un precierre abierto que todavía tiene la caja y el posterior no:
+-- el control que hace la auxiliar con la fecha nueva no anula el arqueo que Contabilidad hizo para el general.
+create function app.conteo_reemplazado(p_org uuid, p_conteo uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.arqueo_conteo c
+    join app.arqueo_conteo x on x.org_id = c.org_id and x.caja_id = c.caja_id and x.n > c.n
+    where c.org_id = p_org and c.id = p_conteo
+      and not (x.precierre_id is distinct from c.precierre_id and exists (select 1 from app.precierre p
+        where p.org_id = c.org_id and p.id = c.precierre_id and (p.parcial or not app.caja_fuera_del_general(p_org, c.caja_id, p.fecha))
+          and not exists (select 1 from app.precierre_fin f where f.org_id = p.org_id and f.precierre_id = p.id))))
+$$;
+revoke execute on function app.conteo_reemplazado(uuid, uuid) from public, anon, authenticated;
+select pg_temp.parchar_caja('app.arqueo_validar()',
+  'exists (select 1 from app.arqueo_conteo c where c.org_id = new.org_id and c.caja_id = new.caja_id and c.n > v_c.n)',
+  'app.conteo_reemplazado(new.org_id, v_c.id)');
+select pg_temp.parchar_caja(f.funcion::regprocedure,
+  'exists (select 1 from app.arqueo_conteo x where x.org_id = v_org and x.caja_id = v_c.caja_id and x.n > v_c.n)', 'app.conteo_reemplazado(v_org, v_c.id)')
+from unnest(array['public.cerrar_arqueo(uuid,text)', 'public.preparar_ajuste(text,uuid,text,text)', 'public.autorizar_ajuste(uuid)']) f (funcion);
+select pg_temp.parchar_caja(f.funcion::regprocedure,
+  'exists (select 1 from app.arqueo_conteo x where x.org_id = c.org_id and x.caja_id = c.caja_id and x.n > c.n)', 'app.conteo_reemplazado(c.org_id, c.id)')
+from unnest(array['app.operacion_cierre()', 'app.arqueo_conteo_json(uuid,uuid)', 'public.arqueos_anteriores(uuid,integer)', 'public.arqueo_datos(uuid)']) f (funcion);
+-- Sin precierre propio (la auxiliar, con un general anterior abierto) no se le ofrece cerrar el conteo de Contabilidad.
+select pg_temp.parchar_caja('public.arqueo_datos(uuid)', 'and (v_pre.id is null or c.precierre_id = v_pre.id)',
+  'and (v_pre.id is null and not exists (select 1 from app.precierre p where p.org_id = c.org_id and p.id = c.precierre_id
+      and not exists (select 1 from app.precierre_fin f where f.org_id = p.org_id and f.precierre_id = p.id)) or c.precierre_id = v_pre.id)');
 select pg_temp.parchar_caja('public.registrar_conteo(text,uuid,jsonb,text,jsonb)', 'v_pre := app.precierre_vigente(v_org);', 'v_pre := app.precierre_de_caja(v_org, p_caja);');
 select pg_temp.parchar_caja('public.arqueo_datos(uuid)', 'v_pre := app.precierre_vigente(v_org);', 'v_pre := app.precierre_de_caja(v_org, p_caja);');
 select pg_temp.parchar_caja('public.preparar_ajuste(text,uuid,text,text)', 'v_pre := app.precierre_vigente(v_org);', 'v_pre := app.precierre_de_caja(v_org, v_c.caja_id);');
@@ -160,40 +204,44 @@ as $$
                       where p.org_id = p_org and p.fecha < p_fecha) previo
   cross join lateral (select coalesce(sum(m.delta), 0) as saldo from app.caja_movimiento m
                       where m.org_id = p_org and m.caja_id = k.id and m.fecha <= p_fecha) s
-  left join lateral (select x.* from app.arqueo_conteo x where x.org_id = p_org and x.caja_id = k.id order by x.n desc limit 1) c on true
+  -- El último conteo de ESTE precierre; si no tiene ninguno, el último de todos.
+  left join lateral (select x.* from app.arqueo_conteo x where x.org_id = p_org and x.caja_id = k.id
+                     order by coalesce(x.precierre_id = p_precierre, false) desc, x.n desc limit 1) c on true
   left join app.arqueo a on a.org_id = p_org and a.conteo_id = c.id
   left join app.caja b on b.org_id = p_org and b.id = k.destino_id
   where k.org_id = p_org and k.tipo <> 'banco'
     -- Un parcial tiene sus cajas; el general, todas las que no tiene un parcial.
     and case when exists (select 1 from app.precierre p where p.org_id = p_org and p.id = p_precierre and p.parcial)
              then exists (select 1 from app.precierre_saldo x where x.org_id = p_org and x.precierre_id = p_precierre and x.caja_id = k.id)
-             else not app.caja_fuera_del_general(p_org, k.id, p_fecha) end
+             -- La auxiliar sin precierre ve sus cajas con su saldo, entren o no en el general.
+             else p_precierre is null and app.rol_actual() = 'AUX' or not app.caja_fuera_del_general(p_org, k.id, p_fecha) end
 $$;
 
--- Qué días se pueden precerrar (punto 25). p_cajas null: el general; con cajas: el parcial de esas cajas, que además no puede quedar
--- antes de un general abierto ni repetir un cierre (general o parcial) que ya incluyó alguna.
+-- Qué días se pueden precerrar (punto 25). p_cajas null: el general. Con cajas: el parcial, que vale si alguna de ellas todavía no está
+-- cerrada para ese día (app.caja_ya_cerrada) y no queda antes de un general abierto.
 create function app.fechas_precierre(p_org uuid, p_cajas uuid[]) returns date[]
 language sql stable security definer set search_path = ''
 as $$
-  with x as (
+  with a as ( -- las cajas que hoy siguen abiertas (una vez, no por cada operación)
+    select array(select c from unnest(p_cajas) c where not app.caja_ya_cerrada(p_org, c, app.hoy(p_org))) as cajas
+  ),
+  x as (
     select app.hoy(p_org) as hoy,
-      (select max(o.fecha) from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
+      (select max(o.fecha) from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id cross join a
         where o.org_id = p_org and o.origen is distinct from 'cierre_pase' and (k.tipo <> 'banco' or o.caja_destino_id is not null)
-          and (p_cajas is null or o.caja_id = any (p_cajas) or o.caja_destino_id = any (p_cajas))) as ultima,
-      case when p_cajas is null then (select b.fecha from app.barrera_cierre(p_org) b)
-           else (select max(p.fecha) from app.precierre p
-                 join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
-                 join app.cierre_caja c on c.org_id = f.org_id and c.fin_id = f.id and c.caja_id = any (p_cajas)
-                 where p.org_id = p_org) end as cerrada,
+          and (p_cajas is null or o.caja_id = any (a.cajas) or o.caja_destino_id = any (a.cajas))) as ultima,
+      case when p_cajas is null then (select b.fecha from app.barrera_cierre(p_org) b) end as cerrada,
       case when p_cajas is not null then (app.precierre_vigente(p_org)).fecha end as general
   )
   select coalesce(array_agg(f order by f desc), '{}') from x,
     lateral (select x.hoy as f union select x.ultima where x.ultima < x.hoy) d
-  where (x.cerrada is null or f > x.cerrada) and (x.general is null or f >= x.general)
-    -- Un pase fechado después de f (el lunes, por un cierre de sábado) no está en el saldo de f: cerrar f lo pasaría dos veces.
-    and not exists (select 1 from app.operacion o where o.org_id = p_org and o.origen = 'cierre_pase' and o.fecha > f and o.revierte_a is null
-                      and case when p_cajas is null then not app.caja_fuera_del_general(p_org, o.caja_id, f) else o.caja_id = any (p_cajas) end
-                      and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id))
+  where case when p_cajas is null then (x.cerrada is null or f > x.cerrada)
+      -- Un pase fechado después de f (el lunes, por un cierre de sábado) no está en el saldo de f: cerrar f lo pasaría dos veces.
+      and not exists (select 1 from app.operacion o where o.org_id = p_org and o.origen = 'cierre_pase' and o.fecha > f and o.revierte_a is null
+                        and not app.caja_fuera_del_general(p_org, o.caja_id, f)
+                        and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id))
+    else (x.general is null or f >= x.general)
+      and exists (select 1 from unnest(p_cajas) c (id) where not app.caja_ya_cerrada(p_org, c.id, f)) end
 $$;
 revoke execute on function app.fechas_precierre(uuid, uuid[]) from public, anon, authenticated;
 create or replace function app.fechas_precierre(p_org uuid) returns date[]
@@ -238,6 +286,11 @@ begin
     v_cajas := app.cajas_propias(v_org, auth.uid());
     if cardinality(v_cajas) = 0 then
       raise exception 'No tienes una caja asignada: pídela a Contabilidad en Configuración, Cajas.' using errcode = 'P0001';
+    end if;
+    -- La que ya cerró otra persona (una caja compartida) no vuelve a entrar; las demás sí.
+    v_cajas := array(select c from unnest(v_cajas) c where p_fecha is null or not app.caja_ya_cerrada(v_org, c, p_fecha));
+    if cardinality(v_cajas) = 0 then
+      raise exception 'Tus cajas ya están cerradas con esa fecha: no queda ninguna por precerrar.' using errcode = 'P0001';
     end if;
   end if;
   -- Una caja está en un solo precierre abierto: dos personas que la comparten no la precierran a la vez.
@@ -380,11 +433,26 @@ begin
   else
     v_pre := app.precierre_vigente(v_org);
     select b.fecha into v_cerrada from app.barrera_cierre(v_org) b where b.cerrado;
-    -- Punto 22: días anteriores a hoy que quedaron sin cerrar (solo después del primer cierre). Lo que ya cerró un parcial no cuenta.
-    select min(o.fecha) into v_desde from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
-    where o.org_id = v_org and (k.tipo <> 'banco' or o.caja_destino_id is not null) and o.origen is distinct from 'cierre_pase' and o.fecha > v_cerrada and o.fecha < v_hoy
-      and (not app.caja_cerrada_parcial(v_org, o.caja_id, o.fecha)
-           or o.caja_destino_id is not null and not app.caja_cerrada_parcial(v_org, o.caja_destino_id, o.fecha));
+    -- Punto 22: días anteriores a hoy que quedaron sin cerrar (solo después del primer cierre). Caja por caja, desde el último cierre que
+    -- de verdad la incluyó; las que están en un parcial abierto ya salen en «parciales».
+    select min(m.fecha) into v_desde from app.caja k
+    cross join lateral (select max(p.fecha) as fecha from app.cierre_caja c
+        join app.precierre_fin f on f.org_id = c.org_id and f.id = c.fin_id
+        join app.precierre p on p.org_id = f.org_id and p.id = f.precierre_id
+        where c.org_id = v_org and c.caja_id = k.id) u
+    cross join lateral (select min(x.fecha) as fecha from app.caja_movimiento x
+        join app.operacion o on o.org_id = x.org_id and o.id = x.operacion_id
+        left join app.operacion r on r.org_id = o.org_id and r.id = o.revierte_a
+        -- La que nunca entró en uno cuenta desde el primer cierre general.
+        where x.org_id = v_org and x.caja_id = k.id and x.fecha < v_hoy
+          and x.fecha >= coalesce(u.fecha + 1, (select min(p.fecha) from app.precierre p
+                join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
+                where p.org_id = v_org and not p.parcial))
+          and coalesce(o.origen, r.origen) is distinct from 'cierre_pase') m
+    where k.org_id = v_org and k.tipo <> 'banco' and v_cerrada is not null
+      and not exists (select 1 from app.precierre p
+        join app.precierre_saldo s on s.org_id = p.org_id and s.precierre_id = p.id and s.caja_id = k.id
+        where p.org_id = v_org and p.parcial and not exists (select 1 from app.precierre_fin f where f.org_id = p.org_id and f.precierre_id = p.id));
   end if;
   v_dia := coalesce(v_pre.fecha, v_hoy);
   return jsonb_build_object(
@@ -393,6 +461,18 @@ begin
     'dia', v_dia,
     'manana', coalesce(app.fecha_pase_de(v_org, v_pre.id), app.fecha_pase(v_org, v_dia)),
     'general', (app.precierre_vigente(v_org)).fecha,
+    -- Hasta qué fecha frena el general (abierto o cerrado): reabrir un precierre propio no abre esos días.
+    'barrera', (select b.fecha from app.barrera_cierre(v_org) b),
+    -- La auxiliar sin día por precerrar porque un pase de sus cajas lleva fecha futura (no porque las haya cerrado hoy).
+    'pase_pendiente', case when v_aux then (select case when count(*) > 0 then jsonb_build_object('fecha', min(o.fecha),
+          'cajas', string_agg(distinct k.nombre, ', ')) end
+        from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
+        where o.org_id = v_org and o.caja_id = any (v_mias) and o.origen = 'cierre_pase' and o.fecha > v_hoy and o.revierte_a is null
+          and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)
+          and not exists (select 1 from app.cierre_caja c
+            join app.precierre_fin f on f.org_id = c.org_id and f.id = c.fin_id
+            join app.precierre p on p.org_id = f.org_id and p.id = f.precierre_id
+            where c.org_id = v_org and c.caja_id = o.caja_id and p.fecha >= v_hoy)) end,
     'precierre', case when v_pre.id is not null then app.precierre_json(v_org, v_pre.id) end,
     'bloqueo', v_bloqueo,
     'sin_caja', coalesce(v_aux and cardinality(v_mias) = 0, false),
@@ -410,16 +490,17 @@ begin
           'cajas', coalesce((select jsonb_agg(to_jsonb(x) order by x.codigo) from app.cierre_cajas(v_org, p.fecha, p.id) x), '[]'::jsonb)) order by p.created_at)
       from app.precierre p
       where p.org_id = v_org and p.parcial and not exists (select 1 from app.precierre_fin f where f.org_id = p.org_id and f.precierre_id = p.id)), '[]'::jsonb) end,
-    -- Y los que ya se cerraron desde el último cierre general (sus arqueos se imprimen y la fecha del pase se puede cambiar).
+    -- Y los de cada quien desde el último cierre general: los de esa fecha en adelante y los que se cerraron después de él, aunque sean de
+    -- antes (sus arqueos se imprimen y la fecha del pase se puede cambiar).
     'cierres_parciales', case when v_aux then '[]'::jsonb else coalesce((
-      select jsonb_agg(app.cierre_hecho_json(v_org, t.id) order by t.fecha desc, t.created_at desc)
-      from (select f.id, p.fecha, f.created_at from app.precierre_fin f
-            join app.precierre p on p.org_id = f.org_id and p.id = f.precierre_id
-            where f.org_id = v_org and f.tipo = 'cierre' and p.parcial
-              and p.fecha >= coalesce((select max(g.fecha) from app.precierre g
-                    join app.precierre_fin h on h.org_id = g.org_id and h.precierre_id = g.id and h.tipo = 'cierre'
-                    where g.org_id = v_org and not g.parcial), '-infinity')
-            order by p.fecha desc, f.created_at desc limit 10) t), '[]'::jsonb) end,
+      select jsonb_agg(app.cierre_hecho_json(v_org, f.id) order by p.fecha desc, f.created_at desc)
+      from app.precierre_fin f
+      join app.precierre p on p.org_id = f.org_id and p.id = f.precierre_id
+      left join lateral (select g.fecha, h.created_at from app.precierre g
+            join app.precierre_fin h on h.org_id = g.org_id and h.precierre_id = g.id and h.tipo = 'cierre'
+            where g.org_id = v_org and not g.parcial order by g.fecha desc limit 1) u on true
+      where f.org_id = v_org and f.tipo = 'cierre' and p.parcial
+        and (u.fecha is null or p.fecha >= u.fecha or f.created_at > u.created_at)), '[]'::jsonb) end,
     'cajas', coalesce((select jsonb_agg(to_jsonb(x) order by x.codigo) from app.cierre_cajas(v_org, v_dia, v_pre.id) x
                        where not v_aux or v_pre.id is not null or x.caja_id = any (v_mias)), '[]'::jsonb),
     -- Las cajas que el general de ese día deja fuera porque las tiene un parcial: la pantalla lo dice.
@@ -438,7 +519,9 @@ begin
         order by k.codigo)
       from app.caja k
       cross join lateral app.precierre_de_caja(k.org_id, k.id) pc
-      join lateral (select x.* from app.arqueo_conteo x where x.org_id = k.org_id and x.caja_id = k.id order by x.n desc limit 1) u on true
+      -- El mismo conteo que usa el cierre: el del precierre abierto de la caja y, si no tiene, el último.
+      join lateral (select x.* from app.arqueo_conteo x where x.org_id = k.org_id and x.caja_id = k.id
+                    order by coalesce(x.precierre_id = pc.id, false) desc, x.n desc limit 1) u on true
       left join lateral (select y.conteo_id, app.recibo_texto(o.serie, o.numero) as recibo,
             coalesce(o.fecha <= pc.fecha and r.fecha > pc.fecha, false) as ciego
           from app.arqueo_ajuste y
@@ -492,6 +575,13 @@ begin
   end if;
   return new;
 end $$;
+
+-- El pase de un parcial cerrado tarde salió después del general que había en ese momento: el aviso de feriados parte de ese día.
+select pg_temp.parchar_caja('app.aviso_pase(uuid,date[])', 'case when o.id = cc.operacion_id then p.fecha else o.fecha - 1 end',
+  'case when o.id <> cc.operacion_id then o.fecha - 1 when not p.parcial then p.fecha else greatest(p.fecha, (select g.fecha from app.precierre g
+          where g.org_id = p_org and not g.parcial and g.created_at <= f.created_at and not exists (select 1 from app.precierre_fin x
+              where x.org_id = g.org_id and x.precierre_id = g.id and x.tipo = ''reapertura'' and x.created_at <= f.created_at)
+          order by g.fecha desc limit 1)) end');
 
 -- «Día cerrado» en el resumen es el cierre general: el de una sola persona no cierra el día.
 select pg_temp.parchar_caja('public.resumen_dia(date,date)', 'f.tipo = ''cierre''', 'f.tipo = ''cierre'' and not p.parcial', 2);

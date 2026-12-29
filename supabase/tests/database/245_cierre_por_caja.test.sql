@@ -1,5 +1,5 @@
 begin;
-select plan(106);
+select plan(157);
 
 -- Cierre por caja (docs/plan-cierre-por-caja.md, parte 2): la auxiliar hace precierre, arqueo y cierre de sus cajas sin frenar ni
 -- esperar a la contadora. El «hoy» se fija y avanza día por día desde el lunes 14-jun-2027.
@@ -358,6 +358,159 @@ select is(pg_temp.pre('p30'), 'ok', 'precierre del 30');
 select matches(pg_temp.err($$update app.periodo set estado = 'en_revision' where org_id = pg_temp.org() and '2027-06-30' between fecha_inicio and fecha_fin$$),
   '^P0001: No se puede pasar a revisión ni cerrar este mes: aux@test.local tiene sus cajas en precierre del día 30/06/2027. Primero cierra ese precierre o reábrelo',
   'el mes no pasa a revisión');
+
+-- ============================================================ correcciones de la revisión: julio, desde un general limpio
+create function pg_temp.ven() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-0000000000e2') $$;
+create function pg_temp.ahorro(p_imp numeric) returns uuid language sql as $$
+  select pg_temp.op(jsonb_build_object('sentido', 'entrada', 'caja', 'AAU', 'fecha', pg_temp.hoy()::text, 'persona_id', (select v from ids where k = 'juan'),
+    'lineas', jsonb_build_array(jsonb_build_object('concepto', 'AHORRO', 'importe', p_imp)))) $$;
+-- El general entero: precierre, contar lo que tiene dinero y cerrar.
+create function pg_temp.todo(p_clave text) returns text language plpgsql as $$
+declare v text; k record;
+begin
+  perform pg_temp.con();
+  v := pg_temp.pre(p_clave);
+  for k in select c.codigo from app.cierre_cajas(pg_temp.org(), pg_temp.hoy(), pg_temp.general()) x join app.caja c on c.id = x.caja_id where x.saldo <> 0 loop
+    perform pg_temp.arquear(k.codigo);
+  end loop;
+  return v || ' ' || pg_temp.cerrar(pg_temp.general());
+end $$;
+create function pg_temp.conteo(p_caja text, p_monto numeric) returns jsonb language sql as $$
+  select public.registrar_conteo('m-' || nextval('sq'), pg_temp.caja(p_caja), pg_temp.cortes(p_monto), 'Conteo de prueba') $$;
+grant execute on all functions in schema pg_temp to authenticated;
+select pg_temp.aux();
+select public.reabrir_dia('r30', pg_temp.mio(), 'Fin de la prueba de fin de mes');
+select pg_temp.es('2027-07-05');
+select is(pg_temp.todo('g0705'), 'ok ok', 'julio empieza con un general limpio');
+
+-- (1) Conteos con un general abierto de ayer.
+select pg_temp.es('2027-07-06');
+select pg_temp.aux(); select pg_temp.ing(30, 'IAU');
+select pg_temp.con(); select pg_temp.ahorro(10); select pg_temp.ing(5, 'ING');
+select pg_temp.ven(); select pg_temp.ing(10, 'IDE');
+select pg_temp.con();
+select is(pg_temp.pre('g0706'), 'ok', 'general del 6 con las cajas de la auxiliar');
+insert into ids select 'primero', (pg_temp.conteo('IAU', 28) ->> 'conteo_id')::uuid;
+insert into ids select 'segundo', (pg_temp.conteo('IAU', 29) ->> 'conteo_id')::uuid;
+select matches(pg_temp.err(format('select public.cerrar_arqueo(%L, %L)', (select v from ids where k = 'primero'), 'Falta')), '^P0001: Hay un conteo más reciente',
+  'recontar en el mismo precierre sigue reemplazando al anterior');
+select pg_temp.arquear('ING'); select pg_temp.arquear('AAU'); select pg_temp.arquear('IDE');
+select pg_temp.es('2027-07-07');
+select pg_temp.aux(); select pg_temp.ing(40, 'IAU');
+select pg_temp.con(); select pg_temp.ahorro(3);
+select pg_temp.ven(); select pg_temp.ing(7, 'IDE');
+select pg_temp.aux();
+select is(pg_temp.arquear('IDE'), 10.00, 'la caja del delegado que cuenta la auxiliar sigue atada al general abierto');
+select is((pg_temp.conteo('AAU', 13) ->> 'esperado')::numeric, 13.00, 'su caja de ahorro la controla con el saldo de hoy');
+select public.cerrar_arqueo((select id from app.arqueo_conteo order by n desc limit 1), null);
+select is((pg_temp.conteo('IAU', 70) ->> 'esperado')::numeric, 70.00, 'y la de ingresos igual');
+select pg_temp.con();
+select is(pg_temp.err(format('select public.cerrar_arqueo(%L, %L)', (select v from ids where k = 'segundo'), 'Falta un billete')), 'ok',
+  'el control de la auxiliar no anula el conteo que Contabilidad hizo para el general');
+select is((select string_agg((x ->> 'diferencia') || ' ' || (x ->> 'dia') || ' ' || coalesce(x ->> 'razon', 'ajustable'), ',')
+    from jsonb_array_elements(public.cierre_estado() -> 'diferencias') x where x ->> 'caja_id' = pg_temp.caja('IAU')::text),
+  '-1.00 2027-07-06 ajustable', 'su diferencia sigue a la vista');
+select is(pg_temp.err(format('select public.preparar_ajuste(%L, %L, %L, %L)', 'aj-0706', (select v from ids where k = 'segundo'), 'Billete faltante', 'Acta ficticia 2')),
+  'ok', 'y se puede preparar su ajuste');
+select is(pg_temp.cerrar(pg_temp.general()), 'ok', 'el general se cierra con los conteos de Contabilidad');
+select matches(pg_temp.pases_de('AAU'), '2027-07-07 10\.00$', 'y el ahorro pasa al banco, no se queda callado');
+select matches(pg_temp.pases_de('IAU'), '2027-07-07 29\.00$', 'igual que ingresos');
+
+-- (3) y (5) Un parcial que se cierra después de un general posterior.
+select pg_temp.es('2027-07-08');
+select pg_temp.aux();
+select is(pg_temp.pre('p0708'), 'ok', 'precierre del 8');
+select pg_temp.arquear('IAU'); select pg_temp.arquear('AAU');
+select pg_temp.es('2027-07-09');
+select is(pg_temp.todo('g0709'), 'ok ok', 'general del 9 sin las cajas del parcial');
+select pg_temp.aux();
+select is(pg_temp.cerrar(pg_temp.mio()), 'ok', 'el parcial del 8 se cierra después');
+select pg_temp.con();
+select is((select count(*)::int from jsonb_array_elements(public.cierre_estado() -> 'cierres_parciales') x where x ->> 'fecha' = '2027-07-08'), 1,
+  'Contabilidad lo ve aunque sea anterior al último general');
+select is((select count(*)::int from jsonb_array_elements(public.cierre_estado() -> 'cierres_parciales') x where x ->> 'fecha' < '2027-07-08'), 0,
+  'los cerrados antes de ese general ya no se listan');
+select is(app.aviso_pase(pg_temp.org(), array['2027-07-09'::date]), null, 'no avisa de un pase que ya salió con la fecha que le toca');
+select matches(public.guardar_feriados('[{"fecha":"2027-07-12","nombre":"Feriado de prueba"}]'),
+  'el cierre del 08/07/2027 pasó el dinero a banco con fecha 12/07/2027 y con este cambio le tocaría el 13/07/2027', 'un feriado en la fecha del pase sí avisa');
+select public.borrar_feriado('2027-07-12');
+
+-- (2) y (9) Cierra el viernes y cobra el sábado.
+select pg_temp.es('2027-07-12');
+select is(pg_temp.todo('g0712'), 'ok ok', 'general del lunes');
+select pg_temp.es('2027-07-16');
+select pg_temp.aux(); select pg_temp.ing(12, 'IAU');
+select pg_temp.con(); select pg_temp.ahorro(1);
+select pg_temp.aux();
+select is(pg_temp.pre('p0716'), 'ok', 'precierre del viernes');
+select pg_temp.arquear('IAU'); select pg_temp.arquear('AAU');
+select is(pg_temp.cerrar(pg_temp.mio()), 'ok', 'cierra el viernes con pase al lunes');
+select is(public.cierre_estado() ->> 'pase_pendiente', null, 'el mismo día lo que pasa es que sus cajas ya están cerradas');
+select pg_temp.es('2027-07-17');
+select pg_temp.aux(); select pg_temp.ing(6, 'IAU');
+select is(public.cierre_estado() -> 'fechas', '[]'::jsonb, 'el sábado no tiene día por precerrar');
+select is((public.cierre_estado() #>> '{pase_pendiente,fecha}') || ' ' || (public.cierre_estado() #>> '{pase_pendiente,cajas}'), '2027-07-19 Ahorro de la auxiliar, Caja de la auxiliar', 'y la pantalla sabe que es por el pase del lunes');
+select is(jsonb_array_length(public.cierre_estado() -> 'cajas'), 2, 'sigue viendo sus cajas con su saldo');
+select pg_temp.con();
+select is(pg_temp.pre('g0717'), 'ok', 'general del sábado');
+select is(pg_temp.cajas_de(pg_temp.general()), 'AHO,IDE,ING', 'sin las cajas cuyo pase salió con fecha posterior');
+select public.reabrir_dia('r0717', pg_temp.general(), 'Prueba');
+
+-- (4) Días sin cerrar, caja por caja.
+select pg_temp.es('2027-07-19');
+select is(pg_temp.todo('g0719'), 'ok ok', 'general del lunes');
+select pg_temp.es('2027-07-20');
+select pg_temp.con();
+select lives_ok($$select public.registrar_traspaso('t-0720', '{"origen":"BNU","destino":"IAU","importe":5,"glosa":"Cambio para la caja","referencia":"BOL-0720"}')$$, 'del banco a la caja de la auxiliar');
+select pg_temp.aux();
+select is(pg_temp.pre('p0720'), 'ok', 'precierre del 20');
+select pg_temp.arquear('IAU');
+select is(pg_temp.cerrar(pg_temp.mio()), 'ok', 'la auxiliar cierra');
+select pg_temp.es('2027-07-21');
+select pg_temp.con();
+select is(public.cierre_estado() ->> 'sin_cerrar_desde', null, 'el lado banco de un traspaso no deja el día sin cerrar');
+select pg_temp.aux(); select pg_temp.ing(8, 'IAU');
+select is(pg_temp.pre('p0721'), 'ok', 'precierre del 21');
+select is(pg_temp.todo('g0721'), 'ok ok', 'general del 21 sin sus cajas');
+select pg_temp.es('2027-07-22');
+select pg_temp.con();
+select is(public.cierre_estado() ->> 'sin_cerrar_desde', null, 'con el parcial abierto ya se ve en «parciales»');
+select pg_temp.aux();
+select is(pg_temp.err(format('select public.reabrir_dia(%L, %L, %L)', 'r0721', pg_temp.mio(), 'Me equivoqué')), 'ok', 'reabre el parcial');
+select is(public.cierre_estado() ->> 'barrera', '2027-07-21', 'y sabe que el general sigue frenando hasta ese día');
+select pg_temp.con();
+select is(public.cierre_estado() ->> 'sin_cerrar_desde', '2027-07-21', 'esa plata no entró en ningún cierre y se avisa');
+select is(pg_temp.todo('g0722'), 'ok ok', 'el general siguiente la recoge');
+select pg_temp.es('2027-07-23');
+select pg_temp.con();
+select is(public.cierre_estado() ->> 'sin_cerrar_desde', null, 'y el aviso se va');
+
+-- (6) Una caja compartida que ya cerró otra persona.
+select pg_temp.adm();
+select public.asignar_caja('a0000000-0000-0000-0000-0000000000d2', 'ingresos', 'BOB', 'IAU');
+select pg_temp.aux2(); select pg_temp.ing(4, 'IAU');
+select pg_temp.con(); select pg_temp.ahorro(2);
+select pg_temp.aux2();
+select is(pg_temp.pre('q0723'), 'ok', 'la otra persona precierra la compartida');
+select pg_temp.arquear('IAU');
+select is(pg_temp.cerrar(pg_temp.mio('a0000000-0000-0000-0000-0000000000d2')), 'ok', 'y la cierra');
+select pg_temp.aux();
+select is(public.cierre_estado() -> 'fechas', '["2027-07-23"]'::jsonb, 'a la auxiliar le queda el día por su otra caja');
+select is(pg_temp.pre('p0723'), 'ok', 'y puede precerrar');
+select is(pg_temp.cajas_de(pg_temp.mio()), 'AAU', 'solo la que no está cerrada');
+select pg_temp.arquear('AAU');
+select is(pg_temp.cerrar(pg_temp.mio()), 'ok', 'y cierra');
+select pg_temp.aux2();
+select matches(pg_temp.pre('q0723b'), '^P0001: Tus cajas ya están cerradas con esa fecha', 'si no queda ninguna, lo dice');
+select pg_temp.adm();
+select public.cambiar_caja_asignada('a0000000-0000-0000-0000-0000000000d2', 'IAU', 'quitar');
+
+-- (3) Sin tope: once cierres seguidos de la auxiliar se ven los once.
+select is((select string_agg(distinct pg_temp.dia_solo(d::date, 1), ',') from unnest(array['2027-07-26', '2027-07-27', '2027-07-28', '2027-07-29', '2027-07-30',
+  '2027-08-02', '2027-08-03', '2027-08-04', '2027-08-05', '2027-08-06', '2027-08-09']) d), 'ok ok', 'once días sola');
+select pg_temp.con();
+select is((select count(*)::int from jsonb_array_elements(public.cierre_estado() -> 'cierres_parciales') x where x ->> 'fecha' >= '2027-07-26'), 11, 'y se listan todos');
+select is(pg_temp.cuadre(), '', 'caja = mayor');
 
 select * from finish();
 rollback;

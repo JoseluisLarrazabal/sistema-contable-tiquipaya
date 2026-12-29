@@ -10,7 +10,7 @@ import { FechaTexto } from "@/components/fecha-texto";
 import { imprimirComo } from "@/lib/imprimir";
 import { detallesConteos, type Conteo } from "../arqueo/acciones";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, puedeQuedar, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre, type CierreHecho, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { arqueosDelDia, avisoPosterior, avisoReapertura, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, puedeQuedar, sinDiaMisCajas, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre, type CierreHecho, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
 import { autorizarAjuste, cambiarFechaPase, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -110,18 +110,19 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
           <>
             <p>Lo hizo {p.usuario ?? "—"} el {p.hora}. No entran operaciones {aux ? "en tus cajas " : ""}con fecha {dma(p.fecha)} ni anterior; las de días siguientes siguen entrando.</p>
             {!soloLectura && <Reabrir id={p.id} titulo={aux ? "Reabrir mi precierre" : "Reabrir el día"}
-              exito={aux ? "Reabriste tu precierre: tus cajas vuelven a recibir operaciones." : "El día se reabrió: vuelven a entrar operaciones."} pendiente={pendiente} enviar={enviar} />}
+              exito={aux ? avisoReapertura("tus cajas", p.fecha, e.barrera) : "El día se reabrió: vuelven a entrar operaciones."} pendiente={pendiente} enviar={enviar} />}
           </>
         ) : e.sin_caja ? (
           <p className="hint">No tienes una caja asignada. Pídela a Contabilidad en Configuración, Cajas.</p>
         ) : e.bloqueo ? (
           <p className="hint">{e.bloqueo}</p>
         ) : e.fechas.length === 0 ? (
-          <p className="hint">{aux ? "No hay ningún día por precerrar: tus cajas de hoy ya están cerradas." : sinDiaPorPrecerrar(e)}</p>
+          <p className="hint">{aux ? sinDiaMisCajas(e.pase_pendiente) : sinDiaPorPrecerrar(e)}</p>
         ) : soloLectura ? <p className="hint">No hay ningún día en precierre.</p> : (
           <form className="frm" onSubmit={(x) => { x.preventDefault(); setConfirmaPre(dia); }}>
             <p className="hint">{aux ? "Desde el precierre no entran operaciones en tus cajas con esa fecha ni anteriores. Después las cuentas y las cierras."
               : "Desde el precierre no entran operaciones con esa fecha ni anteriores. Después se cuentan las cajas y se cierra."}</p>
+            {e.pase_pendiente && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>No entra en el precierre de hoy: {e.pase_pendiente.cajas}. Su pase ya salió con fecha {dma(e.pase_pendiente.fecha)}; lo que cobres ahí entra en el cierre de ese día.</span></p>}
             {e.fechas.length > 1 && (
               <div className="field"><label htmlFor="cie-fecha">Día a cerrar</label>
                 <select id="cie-fecha" className="input" value={dia} onChange={(x) => setFecha(x.target.value)}>
@@ -165,7 +166,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
           <div className="caja">
             <h2 className="sec" id={`pa-${x.id}`}>Cajas de {x.usuario ?? "—"}: en precierre del {dma(x.fecha)}</h2>
             <p>Lo hizo el {x.hora}. Las puede cerrar quien las usa, o Contabilidad desde aquí.</p>
-            {!soloLectura && <Reabrir id={x.id} titulo={`Reabrir el precierre de ${x.usuario ?? "—"}`} exito="Se reabrió: esas cajas vuelven a recibir operaciones." pendiente={pendiente} enviar={enviar} />}
+            {!soloLectura && <Reabrir id={x.id} titulo={`Reabrir el precierre de ${x.usuario ?? "—"}`} exito={avisoReapertura("esas cajas", x.fecha, e.barrera)} pendiente={pendiente} enviar={enviar} />}
           </div>
           <Tarjetas etiqueta={`pa-${x.id}`} cajas={x.cajas} hasta={x.fecha} cerrado={false} soloLectura={soloLectura} diferencias={e.diferencias} />
           <ImprimirArqueos {...arqueosDelDia(x.cajas)} dia={x.fecha} />
