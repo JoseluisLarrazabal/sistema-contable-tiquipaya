@@ -6,7 +6,7 @@ Decisión del CTO (10-dic): estos tres formatos (hoja de ruta, recibo de ahorro,
 
 ## 1. Hoja de ruta (serie HR): impresión sobre formulario preimpreso
 
-Solo se imprimen los **datos**; el formulario (logo, rótulos, casillas) ya viene impreso. Por eso las posiciones importan y se calibran contra el formulario en blanco (pedido a la contadora el 14-dic, **sin respuesta aún**). Una hoja = un recibo HR = una semana.
+Solo se imprimen los **datos**; el formulario (logo, rótulos, casillas) ya viene impreso. Por eso las posiciones importan y se calibran contra el formulario en blanco (pedido a la contadora el 14-dic, **sin respuesta aún**). Una hoja = un recibo HR = una semana. **Papel (CTO, 29-dic): oficio.** El sistema no declara el tamaño: usa el elegido en la impresora de hojas, y las posiciones se miden desde el borde superior izquierdo, así que no cambian.
 
 Cuerpo (texto horizontal):
 
@@ -43,7 +43,7 @@ Desde AUX-08 la hoja se imprime aparte del recibo, con su propio botón, y se pu
 
 ## 1.b Recibo del cobro: recibo completo
 
-Un solo RECIBO-COBRO por cobro de ventanilla (hojas, semanas atrasadas, nivelación y frecuencias), con la cabecera del recibo de ahorro y una tabla que crece con las líneas. Detalle en [`plan-recibo-unico.md`](plan-recibo-unico.md).
+Un solo RECIBO-COBRO por cobro de ventanilla (hojas, semanas atrasadas, nivelación, frecuencias y, desde el 29-dic, el ahorro cobrado con ellas). Desde Cobrar sale siempre en rollo de 80 mm. En carta, con la cabecera del recibo de ahorro y una tabla que crece con las líneas. Detalle en [`plan-recibo-unico.md`](plan-recibo-unico.md).
 
 ## 2. Recibo de ahorro (serie AH): recibo completo
 
@@ -81,7 +81,7 @@ Mismo estilo que el recibo de ahorro, con varias filas de ítems. Se detalla cua
 - **Windows:** controlador «Advanced Printer Driver» de Epson para la TM-T20IV-L. Configuración, una sola vez por equipo:
   1. Configuración, Bluetooth y dispositivos, Impresoras y escáneres, la Epson TM-T20IV, «Preferencias de impresión»: papel de rollo de 80 mm (`Roll Paper 80 x 297 mm`), corte al final de cada página y ahorro de papel arriba y abajo. Aceptar.
   2. En Chrome, al imprimir un recibo: destino la Epson TM-T20IV; en «Más opciones», tamaño del papel de rollo de 80 mm, márgenes «Ninguno», escala «Predeterminada» (100) y sin encabezados ni pies de página. Chrome lo recuerda.
-  3. Para egresos, hojas de ruta y reportes se cambia el destino a la impresora de hojas, con papel carta.
+  3. Para egresos y reportes se cambia el destino a la impresora de hojas, con papel carta; para la hoja de ruta, la misma impresora con papel oficio.
 - En el diálogo de Chrome: escala 100 % y márgenes ninguno.
 - **Papel de referencia:** el recibo de cobro impreso el 28-dic desde Firefox en Linux, aprobado por el CTO. En los navegadores de Windows tiene que salir igual.
 - **Firefox en Windows (foto del 29-dic; la contadora usa Chrome y probó también con este):** con el papel de rollo bien elegido y márgenes «Predeterminado», el recibo salía al 68 % del ancho, porque Firefox descuenta esos márgenes de las medidas `vw`. Desde el 29-dic las medidas salen del ancho del propio recibo y llena el rollo con cualquier margen (comprobado con Firefox 162 y Chrome generando el papel). Ajustes: destino la Epson TM-T20IV-L, papel `Roll Paper 80 x 297 mm`, márgenes «Ninguno» y sin «Imprimir encabezados y pies de página».
