@@ -67,7 +67,9 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | Fechas de la campaña (`guardar_campana_ahorro`) | sí | sí | — | — | — | — |
 | Lista de la campaña (`devolucion_ahorros`) | sí | sí | — | sí | sí | sí |
 | Saldo y movimientos de ahorro | sí | sí | sí | sí | sí | sí |
-| Reportes, libros, caja, arqueos, cierre del día, kardex, bitácora, configuración (lectura) | sí | sí | — | — | sí | sí |
+| «Cajas y arqueo»: saldos y movimientos (`caja_diaria`, `movimientos_caja`) | sí | sí | solo las que tiene asignadas, sin bancos (29-dic) | — | sí | sí |
+| Contar y cerrar el arqueo | sí | sí | las suyas y la del delegado | la suya de ahorro | — | — |
+| Reportes, libros, cierre del día, kardex, bitácora, configuración (lectura) | sí | sí | — | — | sí | sí |
 
 - `concepto.roles_habilitados` sigue admitiendo solo ADM, CON y AUX. VEN cuenta como AUX al vender hojas (`app.rol_habilitado`); AUX y SEC no necesitan que el concepto de ahorro los habilite.
 - `tests/database/124_roles_matriz.test.sql` clasifica toda función pública ejecutable por `authenticated` como consulta, cambio o propia, con sus roles. Una función nueva sin clasificar hace fallar la prueba: se agrega en la tabla `catalogo` del principio del archivo.

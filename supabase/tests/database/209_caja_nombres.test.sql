@@ -54,7 +54,7 @@ select is((select string_agg(email || '=' || coalesce(rol, '-'), ',') from publi
   'el delegado sigue viendo solo a quien lleva una caja, sin roles');
 select pg_temp.como('d');
 select throws_ok('select * from public.usuarios_de_caja()', '42501', null, 'la auxiliar sigue sin listar usuarios');
-select throws_ok(format('select * from public.movimientos_caja(%L)', (select id from k)), '42501', null, 'ni ve los movimientos');
+select lives_ok(format('select * from public.movimientos_caja(%L)', (select id from k)), 'pero sí ve los movimientos de la caja que tiene asignada');
 reset role;
 select ok(not has_function_privilege('anon', 'public.usuarios_de_caja()', 'execute'), 'anon no ejecuta usuarios_de_caja');
 select ok(has_function_privilege('authenticated', 'public.usuarios_de_caja()', 'execute'), 'authenticated sí');

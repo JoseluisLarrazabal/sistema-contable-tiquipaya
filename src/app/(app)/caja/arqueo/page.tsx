@@ -31,7 +31,7 @@ function manejar(nombre: string, e: { code?: string; message: string } | null) {
 
 async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arqueo">["searchParams"] }) {
   const ctx = await exigirRol(...ARQUEO);
-  const propias = ctx.rol === "AUX" || ctx.rol === "SEC"; // solo cuentan las suyas y no entran a Cajas ni al cierre
+  const propias = ctx.rol === "AUX" || ctx.rol === "SEC"; // solo cuentan las suyas y no entran al cierre
   const sp = await searchParams;
   const pedida = Array.isArray(sp.caja) ? sp.caja[0] : sp.caja;
   const supabase = await crearCliente();
@@ -50,7 +50,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
 
   return (
     <section className="view" aria-labelledby="titulo">
-      {!propias && <nav className="migas" aria-label="Ruta"><Link href="/caja">Cajas</Link> <span aria-hidden="true">/</span> <span>Arqueo</span></nav>}
+      {ctx.rol !== "SEC" && <nav className="migas" aria-label="Ruta"><Link href="/caja">Cajas</Link> <span aria-hidden="true">/</span> <span>Arqueo</span></nav>}
       <h1 id="titulo" className="h1-caja">Arqueo de caja</h1>
       {errLista || errDatos ? (
         <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el arqueo. Intenta de nuevo.</p>
