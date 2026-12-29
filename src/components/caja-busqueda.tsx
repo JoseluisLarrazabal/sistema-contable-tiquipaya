@@ -168,6 +168,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
                   {f.baja_fecha && <span className="sub"> · de baja</span>}
                   {!f.vehiculo_id && <span className="sub"> · sin vehículo</span>}
                   {f.nro_movil && <span className="sub"> · móvil {f.nro_movil}</span>}
+                  {f.bloqueado && <> <span className="etq etq-falta">Bloqueado</span></>}
                 </span>
                 <span className="ci">{docDe(f)}</span>
               </li>

@@ -13,6 +13,7 @@
 #  (j) dos cajas a la vez con un vehículo que vuelve de no comprar nada: una cobra lo transcurrido entero y la otra no cobra nada
 #  (k) dos cajas cobran a la vez el pago anual de la misma gestión de una volqueta: una sola cobra
 #  (m) condonar una semana de hoja de ruta y cobrarla a la vez, en los dos órdenes: gana el primero y el otro se rechaza
+#  (n) bloquear a un socio y cobrarle la semana a la vez, en los dos órdenes: el bloqueo primero rechaza la venta; la venta primero termina y la siguiente ya no pasa
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000f1
@@ -39,6 +40,8 @@ limpiar() {
     delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG';
     delete from app.operacion_motivo where org_id = '$ORG'; delete from app.operacion_retencion where org_id = '$ORG';
     delete from app.kardex_cobro where org_id = '$ORG'; delete from app.hoja_previa where org_id = '$ORG';
+    alter table app.bloqueo disable trigger inmutable; alter table app.bloqueo disable trigger no_borrar; delete from app.bloqueo where org_id = '$ORG';
+    alter table app.bloqueo enable always trigger inmutable; alter table app.bloqueo enable always trigger no_borrar;
     alter table app.hoja_condonada disable trigger inmutable; delete from app.hoja_condonada where org_id = '$ORG'; alter table app.hoja_condonada enable always trigger inmutable;
     delete from app.kardex_hoja where org_id = '$ORG'; delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
     delete from app.titularidad where org_id = '$ORG'; delete from app.vehiculo_placa where org_id = '$ORG';
@@ -330,6 +333,34 @@ wait
 comprobar "(m2) se vende y la condonación se rechaza" "ok fail" "$(cat "$OUT/m3.res") $(cat "$OUT/m4.res")"
 grep -qE 'está pagada \((HR|NV) [0-9]+\)' "$OUT/m4.err" && ok "(m2) con el motivo claro" || fallo "(m2) mensaje inesperado: $(cat "$OUT/m4.err")"
 comprobar "(m2) pagada y sin condonación" "1/0" "$(ops 25)/$(condonadas 15)"
+
+# ---------------------------------------------------------------- (n) bloquear y cobrar a la vez
+for n in 16 17; do
+  q -c "insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid $n)', '$ORG', 'V$n', 'hoja_ruta');
+        insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde) values ('$ORG', '$(vid $n)', '80${n}FFF', current_date - 400);
+        insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid $n)', '$T1', current_date - 400);
+        insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+          select '$ORG', '$(vid $n)', g, 0, true, 'fixture' from generate_series($GC - 3, $GC - 1) g;" >/dev/null
+done
+bloquear() { echo "public.bloquear_socio('$T1', '$(vid "$1")', 'concurrencia')"; }
+bloqueos() { q -c "select count(*) from app.bloqueo where org_id='$ORG' and vehiculo_id='$(vid "$1")' and anulado_at is null"; }
+# n1: el bloqueo llega primero (retiene el vehículo): la venta espera, lo ve y se rechaza.
+sesion n1 "$(rpc $CON "$(bloquear 16)" 3)"
+esperar_sleep "bloquear_socio"
+sesion n2 "$(rpc $AUX1 "public.cobrar_hojas('$(clave 26)', '$(vid 16)', array['$LC']::date[], null, 90)" 0)"
+esperar_bloqueo "$(clave 26)" && ok "(n1) la venta espera al bloqueo" || fallo "(n1) la venta no esperó"
+wait
+comprobar "(n1) se bloquea y la venta se rechaza" "ok fail" "$(cat "$OUT/n1.res") $(cat "$OUT/n2.res")"
+grep -q 'vehículo bloqueado (concurrencia)' "$OUT/n2.err" && ok "(n1) con el motivo claro" || fallo "(n1) mensaje inesperado: $(cat "$OUT/n2.err")"
+comprobar "(n1) bloqueado y sin recibo" "1/0" "$(bloqueos 16)/$(ops 26)"
+# n2: la venta llega primero: el bloqueo espera a que termine y queda puesto.
+sesion n3 "$(rpc $AUX1 "public.cobrar_hojas('$(clave 27)', '$(vid 17)', array['$LC']::date[], null, 90)" 3)"
+esperar_sleep "$(clave 27)"
+sesion n4 "$(rpc $CON "$(bloquear 17)" 0)"
+esperar_bloqueo "bloquear_socio" && ok "(n2) el bloqueo espera a la venta" || fallo "(n2) el bloqueo no esperó"
+wait
+comprobar "(n2) se vende y después queda bloqueado" "ok ok" "$(cat "$OUT/n3.res") $(cat "$OUT/n4.res")"
+comprobar "(n2) pagada y bloqueado" "1/1" "$(ops 27)/$(bloqueos 17)"
 
 # ---------------------------------------------------------------- (l) cambiar la modalidad mientras se vende el adelanto de una camioneta
 # El adelanto depende del día (a fin de diciembre no hay): se fija el 1-jun del año siguiente.

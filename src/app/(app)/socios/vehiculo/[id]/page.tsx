@@ -11,10 +11,12 @@ import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaV
 import { Fecha, Motivo, SelectLinea } from "../../campos";
 import { CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
-import { autorizacionHojas, fichaVehiculo, hojasPrevias, idValido, ultimaGestionPrevia, type Historia } from "../../datos";
+import { autorizacionHojas, bloqueos, fichaVehiculo, hojasPrevias, idValido, ultimaGestionPrevia, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
+import { AvisoPagina } from "@/components/aviso-pagina";
+import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
 
 export const metadata = { title: "Vehículo" };
 
@@ -52,6 +54,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const sp = await searchParams;
   const bajaHecha = sp.aviso === "baja";
   const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
+  const bloqueado = await bloqueos({ p_vehiculo: id });
   const hoy = hoyIso();
   // Semanas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que pagan por semana.
   const porHojas = v.modalidad === "hoja_ruta";
@@ -73,8 +76,12 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
-      <h1 id="titulo" className="h1-soc">Vehículo {v.codigo}</h1>
+      <header className="soc-head">
+        <h1 id="titulo">Vehículo {v.codigo}</h1>
+        {bloqueado.some((b) => !b.levantado_el) && <span className="etq etq-falta">Bloqueado</span>}
+      </header>
       <p><Link href={rutaVehiculo(v.id)}>Ver el kardex: semanas compradas y recibos</Link></p>
+      <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
       <div className="veh">
         <div className="veh-main">
@@ -91,6 +98,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
           </div>
           {v.nota && <p className="hint">{v.nota}</p>}
         </div>
+        <AvisoBloqueo filas={bloqueado} />
         {baja && (
           <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
         )}
@@ -101,6 +109,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
 
       <div className="soc-cols">
         <div className="soc-col">
+          <Bloqueos filas={bloqueado} puede={ctx.rol === "CON"} persona={v.titular_id} vehiculo={v.id} />
           <Tabla filas={placas} titulo="Placas (historial)" ver={(h) => <span className="num">{formatearPlaca(h.valor)}</span>} />
           <Tabla filas={titulares} titulo="Titulares (historial)" ver={(h) => (h.persona_id ? <Link href={`/socios/persona/${h.persona_id}`}>{h.valor}</Link> : h.valor)} />
         </div>
