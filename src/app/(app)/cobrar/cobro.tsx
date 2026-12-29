@@ -547,7 +547,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
         {fase === "edicion" && carga === "ok" && !motivoNo && datos?.bloqueo && (
           <div className="niv" role="alert">
             <Icono nombre="circle-alert" />
-            <div><b>Bloqueado: {datos.bloqueo}</b><span>No se le {datos.cobra === "hoja" ? "venden hojas" : "cobran semanas"} desde la semana actual; lo atrasado y sus deudas sí. Contabilidad lo desbloquea en Socios.</span></div>
+            <div><b>Bloqueado: {datos.bloqueo}</b><span>{anual ? "No se le cobra la gestión en curso; las anteriores" : `No se le ${datos.cobra === "hoja" ? "venden hojas" : "cobran semanas"} desde la semana actual; lo atrasado`} y sus deudas sí. Contabilidad lo desbloquea en Socios.</span></div>
             {rol === "CON" && <Link className="btn" href={`/socios/vehiculo/${vehiculo}#bloqueo`}>Ver el bloqueo</Link>}
           </div>
         )}

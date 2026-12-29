@@ -26,7 +26,7 @@ export function Gestiones({ anual, elegida }: { anual: Anual; elegida: AnualDebi
       {resto.map((g) => (
         <li key={g.gestion} className="gest-op">
           <span className="gest-anio num">{g.gestion}</span>
-          <span className="gest-est">{g.gestion < primera!.gestion ? "Sigue pendiente" : "Se paga después"}{g.precio !== null && ` · ${formatearBs(g.precio)}`}</span>
+          <span className="gest-est">{g.motivo?.startsWith("vehículo bloqueado") ? "Bloqueada" : g.gestion < primera!.gestion ? "Sigue pendiente" : "Se paga después"}{g.precio !== null && ` · ${formatearBs(g.precio)}`}</span>
         </li>
       ))}
       {anual.debidas.length === 0 && anual.pagadas.length === 0 && <li className="gest-op paid"><span className="gest-est">No debe ninguna gestión.</span></li>}

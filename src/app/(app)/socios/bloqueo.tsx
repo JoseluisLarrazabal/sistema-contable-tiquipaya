@@ -25,7 +25,7 @@ export function Bloqueos({ filas, puede, persona, vehiculo, vehiculos }: {
       {vigentes.map((b) => (
         <details className="acc" name="acciones" key={b.id}>
           <summary>Bloqueado: {b.motivo}</summary>
-          <p className="hint">Desde el {formatearFecha(b.desde)}{b.usuario && `, por ${b.usuario}`}. Alcanza a {sobre(b)}{vehiculo && b.persona_id !== persona && ` (de ${b.persona})`}.</p>
+          <p className="hint">Desde el {formatearFecha(b.desde)}{b.usuario && `, por ${b.usuario}`}. Alcance: {sobre(b)}{vehiculo && b.persona_id !== persona && ` (de ${b.persona})`}.</p>
           {puede ? (
             <FormAccion accion={desbloquearSocio} boton="Desbloquear" aviso>
               <input type="hidden" name="bloqueo" value={b.id} />
