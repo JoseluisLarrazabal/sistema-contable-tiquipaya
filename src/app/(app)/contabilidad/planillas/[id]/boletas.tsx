@@ -36,7 +36,7 @@ export function ImprimirBoletas({ boletas, texto, de, ...c }: { boletas: Persona
 // El formato de la boleta del sindicato separa los miles con coma y los decimales con punto; el resto del sistema, al revés.
 const FORMATO = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const importe = (n: number) => FORMATO.format(n);
-const letras = (n: number) => { try { return montoEnLetras(n).replace(/ Bs$/, " Bolivianos."); } catch { return ""; } };
+const letras = (n: number) => { try { return montoEnLetras(n).replace(/^MIL /, "UN MIL ").replace(/ Bs$/, " Bolivianos."); } catch { return ""; } };
 const items = (r: ResultadoLinea, clase: "ingreso" | "descuento") => r.conceptos.filter((c) => c.clase === clase).map((c) => ({ nombre: `${c.nombre}${c.porcentaje ? ` (${c.porcentaje} %)` : ""}`, importe: c.importe }));
 
 function Boleta({ r, org, encabezado, clase, mes }: { r: ResultadoLinea } & Cabecera) {
