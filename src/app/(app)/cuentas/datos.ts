@@ -12,6 +12,7 @@ export type Estado = "pendiente" | "parcial" | "vencida" | "pagada" | "anulada";
 export type FilaDeuda = {
   id: string; codigo: string; tipo: Tipo; persona_id: string; persona: string; vehiculo: string | null; cuenta: string; moneda: Moneda;
   importe: number; fecha: string; descripcion: string; saldo: number; saldo_bs: number; aplicado: number; estado: Estado; vence: string | null;
+  cuotas: number; cuotas_pagadas: number;
 };
 export type Total = { tipo: Tipo; moneda: Moneda; cantidad: number; importe: number; saldo: number; saldo_bs: number };
 export type Lista = { filas: FilaDeuda[]; totales: Total[] };
@@ -21,7 +22,7 @@ export type Movimiento = {
   id: string; clase: "origen" | "aplicacion"; importe: number; fecha: string; created_at: string; operacion_id: string | null; serie: string | null; numero: number | null;
   asiento_id: string | null; asiento_numero: number | null; anulado: boolean; creado_por: string | null;
 };
-export type Ficha = Omit<FilaDeuda, "vehiculo"> & {
+export type Ficha = Omit<FilaDeuda, "vehiculo" | "cuotas" | "cuotas_pagadas"> & {
   vehiculo_id: string | null; vehiculo: string | null; tasa_pactada: number | null; se_rinde: boolean; respaldo: string | null; cuotas: CuotaFicha[]; movimientos: Movimiento[];
 };
 

@@ -33,6 +33,10 @@ test("lista: importes como números, el total en la columna del saldo y ningún 
   assert.equal(v.find((f) => f[0] === "CXC 000001")![col], 300.1);
   assert.equal(v.at(-1)![col], 300.1);
   assert.match(String(v[2][0]), /en estado «Parcial»$/);
+  const planes = valores(hojaCuentas({ ...lista, filas: [{ ...deuda, cuotas: 3, cuotas_pagadas: 1 }] }, "SMTT", "cobrar", "2026-12-23", undefined, undefined, undefined, true).filas as unknown[][]);
+  const cabecera = planes.find((f) => f[0] === "Código")!;
+  assert.deepEqual(["Cuotas pagadas", "Cuotas", "Saldo"].map((k) => planes.find((f) => f[0] === "CXC 000001")![cabecera.indexOf(k)]), ["1", "3", 300.1]);
+  assert.equal(planes.at(-1)![cabecera.indexOf("Saldo")], 300.1);
   const conCuenta = hojaCuentas(lista, "SMTT", "cobrar", "2026-12-23", undefined, undefined, "Préstamos a socios");
   assert.match(String(valores(conCuenta.filas as unknown[][])[2][0]), / · Cuenta: Préstamos a socios$/);
   const deUno = hojaEstadoCuenta(lista, [], "SMTT", "Persona", "cobrar", "2026-12-23", undefined, undefined, "Préstamos a socios");

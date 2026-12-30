@@ -49,7 +49,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
   const papel = q.persona && q.estado !== "anulada" ? filas.filter((f) => f.estado !== "anulada") : filas;
   const nombrePersona = (persona?.data as { nombre: string } | null)?.nombre ?? "no encontrada";
   // El encabezado del papel: el periodo y los demás filtros, para que la hoja se entienda sola.
-  const detalle = [textoPeriodo(q), `saldos al ${formatearFecha(hoy)}`, q.persona && nombrePersona, q.cuenta && (cuentas.find((c) => c.cuenta_codigo === q.cuenta)?.nombre ?? q.cuenta), q.estado && `estado: ${ESTADOS[q.estado as keyof typeof ESTADOS]}`].filter(Boolean).join(" · ");
+  const detalle = [q.planes && "Deudas en cuotas", textoPeriodo(q), `saldos al ${formatearFecha(hoy)}`, q.persona && nombrePersona, q.cuenta && (cuentas.find((c) => c.cuenta_codigo === q.cuenta)?.nombre ?? q.cuenta), q.estado && `estado: ${ESTADOS[q.estado as keyof typeof ESTADOS]}`].filter(Boolean).join(" · ");
 
   return (
     <section className="view soc" aria-labelledby="cta-t">
@@ -58,6 +58,8 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         <span className="frm-pie">
           {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas(q).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
           {papel.length > 0 && <BotonImprimir />}
+          {q.planes ? <Link href={rutaCuentas({ ...q, planes: undefined })} className="btn">Ver todas las deudas</Link>
+            : <Link href={rutaCuentas({ ...q, tipo: "cobrar", cuenta: q.tipo === "cobrar" ? q.cuenta : undefined, planes: true })} className="btn">Planes de pago</Link>}
           {registra && (Object.keys(TIPOS) as Tipo[]).map((t) => (
             <Link key={t} href={`/cuentas/nueva?tipo=${t}`} className={t === q.tipo ? "btn btn-primary" : "btn"}>Nueva {TIPOS[t].titulo.toLowerCase()}</Link>
           ))}
@@ -71,6 +73,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         ))}
       </nav>
       {q.errores.map((e) => <p key={e} className="err" role="alert"><Icono nombre="circle-alert" />{e}</p>)}
+      {q.planes && <p className="hint">Planes de pago: las deudas por cobrar en cuotas.</p>}
 
       <FiltroPersona key={`persona|${rutaCuentas(q)}`} filtros={q} />
       {q.persona && (
@@ -80,6 +83,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
       <form method="get" className="lib-form" aria-label="Filtro por fecha, cuenta y estado" key={`filtro|${rutaCuentas(q)}`}>
         <input type="hidden" name="tipo" value={q.tipo} />
         {q.persona && <input type="hidden" name="persona" value={q.persona} />}
+        {q.planes && <input type="hidden" name="planes" value="si" />}
         <div className="field"><label htmlFor="cta-desde">Desde</label>
           <FechaTexto id="cta-desde" name="desde" className="input" defaultValue={q.desde ?? ""} max={hoy} />
         </div>
@@ -118,8 +122,8 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
       {filas.length === 0 ? (
         <div className="caja">
           {filtrando ? (
-            <p>Ninguna deuda coincide con los filtros. <Link href={rutaCuentas({ tipo: q.tipo })}>Quitar los filtros</Link></p>
-          ) : (
+            <p>{q.planes ? "Ningún plan de pagos" : "Ninguna deuda"} coincide con los filtros. <Link href={rutaCuentas({ tipo: q.tipo, planes: q.planes })}>Quitar los filtros</Link></p>
+          ) : q.planes ? <p>Todavía no hay planes de pago.</p> : (
             <>
               <p>Todavía no hay deudas {TIPOS[q.tipo].titulo.toLowerCase()}.</p>
               {cuentas.length === 0 ? (
@@ -136,7 +140,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         <div className="recent" role="region" aria-label={`Deudas ${TIPOS[q.tipo].titulo.toLowerCase()}`} tabIndex={0}>
           <table className="tbl cta-tabla">
             <thead>
-              <tr><th scope="col">Código</th><th scope="col">Persona</th><th scope="col" className="col-rec">Descripción</th><th scope="col" className="col-rec">Desde</th><th scope="col" className="col-rec">Vence</th><th scope="col" className="num col-rec">Importe</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr>
+              <tr><th scope="col">Código</th><th scope="col">Persona</th><th scope="col" className="col-rec">Descripción</th>{q.planes ? <><th scope="col">Cuotas pagadas</th><th scope="col">Próximo vence</th></> : <><th scope="col" className="col-rec">Desde</th><th scope="col" className="col-rec">Vence</th></>}<th scope="col" className="num col-rec">Importe</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr>
             </thead>
             <tbody>
               {filas.map((f) => (
@@ -144,8 +148,17 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
                   <td className="cta-mono"><Link href={`/cuentas/${f.id}`}>{f.codigo}</Link></td>
                   <td className="cut"><Link href={`/cuentas/${f.id}`} title={f.persona}>{f.persona}</Link></td>
                   <td className="cut col-rec" title={f.descripcion}>{f.descripcion}</td>
-                  <td className="cta-mono col-rec">{formatearFecha(f.fecha)}</td>
-                  <td className="cta-mono col-rec">{f.vence ? formatearFecha(f.vence) : "—"}</td>
+                  {q.planes ? (
+                    <>
+                      <td className="cta-mono">{f.cuotas_pagadas} de {f.cuotas}</td>
+                      <td className="cta-mono">{f.vence && f.estado !== "anulada" ? formatearFecha(f.vence) : "—"}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="cta-mono col-rec">{formatearFecha(f.fecha)}</td>
+                      <td className="cta-mono col-rec">{f.vence ? formatearFecha(f.vence) : "—"}</td>
+                    </>
+                  )}
                   <td className="num col-rec">{monto(f.importe, f.moneda)}</td>
                   <td className="num">{monto(f.saldo, f.moneda)}</td>
                   <td><EtiquetaEstado estado={f.estado} /></td>
@@ -157,9 +170,9 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
       )}
 
       {papel.length > 0 && (
-        <HojaImpresa org={ctx.orgNombre} titulo={`Cuentas ${TIPOS[q.tipo].titulo.toLowerCase()}`} detalle={detalle} usuario={ctx.nombre}>
+        <HojaImpresa org={ctx.orgNombre} titulo={q.planes ? "Planes de pago" : `Cuentas ${TIPOS[q.tipo].titulo.toLowerCase()}`} detalle={detalle} usuario={ctx.nombre}>
           <table className="rep-tbl">
-            <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Descripción</th><th scope="col">Vence</th><th scope="col">Estado</th><th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th></tr></thead>
+            <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Descripción</th>{q.planes && <th scope="col">Cuotas</th>}<th scope="col">{q.planes ? "Próximo vence" : "Vence"}</th><th scope="col">Estado</th><th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th></tr></thead>
             <tbody>
               {papel.map((f) => (
                 <tr key={f.id} className={f.estado === "anulada" ? "void" : undefined}>
@@ -167,6 +180,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
                   <td className="mono">{formatearFecha(f.fecha)}</td>
                   <td>{f.persona}</td>
                   <td>{f.descripcion}</td>
+                  {q.planes && <td className="mono">{f.cuotas_pagadas} de {f.cuotas}</td>}
                   <td className="mono">{f.vence ? formatearFecha(f.vence) : "—"}</td>
                   <td>{ESTADOS[f.estado]}</td>
                   <td className="num">{monto(f.importe, f.moneda)}</td>
@@ -175,7 +189,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
               ))}
             </tbody>
             <tfoot>
-              {totales.map((t) => <tr key={t.moneda} className="rep-total"><th scope="row" colSpan={7}>Saldo en {t.moneda === "USD" ? "dólares" : "bolivianos"}</th><td className="num">{monto(t.saldo, t.moneda)}</td></tr>)}
+              {totales.map((t) => <tr key={t.moneda} className="rep-total"><th scope="row" colSpan={q.planes ? 8 : 7}>Saldo en {t.moneda === "USD" ? "dólares" : "bolivianos"}</th><td className="num">{monto(t.saldo, t.moneda)}</td></tr>)}
             </tfoot>
           </table>
         </HojaImpresa>

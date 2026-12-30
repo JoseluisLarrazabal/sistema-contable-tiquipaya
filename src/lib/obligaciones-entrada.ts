@@ -343,7 +343,8 @@ export function validarReclas(e: EntradaReclas): { ok: true; datos: Record<strin
 }
 
 // ---------------------------------------------------------------- filtros de /cuentas (en la URL)
-export type Filtros = { tipo: Tipo; persona?: string; estado?: string; cuenta?: string; desde?: string; hasta?: string; errores: string[] };
+// planes: solo los planes de pago (deudas por cobrar en más de una cuota).
+export type Filtros = { tipo: Tipo; persona?: string; estado?: string; cuenta?: string; desde?: string; hasta?: string; planes?: boolean; errores: string[] };
 
 export function leerFiltros(q: Record<string, string | string[] | undefined>, hoy = hoyIso()): Filtros {
   const uno = (k: string) => (typeof q[k] === "string" && q[k] !== "" ? (q[k] as string) : undefined);
@@ -357,18 +358,19 @@ export function leerFiltros(q: Record<string, string | string[] | undefined>, ho
   const periodo = desde || hasta ? validarPeriodo(desde ?? "1900-01-01", hasta ?? hoy, hoy, Infinity) : null;
   if (periodo && !periodo.ok) errores.push(`${periodo.mensaje} No se filtró por fecha.`);
   return { tipo: esTipo(tipo) ? tipo : "cobrar", persona: persona && UUID.test(persona) ? persona : undefined, estado: estado && Object.hasOwn(ESTADOS, estado) ? estado : undefined, cuenta: cuenta && CUENTA.test(cuenta) ? cuenta : undefined,
-    ...(periodo?.ok ? { desde: desde && periodo.desde, hasta: periodo.hasta } : {}), errores };
+    ...(periodo?.ok ? { desde: desde && periodo.desde, hasta: periodo.hasta } : {}), ...(uno("planes") === "si" && tipo !== "pagar" ? { planes: true } : {}), errores };
 }
 
 export function rutaCuentas(f: Omit<Filtros, "errores">): string {
   const q = new URLSearchParams({ tipo: f.tipo });
   for (const k of ["persona", "estado", "cuenta", "desde", "hasta"] as const) if (f[k]) q.set(k, f[k]);
+  if (f.planes) q.set("planes", "si");
   return `/cuentas?${q}`;
 }
 
 // Lo que se le pide a lista_obligaciones: la pantalla y el Excel filtran igual.
-export const filtrosRpc = ({ tipo, persona, estado, cuenta, desde, hasta }: Filtros) =>
-  ({ tipo, ...(persona ? { persona_id: persona } : {}), ...(estado ? { estado } : {}), ...(cuenta ? { cuenta } : {}), ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) });
+export const filtrosRpc = ({ tipo, persona, estado, cuenta, desde, hasta, planes }: Filtros) =>
+  ({ tipo, ...(persona ? { persona_id: persona } : {}), ...(estado ? { estado } : {}), ...(cuenta ? { cuenta } : {}), ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}), ...(planes ? { planes } : {}) });
 
 // «Del … al …», como se imprime; vacío si no se filtra por fecha.
 export const textoPeriodo = ({ desde, hasta }: Pick<Filtros, "desde" | "hasta">) =>

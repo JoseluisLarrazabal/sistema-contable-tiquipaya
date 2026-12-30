@@ -185,6 +185,14 @@ test("filtros de la URL: lo que no sirve se avisa y no se aplica", () => {
   assert.equal(rutaCuentas({ tipo: "pagar", persona: P }), `/cuentas?tipo=pagar&persona=${P}`);
 });
 
+test("planes de pago: solo por cobrar, viaja en la URL y a la base", () => {
+  const f = leerFiltros({ planes: "si", persona: P });
+  assert.equal(f.planes, true);
+  assert.equal(rutaCuentas(f), `/cuentas?tipo=cobrar&persona=${P}&planes=si`);
+  assert.deepEqual(filtrosRpc(f), { tipo: "cobrar", persona_id: P, planes: true });
+  for (const q of [{ planes: "si", tipo: "pagar" }, { planes: "1" }] as Record<string, string>[]) assert.equal(leerFiltros(q).planes, undefined);
+});
+
 test("regla de deuda: cuatro líneas y se reconoce para no repetirla", () => {
   const como = (ls: ReturnType<typeof lineasDeDeuda>) => ls.map((l) => ({ lado: l.lado as "debe" | "haber", importe: l.importe, cuenta_codigo: l.cuenta ?? null }));
   assert.deepEqual(lineasDeDeuda("entrada", "42", "62")[0], { lado: "debe", caja: "origen", importe: "total" });

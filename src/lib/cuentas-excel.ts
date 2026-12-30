@@ -14,13 +14,15 @@ const deCuenta = (cuenta?: string) => (cuenta ? ` · Cuenta: ${cuenta}` : "");
 const totales = (l: Lista, columna: number): Row[] => l.totales.map((t) => [
   texto(`Saldo en ${t.moneda === "USD" ? "dólares" : "bolivianos"}`, true), ...Array.from({ length: columna - 1 }, () => texto("")), num(Number(t.saldo), undefined, true), texto(MONEDA[t.moneda])]);
 
-export function hojaCuentas(l: Lista, org: string, tipo: Tipo, hoy: string, estado?: string, periodo?: string, cuenta?: string): HojaExcel {
-  const filas: Row[] = [[texto(`Cuentas ${TIPOS[tipo].titulo.toLowerCase()}`, true)], [texto(org)], [texto(`Al ${formatearFecha(hoy)}${nacidas(periodo)}${deCuenta(cuenta)}${filtro(estado)}`)], [],
-    encabezado(["Código", "Fecha", "Persona", "Vehículo", "Descripción", "Vence", "Estado", "Importe", "Aplicado", "Saldo", "Moneda"])];
-  const fila = (f: FilaDeuda): Row => [texto(f.codigo), fecha(f.fecha), texto(f.persona), texto(f.vehiculo), texto(f.descripcion), f.vence ? fecha(f.vence) : texto(""),
+// planes: la lista de planes de pago, con sus cuotas; «Vence» es el próximo vencimiento.
+export function hojaCuentas(l: Lista, org: string, tipo: Tipo, hoy: string, estado?: string, periodo?: string, cuenta?: string, planes?: boolean): HojaExcel {
+  const cuotas = <T>(x: T[]) => (planes ? x : []);
+  const filas: Row[] = [[texto(planes ? "Planes de pago" : `Cuentas ${TIPOS[tipo].titulo.toLowerCase()}`, true)], [texto(org)], [texto(`Al ${formatearFecha(hoy)}${nacidas(periodo)}${deCuenta(cuenta)}${filtro(estado)}`)], [],
+    encabezado(["Código", "Fecha", "Persona", "Vehículo", "Descripción", ...cuotas(["Cuotas pagadas", "Cuotas"]), "Vence", "Estado", "Importe", "Aplicado", "Saldo", "Moneda"])];
+  const fila = (f: FilaDeuda): Row => [texto(f.codigo), fecha(f.fecha), texto(f.persona), texto(f.vehiculo), texto(f.descripcion), ...cuotas([f.cuotas_pagadas, f.cuotas].map((n) => texto(String(n)))), f.vence ? fecha(f.vence) : texto(""),
     texto(ESTADOS[f.estado]), num(Number(f.importe)), num(Number(f.aplicado)), num(Number(f.saldo)), texto(MONEDA[f.moneda])];
-  filas.push(...l.filas.map(fila), [], ...totales(l, 9));
-  return { nombre: TIPOS[tipo].titulo, filas, anchos: [24, 12, 30, 12, 40, 12, 12, 14, 14, 14, 9], horizontal: true };
+  filas.push(...l.filas.map(fila), [], ...totales(l, planes ? 11 : 9));
+  return { nombre: planes ? "Planes de pago" : TIPOS[tipo].titulo, filas, anchos: [24, 12, 30, 12, 40, ...cuotas([15, 8]), 12, 12, 14, 14, 14, 9], horizontal: true };
 }
 
 const signo = (m: Movimiento) => (m.clase === "origen" ? 1 : -1) * aCentavos(Number(m.importe));
