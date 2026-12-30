@@ -61,7 +61,7 @@ No disponibles todavía:
 
 ## Incidencias técnicas documentadas
 
-- Los recibos salen en rollo de 80 mm salvo en el puesto que elija hoja carta en la lista «Papel de los recibos» (COM-01, 24-dic; la lista reemplazó al diálogo el 27-dic; el 28-dic el rollo pasó a ser el papel por omisión y la lista salió de Cobrar). La hoja de ruta, los egresos y los arqueos van siempre en hoja.
+- El papel lo fija cada documento (CTO, 29-dic): tabla en [`formatos-impresion.md`](../../formatos-impresion.md). La lista «Papel de los recibos» ya no existe.
 - El recibo no muestra el usuario responsable ni el origen de la operación.
 - La venta de materiales no está implementada.
 - La impresión por lotes no está implementada.

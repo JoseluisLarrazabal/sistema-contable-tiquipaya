@@ -1,62 +1,25 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, selloDe, tasaRecibo, ticketDe, ticketDeCobro, vaEnRollo, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
+import { armarImpresion, camposHR, comprobante, formatoDe, papelDe, partesFecha, placaTexto, selloDe, tasaRecibo, ticketDe, ticketDeCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
-// Papel de los recibos, por puesto, en localStorage.
-const CLAVE = "impresion:ajuste";
-const EVENTO = "impresion:ajuste";
-const suscribir = (cb: () => void) => {
-  window.addEventListener("storage", cb);
-  window.addEventListener(EVENTO, cb);
-  return () => { window.removeEventListener("storage", cb); window.removeEventListener(EVENTO, cb); };
-};
-const leer = () => { try { return localStorage.getItem(CLAVE) ?? ""; } catch { return ""; } };
-
-export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
-  const raw = useSyncExternalStore(suscribir, leer, () => "");
-  const guardar = (a: Ajuste) => {
-    try { localStorage.setItem(CLAVE, JSON.stringify(a)); } catch { /* sin almacenamiento: vale solo para esta impresión */ }
-    window.dispatchEvent(new Event(EVENTO));
-  };
-  return [parsearAjuste(raw), guardar];
-}
-
-// Una hoja carta por recibo. Se pinta en el body (portal) y solo se ve al imprimir: la pantalla del cajero queda oculta con @media print.
+// Se pinta en el body (portal) y solo se ve al imprimir: la pantalla del cajero queda oculta con @media print. Cada documento va en su papel (papelDe).
 // Los recibos de un cobro salen juntos en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, en papel oficio).
-export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpreso[]; ajuste: Ajuste; hoja?: boolean }) {
+export function RecibosImpresos({ recibos, hoja }: { recibos: ReciboImpreso[]; hoja?: boolean }) {
   const { cobro, aparte, hojas } = armarImpresion(recibos);
-  const enRollo = (r: ReciboImpreso) => ajuste.papel === "rollo" && !hoja && vaEnRollo(r);
-  const tickets = ajuste.papel === "rollo" && !hoja ? [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter(enRollo).map(ticketDe)] : [];
+  const tickets = hoja ? [] : [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter((r) => papelDe(r) === "rollo").map(ticketDe)];
   return createPortal(
     <div className="print-root" aria-hidden="true">
       {tickets.length > 0 && <Rollo hojas={tickets.map((t) => ({ clave: t.numero, contenido: <TicketRollo t={t} /> }))} />}
-      {!hoja && cobro && ajuste.papel === "carta" && (
-        <section className="pag pag-rc">
-          <div className="cal">
-            <Cobro c={cobro} />
-            {(cobro.anulado === "total" || cobro.copia) && <div className="sello sello-ah">{cobro.anulado === "total" ? "ANULADO" : "COPIA"}</div>}
-          </div>
+      {!hoja && aparte.filter((r) => papelDe(r) === "tercio").map((r) => <Tercio key={r.operacion_id} r={r} />)}
+      {hoja && hojas.map((r) => (
+        <section className="pag pag-hr" key={r.operacion_id}>
+          <div className="cal"><HojaRuta r={r} /></div>
         </section>
-      )}
-      {(hoja ? hojas : aparte.filter((r) => !enRollo(r))).map((r, i) => {
-        const formato = formatoDe(r);
-        const sello = selloDe(r);
-        // Los comprobantes ocupan la carta entera en papel blanco.
-        const comprobante = formato === "eg" || formato === "ing";
-        return (
-          <section className={comprobante ? "pag pag-eg" : formato === "hr" ? "pag pag-hr" : "pag"} key={`${r.operacion_id}-${i}`}>
-            <div className="cal">
-              {formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
-              {sello && <div className={`sello sello-${formato === "ing" ? "eg" : formato}`}>{sello}</div>}
-            </div>
-          </section>
-        );
-      })}
+      ))}
     </div>,
     document.body,
   );
@@ -118,198 +81,58 @@ function HojaRuta({ r }: { r: ReciboImpreso }) {
   );
 }
 
-const T = ({ x, y, s = 8, b, children }: { x: number; y: number; s?: number; b?: boolean; children: React.ReactNode }) => (
-  <span className={b ? "t" : "t n"} style={{ left: `${x}pt`, top: `${y}pt`, fontSize: `${s}pt` }}>{children}</span>
-);
-const R = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => <i className="caja" style={{ left: `${x}pt`, top: `${y}pt`, width: `${w}pt`, height: `${h}pt` }} />;
-
 // Entero si es entero; si no, sin ceros de más y sin perder decimales (la columna guarda hasta 4).
-const simbolo = (r: ReciboImpreso) => (r.moneda === "USD" ? "USD" : "Bs");
 const cantidadCorta = (n: number) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4))));
 // El render no puede lanzar: la BD ya rechaza los totales fuera de rango antes de registrar la impresión.
 const letras = (n: number, enDolares = false) => { try { return montoEnLetras(n, enDolares); } catch { return ""; } };
 
 const LUGAR = "Tiquipaya"; // pendiente: configurable por organización
 
-// Cabecera del RECIBO-COBRO (ahorro y cobro): número, semana y gestión, y el recuadro de lugar, señor, línea y placa.
-// El recuadro del número crece: un cobro puede citar varios recibos.
-function CabeceraCobro({ r, numero, semana, gestion }: { r: ReciboImpreso; numero: string; semana: number | null | undefined; gestion: number | null | undefined }) {
+// Egresos y cuentas por pagar: 1/3 de carta (21,6 × 9,3 cm) con el formato del RECIBO-COBRO del sindicato: emblema, título y número arriba, recuadro de
+// fecha y señor, tabla, «Son», total y las tres firmas (COM-04). En hoja carta entera entran tres. Lo que no se conoce queda en blanco, para llenarlo a mano.
+function Tercio({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
+  const sale = formatoDe(r) === "eg"; // si no, dinero que entra por una cuenta por pagar (un préstamo recibido)
+  const interesado = r.beneficiario ?? r.pagador ?? r.titular;
+  const moneda = r.moneda === "USD" ? "USD" : "Bs.";
+  const sello = selloDe(r);
+  const datos = ([["Glosa", r.glosa || r.concepto_nombre], ["Respaldo", r.respaldo], [sale ? "Sale de" : "Entra a", r.caja_nombre], ["Cuenta por pagar", r.deuda_codigo],
+    ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`], ["Tipo de cambio", tasaRecibo(r)]] as [string, string | null | undefined][]).filter(([, v]) => v);
+  const placa = r.placa && `${placaTexto(r.placa)}${r.movil ? ` · Móvil ${r.movil}` : ""}${r.linea ? ` · Línea ${r.linea}` : ""}`;
+  const son = letras(r.total, r.moneda === "USD");
+  // En letra normal la tira admite un renglón más de lo mínimo (cinco); con más, letra chica. Las medidas son letras por renglón, por lo bajo.
+  const filas = (texto: string | null | undefined, porFila: number) => Math.max(1, Math.ceil((texto?.length ?? 0) / porFila));
+  const renglones = filas(datos.map(([k, v]) => `${k}: ${v}`).join(" · "), 115) + Math.max(filas(interesado, 50), filas(placa, 26)) + filas(r.concepto_nombre, 45) + filas(son, 65)
+    + (r.retenido ? filas(`Retenido: ${r.retenido_por}`, 60) : 0);
   return (
-    <>
-      <Emblema className="rc-logo" />
-      <div className="rc-num"><span>RECIBO N°</span><b>{numero}</b></div>
-      <T x={229} y={59} s={11} b>RECIBO-COBRO</T>
-      <T x={438} y={77}>Semana</T><T x={474} y={77} b>{semana}</T><T x={494} y={77}>Gestión</T><T x={530} y={77} b>{gestion}</T>
-      <R x={26} y={90} w={556} h={40} />
-      <T x={50} y={101}>Lugar y Fecha :</T><T x={132} y={101}>{LUGAR}, {f.larga}</T>
-      <T x={390} y={95}>{r.hora}</T><T x={420} y={95}>Linea:</T><T x={450} y={95} b>{r.linea ?? ""}</T>
-      <T x={50} y={113}>Señor(es) :</T><T x={132} y={113} b>{(r.titular ?? "").toUpperCase()}</T>
-      <T x={420} y={113}>Placa</T><T x={450} y={113} b>{r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : ""}{r.movil ? ` · Móvil ${r.movil}` : ""}</T>
-    </>
-  );
-}
-
-function Ahorro({ r }: { r: ReciboImpreso }) {
-  return (
-    <>
-      <CabeceraCobro r={r} numero={comprobante(r)} semana={r.semana} gestion={r.gestion} />
-      <R x={26} y={132} w={556} h={54} />
-      <i className="linea-h" style={{ left: "26pt", top: "148pt", width: "556pt" }} />
-      {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
-      <T x={35} y={136}>Codigo</T><T x={126} y={136}>Descripciòn</T><T x={402} y={136}>Canti</T><T x={462} y={136}>P.Unit</T><T x={516} y={136}>Importe {r.moneda === "USD" ? "USD" : "Bs."}</T>
-      <T x={30} y={152}>{r.concepto_codigo}</T><T x={108} y={152}>{r.concepto_nombre.toUpperCase()}</T>
-      <T x={410} y={152}>{cantidadCorta(r.cantidad)}</T><T x={488} y={152}>{dosDecimales(r.precio)}</T><T x={554} y={152}>{dosDecimales(r.importe)}</T>
-      <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{letras(r.total, r.moneda === "USD")}</T>
-      {r.tc && <T x={35} y={217}>Tipo de cambio: {tasaRecibo(r)}</T>}
-      <R x={424} y={192} w={158} h={40} />
-      <i className="linea-h" style={{ left: "424pt", top: "211pt", width: "158pt" }} />
-      <T x={428} y={198}>T. PARCIAL</T><T x={560} y={198}>{dosDecimales(r.total)}</T>
-      <T x={428} y={217} b>TOTAL</T><T x={558} y={217} b>{dosDecimales(r.total)}</T>
-    </>
-  );
-}
-
-// El recibo de un cobro: el mismo RECIBO-COBRO, con la tabla en flujo porque las líneas y la lista de semanas (hasta 53) empujan el total.
-// La línea anulada se marca y no suma; los importes llegan en centavos.
-function Cobro({ c }: { c: ReciboCobro }) {
-  const total = c.total / 100;
-  return (
-    <>
-      <CabeceraCobro r={c.cabecera} numero={c.numero} semana={c.cabecera.semana_cobro} gestion={c.cabecera.gestion_cobro} />
-      <div className="rc-cuerpo">
-        <table className="rc-tabla">
-          <thead><tr><th>Codigo</th><th>Descripciòn</th><th>Canti</th><th>P.Unit</th><th>Importe Bs.</th></tr></thead>
-          <tbody>
-            {c.lineas.map((l, i) => (
-              <tr key={i} className={l.anulada ? "rc-anulada" : undefined}>
-                <td>{l.codigo}</td>
-                <td>
-                  {l.nombre.toUpperCase()}<br />{l.detalle}
-                  {l.recibos && <><br />N.º {l.recibos}</>}
-                  {l.anulada && <><br /><b>ANULADO</b></>}
-                </td>
-                <td className="num">{dosDecimales(l.cantidad)}</td><td className="num">{dosDecimales(l.precio / 100)}</td><td className="num">{dosDecimales(l.importe / 100)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="rc-pie">
-          <p>{c.total > 0 && <b>Son: {letras(total)}</b>}</p>
-          <dl><dt>T. PARCIAL</dt><dd>{dosDecimales(total)}</dd><dt className="rc-total">TOTAL</dt><dd className="rc-total">{dosDecimales(total)}</dd></dl>
-        </div>
+    <article className={renglones > 5 ? "tc tc-denso" : "tc"}>
+      <header className="tc-cab">
+        <Emblema className="tc-logo" />
+        <h1>{sale ? "COMPROBANTE DE EGRESO" : "RECIBO DE INGRESO"}</h1>
+        <p className="tc-num">N° <b>{comprobante(r)}</b></p>
+      </header>
+      <dl className="tc-datos">
+        <div><dt>Lugar y Fecha :</dt><dd>{LUGAR}, {f.larga} · {r.hora}</dd></div>
+        <div><dt>C.I./NIT :</dt><dd>{r.documento}</dd></div>
+        <div><dt>Señor(es) :</dt><dd><b>{interesado}</b></dd></div>
+        {r.placa && <div><dt>Placa :</dt><dd>{placa}</dd></div>}
+      </dl>
+      <table className="tc-tabla">
+        <thead><tr><th>Código</th><th>Descripción</th><th className="num">Canti</th><th className="num">P.Unit</th><th className="num">Importe {moneda}</th></tr></thead>
+        <tbody>
+          <tr><td>{r.concepto_codigo}</td><td>{r.concepto_nombre.toUpperCase()}</td><td className="num">{cantidadCorta(r.cantidad)}</td>
+            <td className="num">{formatearMonto(aCentavos(r.precio))}</td><td className="num">{formatearMonto(aCentavos(r.importe))}</td></tr>
+          {!!r.retenido && <tr><td /><td>Retenido: {r.retenido_por}</td><td /><td /><td className="num">−{formatearMonto(aCentavos(r.retenido))}</td></tr>}
+        </tbody>
+      </table>
+      <p className="tc-detalle">{datos.map(([k, v]) => <span key={k}><b>{k}:</b> {v}</span>)}</p>
+      <p className="tc-total"><span><b>Son:</b> {son}</span><b>TOTAL {moneda}</b><b className="num">{formatearMonto(aCentavos(r.total))}</b></p>
+      <div className="tc-firmas">
+        <div><b>Firma Interesado</b><small>Nombre: {interesado}</small><small>C.I./NIT: {r.documento}</small></div>
+        <div><b>Autorizado</b></div>
+        <div><b>Responsable</b><small>{r.responsable}</small></div>
       </div>
-    </>
-  );
-}
-
-// Las tres firmas de lo que sale en hoja carta (COM-04). Lo que no se conoce queda en blanco, para llenarlo a mano.
-function Firmas({ r, interesado }: { r: ReciboImpreso; interesado: string | null | undefined }) {
-  return (
-    <div className="eg-doc-firmas">
-      <div><span>Firma Interesado</span><small>Nombre: {interesado}</small><small>C.I./NIT: {r.documento}</small></div>
-      <div><span>Autorizado</span></div>
-      <div><span>Responsable</span><small>{r.responsable}</small></div>
-    </div>
-  );
-}
-
-// Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes con coma
-// decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato). La devolución de ahorro sale aquí con su número AH.
-function Egreso({ r }: { r: ReciboImpreso }) {
-  const f = partesFecha(r.fecha);
-  const ahorro = r.serie === "AH";
-  return (
-    <article className="eg-doc">
-      <header className="eg-doc-cab">
-        <div className="doc-marca">
-          <Emblema />
-          <div>
-            <h1>{ahorro ? "Devolución de ahorro" : "Comprobante de egreso"}</h1>
-            <p>{LUGAR}, {f.larga} · {r.hora}</p>
-          </div>
-        </div>
-        <p className="eg-doc-num"><span>N.º</span> {comprobante(r)}</p>
-      </header>
-      <dl className="eg-doc-datos">
-        <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
-        {!ahorro && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd></>}
-        {ahorro && r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.movil ? ` · Móvil ${r.movil}` : ""}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
-        <dt>Sale de</dt><dd>{r.caja_nombre}</dd>
-        {r.tc && <><dt>Tipo de cambio</dt><dd>{tasaRecibo(r)}</dd></>}
-        {!ahorro && <><dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd></>}
-        <dt>Glosa</dt><dd className="glosa">{r.glosa}</dd>
-        <dt>Respaldo</dt><dd>{r.respaldo}</dd>
-      </dl>
-      <table className="eg-doc-monto">
-        <caption className="sr">Importes del comprobante</caption>
-        <tbody>
-          {!!r.retenido && <>
-            <tr><th scope="row">Importe que se salda, {simbolo(r)}</th><td>{formatearMonto(aCentavos(r.importe))}</td></tr>
-            <tr><th scope="row">Retenido: {r.retenido_por}</th><td>−{formatearMonto(aCentavos(r.retenido))}</td></tr>
-          </>}
-          <tr className="neto"><th scope="row">Importe entregado, {simbolo(r)}</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
-        </tbody>
-      </table>
-      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total, r.moneda === "USD")}</p>
-      <Firmas r={r} interesado={r.beneficiario} />
+      {sello && <div className="sello sello-tc">{sello}</div>}
     </article>
-  );
-}
-
-// Recibo de ingreso: hermano del comprobante de egreso (mismo papel, mismas clases). «Recibí de» es el pagador guardado al registrar; con vehículo salen placa y línea.
-// Sirve para otros ingresos y reposiciones (sin glosa propia: se imprime el nombre del concepto).
-function Ingreso({ r }: { r: ReciboImpreso }) {
-  const f = partesFecha(r.fecha);
-  const periodo = periodoDe(r);
-  const pagador = r.pagador ?? r.titular ?? "";
-  return (
-    <article className="eg-doc">
-      <header className="eg-doc-cab">
-        <div className="doc-marca">
-          <Emblema />
-          <div>
-            <h1>Recibo de ingreso</h1>
-            <p>{LUGAR}, {f.larga} · {r.hora}</p>
-          </div>
-        </div>
-        <p className="eg-doc-num"><span>N.º</span> {comprobante(r)}</p>
-      </header>
-      <dl className="eg-doc-datos">
-        <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>
-        {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.movil ? ` · Móvil ${r.movil}` : ""}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
-        {!r.lineas && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
-        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × {simbolo(r)} {formatearMonto(aCentavos(r.precio))}</dd></>}
-        {periodo && <><dt>Periodo</dt><dd>{periodo}</dd></>}
-        <dt>Caja</dt><dd>{r.caja_nombre}</dd>
-        {r.tc && <><dt>Tipo de cambio</dt><dd>{tasaRecibo(r)}</dd></>}
-        {r.fondo_codigo && <><dt>Fondo</dt><dd>{r.fondo_codigo} · {r.fondo_nombre}</dd></>}
-        {!r.lineas && <><dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd></>}
-        {r.respaldo && <><dt>Respaldo</dt><dd>{r.respaldo}</dd></>}
-      </dl>
-      <table className="eg-doc-monto">
-        <caption className="sr">Importes del recibo</caption>
-        <tbody>
-          {r.lineas?.map((l, i) => (
-            <tr key={i}><th scope="row">{cantidadCorta(l.cantidad)} × {l.concepto_nombre}, a {simbolo(r)} {formatearMonto(aCentavos(l.precio))}</th><td>{formatearMonto(aCentavos(l.importe))}</td></tr>
-          ))}
-          <tr className="neto"><th scope="row">Importe recibido, {simbolo(r)}</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
-        </tbody>
-      </table>
-      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total, r.moneda === "USD")}</p>
-      <Firmas r={r} interesado={pagador} />
-    </article>
-  );
-}
-
-// Rollo de 80 mm por omisión. La lista está en Devolución de ahorros, Otros ingresos y Vender material (en Cobrar no); vale para todo el navegador.
-export function AjustarImpresion() {
-  const [{ papel }, guardar] = useAjuste();
-  return (
-    <label className="papel-recibos">Papel de los recibos
-      <select className="input" value={papel} onChange={(e) => guardar({ papel: e.target.value as Ajuste["papel"] })}>
-        <option value="carta">Hoja carta</option><option value="rollo">Rollo de 80 mm</option>
-      </select>
-    </label>
   );
 }

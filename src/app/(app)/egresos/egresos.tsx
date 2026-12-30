@@ -9,7 +9,7 @@ import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { RecibosImpresos } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { validarEgreso, VACIA, type EntradaEgreso } from "@/lib/egresos-entrada";
@@ -53,7 +53,6 @@ export function Egresos({ usuario, soloLectura, inicial, cuentas }: { usuario: s
   const [anular, setAnular] = useState<string | null>(null); // operación del egreso que se anula
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
-  const [ajuste] = useAjuste();
   const clave = useRef<string | null>(null); // una por egreso pretendido: se conserva en los reintentos y se renueva si cambia algo
   const enVuelo = useRef(false);
   const aceptado = useRef(false);
@@ -462,7 +461,7 @@ export function Egresos({ usuario, soloLectura, inicial, cuentas }: { usuario: s
         </div>
       </div>
       <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />
-      {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
+      {paraImprimir && <RecibosImpresos recibos={paraImprimir} />}
     </div>
   );
 }

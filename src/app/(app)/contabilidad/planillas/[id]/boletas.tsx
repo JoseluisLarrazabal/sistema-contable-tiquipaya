@@ -14,7 +14,7 @@ type Persona = { id: string; r: ResultadoLinea };
 type Cabecera = { org: string; encabezado: string | null; clase: ClasePlanilla; mes: string };
 const TITULO: Record<ClasePlanilla, string> = { mensual: "Boleta de pago", aguinaldo: "Boleta de pago de aguinaldo" };
 
-// Siempre media hoja carta por persona, dos por hoja, sea cual sea el papel de los recibos del puesto.
+// Siempre media hoja carta por persona, dos por hoja.
 export function ImprimirBoletas({ boletas, texto, de, ...c }: { boletas: Persona[]; texto: string; de?: string } & Cabecera) {
   const [abierta, setAbierta] = useState(false);
   const imprimir = () => {

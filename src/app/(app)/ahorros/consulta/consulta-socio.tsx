@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { CajaBusqueda } from "@/components/caja-busqueda";
-import { AjustarImpresion } from "@/components/recibos-impresos";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import type { Rol } from "@/lib/menu";
@@ -45,7 +44,7 @@ export function ConsultaSocio({ rol }: { rol: Rol }) {
       {visto && d === "error" && <p className="eg-aviso" role="alert">No se pudieron leer los ahorros de {visto.nombre}. Vuelve a elegirlo.</p>}
       {visto && typeof d === "object" && (
         <>
-          <div className="sec-head"><h2 className="sec">{visto.nombre} · {visto.codigo}</h2><AjustarImpresion /></div>
+          <div className="sec-head"><h2 className="sec">{visto.nombre} · {visto.codigo}</h2></div>
           {d.saldos.length === 0 ? <p>Todavía no tiene ahorro.</p> : (
             <div className="recent" tabIndex={0} role="region" aria-label="Ahorrado por vehículo">
               <table className="tbl">

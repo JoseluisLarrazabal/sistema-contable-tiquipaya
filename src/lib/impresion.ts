@@ -40,6 +40,9 @@ export type ReciboImpreso = {
   // Para las firmas, en egresos y recibos de ingreso: nombre cargado de quien lo registró y C.I. del interesado, si se conocen.
   responsable?: string | null;
   documento?: string | null;
+  // Si el recibo mueve una deuda: por cobrar o por pagar, y su código (CXC-012).
+  deuda?: "cobrar" | "pagar" | null;
+  deuda_codigo?: string | null;
   // Solo en recibos de frecuencia y de semanas atrasadas o nivelación de hoja de ruta ("nivelacion"): van en el RECIBO-COBRO.
   // semanas vacía: nivelación o frecuencia anual de `gestion`.
   // "frecuencia_volqueta": recibos de cuando las volquetas pagaban por semana; se siguen reimprimiendo.
@@ -116,20 +119,8 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
   ].map(agrandar);
 }
 
-// El papel de los recibos de cada puesto, guardado en localStorage.
-export type Ajuste = { papel: "carta" | "rollo" };
-
-// Rollo de 80 mm salvo que el puesto haya elegido «carta» (los guardados antes traían además x/y, que ya no se usan).
-export function parsearAjuste(raw: string | null | undefined): Ajuste {
-  try {
-    return { papel: JSON.parse(raw ?? "")?.papel === "carta" ? "carta" : "rollo" };
-  } catch {
-    return { papel: "rollo" };
-  }
-}
-
 // Qué formato lleva cada recibo. HR y AH copian formularios preimpresos; EG es el comprobante de egreso, y lo usa también la devolución de ahorro
-// (serie AH con beneficiario); todo lo demás es recibo de ingreso.
+// (serie AH con beneficiario); todo lo demás es recibo de ingreso. El papel no sale de aquí: lo decide papelDe.
 export type Formato = "hr" | "ah" | "eg" | "ing";
 export const formatoDe = (r: Pick<ReciboImpreso, "serie" | "beneficiario">): Formato =>
   r.serie === "HR" ? "hr" : r.serie === "EG" || r.beneficiario ? "eg" : r.serie === "AH" ? "ah" : "ing";
@@ -212,17 +203,17 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
 }
 
 // ---------------------------------------------------------------- rollo de 80 mm (COM-01)
-// Un solo formato para lo que se cobra (hojas, frecuencias, ahorro, materiales y otros ingresos), sin firmas, y para la devolución de ahorro,
-// con las tres del comprobante en carta. Importes en centavos.
+// Un solo formato para lo que se cobra (hojas, frecuencias, ahorro, materiales y otros ingresos), sin firmas, y para la devolución de ahorro y las
+// cuentas por cobrar, con las tres. Importes en centavos.
 export type Ticket = {
   titulo: string; numero: string; fecha: string; hora: string; datos: [string, string][];
   lineas: LineaRecibo[]; total: number; enDolares: boolean; sello: "ANULADO" | "COPIA" | null;
-  firmas?: { interesado: string; documento: string; responsable: string }; // solo la devolución de ahorro: la firma quien recibe
+  firmas?: { interesado: string; documento: string; responsable: string }; // devolución de ahorro y cuentas por cobrar
 };
 
 // En un recibo en dólares, la tasa con la que entró a los libros.
 export const tasaRecibo = (r: Pick<ReciboImpreso, "tc">) => (r.tc ? `Bs ${tasaTexto(r.tc)} por dólar` : null);
-const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+export const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
 const sinVacios = (d: [string, string | null | undefined][]) => d.filter((x): x is [string, string] => !!x[1]);
 
 export function ticketDeCobro(c: ReciboCobro): Ticket {
@@ -235,15 +226,18 @@ export function ticketDeCobro(c: ReciboCobro): Ticket {
   };
 }
 
-// Los egresos van siempre en carta; de lo que sale de una caja, solo la devolución de ahorro va en rollo (CTO, 28-dic).
-export const vaEnRollo = (r: ReciboImpreso) => formatoDe(r) !== "eg" || r.serie === "AH";
+// El papel lo fija el documento, no el puesto (CTO, 29-dic): 1/3 de carta para egresos y todo lo de cuentas por pagar; rollo para lo que se cobra y
+// todo lo de cuentas por cobrar, con firmas. La devolución de ahorro sigue en rollo (CTO, 28-dic).
+export const papelDe = (r: ReciboImpreso): "rollo" | "tercio" =>
+  r.deuda ? (r.deuda === "pagar" ? "tercio" : "rollo") : formatoDe(r) === "eg" && r.serie !== "AH" ? "tercio" : "rollo";
 
 export function ticketDe(r: ReciboImpreso): Ticket {
+  const firmas = { interesado: r.beneficiario ?? r.pagador ?? "", documento: r.documento ?? "", responsable: r.responsable ?? "" };
   if (formatoDe(r) === "eg") return {
-    titulo: "Devolución de ahorro", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total), enDolares: r.moneda === "USD",
+    titulo: r.serie === "AH" ? "Devolución de ahorro" : "Comprobante de egreso", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total), enDolares: r.moneda === "USD",
     sello: selloDe(r), lineas: [],
-    datos: sinVacios([["Se devuelve a", r.beneficiario], ["Sale de", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Glosa", r.glosa], ["Respaldo", r.respaldo]]),
-    firmas: { interesado: r.beneficiario ?? "", documento: r.documento ?? "", responsable: r.responsable ?? "" },
+    datos: sinVacios([[r.serie === "AH" ? "Se devuelve a" : "Se paga a", r.beneficiario], ["Deuda", r.deuda_codigo], ["Concepto", r.deuda && r.concepto_nombre], ["Sale de", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Glosa", r.glosa], ["Respaldo", r.respaldo]]),
+    firmas,
   };
   const ahorro = formatoDe(r) === "ah";
   const varias = r.lineas ?? [r];
@@ -252,8 +246,9 @@ export function ticketDe(r: ReciboImpreso): Ticket {
     sello: r.anulado ? "ANULADO" : r.copia ? "COPIA" : null,
     lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: l.concepto_nombre, detalle: "", recibos: null, anulada: false,
       cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
-    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Línea", r.linea], ["Periodo", periodoDe(r)],
+    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Línea", r.linea], ["Deuda", r.deuda_codigo], ["Periodo", periodoDe(r)],
       ["Caja", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
       ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo]]),
+    ...(r.deuda && { firmas }),
   };
 }
