@@ -82,7 +82,7 @@ insert into catalogo values
   ('consulta', 'ADM CON', 'ahorro_titular'),
   ('cambio', 'ADM CON SEC', 'registrar_devolucion_ahorro'),
   ('cambio', 'ADM CON', 'guardar_campana_ahorro'),
-  ('consulta', 'ADM CON SEC VEN FIS', 'devolucion_ahorros'),
+  ('consulta', 'ADM CON SEC VEN FIS', 'devolucion_ahorros kardex_ahorros'),
   ('cambio', 'ADM CON', 'registrar_asiento_manual anular_asiento_manual'),
   ('cambio', 'ADM CON', 'agregar_cuenta renombrar_cuenta'),
   ('consulta', 'ADM CON VEN FIS', 'plan_arbol plan_personas codigos_persona'),
