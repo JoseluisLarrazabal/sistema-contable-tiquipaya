@@ -154,9 +154,9 @@ async function Cajas(rol: Rol, editar?: string) {
       {rol === "ADM" ? (
         <FormAccion accion={guardarDelegado} boton="Guardar delegado" secundario>
           <div className="field cfg-confirma"><label><input key={String(delegado.hojas)} type="checkbox" name="hojas" value="si" defaultChecked={delegado.hojas} /> Vende hojas de ruta</label></div>
-          <div className="field cfg-confirma"><label><input key={String(delegado.ahorro)} type="checkbox" name="ahorro" value="si" defaultChecked={delegado.ahorro} /> Recibe ahorro (por separado; con la hoja necesita además «Vende hojas de ruta»)</label></div>
+          <div className="field cfg-confirma"><label><input key={String(delegado.ahorro)} type="checkbox" name="ahorro" value="si" defaultChecked={delegado.ahorro} /> Recibe ahorro con la hoja (necesita además «Vende hojas de ruta»)</label></div>
         </FormAccion>
-      ) : <p>{delegado.hojas ? "Vende hojas de ruta" : "No vende hojas de ruta"} y {delegado.ahorro ? `recibe ahorro ${delegado.hojas ? "con la hoja y por separado" : "por separado"}` : "no recibe ahorro"}. Lo cambia Administración.</p>}
+      ) : <p>{delegado.hojas ? "Vende hojas de ruta" : "No vende hojas de ruta"} y {delegado.ahorro && delegado.hojas ? "recibe ahorro con la hoja" : "no recibe ahorro"}. Lo cambia Administración.</p>}
       <AvisoPagina />
     </>
   );

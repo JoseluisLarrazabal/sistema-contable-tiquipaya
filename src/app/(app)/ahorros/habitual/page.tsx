@@ -56,7 +56,7 @@ async function Habitual({ searchParams }: Pick<PageProps<"/ahorros/habitual">, "
   return (
     <section className="view soc" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-soc">Ahorro habitual</h1>
-      <Pestanas activa="habitual" rol={ctx.rol} cobra={ctx.cobra} />
+      <Pestanas activa="habitual" rol={ctx.rol} />
       <p className="hint">Lo que se suele ahorrar por semana en cada vehículo. Cobrar lo propone al elegirlo; aquí no se cobra nada.</p>
       <AvisoPagina />
       {falla && <p className="eg-aviso" role="alert">No se pudo leer todo. <Link href={ruta(q, p)} className="enlace">Reintentar</Link></p>}

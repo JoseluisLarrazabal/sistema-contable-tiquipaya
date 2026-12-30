@@ -32,12 +32,12 @@ const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" 
 const dinero = (v: number | string, moneda: string) => monto(aCentavos(Number(v)), moneda);
 
 async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "searchParams">) {
-  const { rol, cobra } = await exigirRol("CON", "ADM", "SEC", "AUX");
+  const { rol } = await exigirRol("CON", "ADM", "SEC", "AUX");
   if (!escribe(rol)) {
     return (
       <section className="view soc" aria-labelledby="titulo">
         <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
-        <Pestanas activa="consulta" rol={rol} cobra={cobra} />
+        <Pestanas activa="consulta" rol={rol} />
         <ConsultaSocio rol={rol} />
       </section>
     );
@@ -60,7 +60,7 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
   return (
     <section className="view soc" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
-      <Pestanas activa="consulta" rol={rol} cobra={cobra} />
+      <Pestanas activa="consulta" rol={rol} />
       <AvisoPagina />
 
       {(!general || !cobertura) && (

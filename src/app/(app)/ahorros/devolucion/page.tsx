@@ -30,7 +30,7 @@ async function Pantalla() {
   return (
     <section className="view soc" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-soc">Devolución de ahorros</h1>
-      <Pestanas activa="devolucion" rol={ctx.rol} cobra={ctx.cobra} />
+      <Pestanas activa="devolucion" rol={ctx.rol} />
       <Devoluciones usuario={ctx.userId} rol={ctx.rol} datos={datos} cajas={cajas} />
       {datos && escribe(ctx.rol) && (
         <details className="acc">
