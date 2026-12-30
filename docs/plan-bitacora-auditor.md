@@ -6,6 +6,8 @@
 | Rama | `feat/bitacora-auditor` |
 | Estado | **En producción** (#209, 30-dic, 00:10) |
 
+> **Cambio del 30-dic (CTO, lo pide la contadora): Fiscalización ya no ve la Bitácora.** Fuera del menú, de `/bitacora`, de su Excel, de Configuración y de la base (`actividad*`, `bitacora*`, la política de `audit_log`, `v_bitacora` y `app.actividad_ve_impresiones`), migración `20270304100000_fis_sin_bitacora`. Entran ADM, CON y VEN. Todo lo que abajo se dice de FIS queda sin efecto. `app.bitacora_ocultas('FIS')` no se tocó: ya nadie la consulta para ese rol. Para revertir: volver a poner `'FIS'` en esas funciones y en la política. Las otras pantallas de Fiscalización que leen `audit_log` (historial de un activo, línea de un recibo al reimprimir) lo hacen por funciones `security definer` y no cambian.
+
 ## Objetivo
 
 Una sola pantalla que responda «quién hizo qué, cuándo y con qué importe», sin armarlo a mano. Hoy la bitácora está dentro de Configuración, solo muestra cambios de datos y manda a otras pantallas para el dinero.

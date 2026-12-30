@@ -9,6 +9,8 @@ export const ESCRIBE: Rol[] = ["CON", "ADM"];
 export const LECTURA: Rol[] = ["CON", "ADM", "VEN", "FIS"];
 export const escribe = (rol: Rol) => ESCRIBE.includes(rol);
 export const soloMira = (rol: Rol) => rol === "VEN" || rol === "FIS";
+// La bitácora no la ve Fiscalización (CTO, 30-dic).
+export const BITACORA: Rol[] = ["CON", "ADM", "VEN"];
 // Qué puede cobrar el delegado: apagado de fábrica, lo habilita Administración en Configuración, Cajas (ROL-06). La base lo vuelve a exigir.
 export type Cobra = { hojas: boolean; ahorro: boolean };
 export const NO_COBRA: Cobra = { hojas: false, ahorro: false };
@@ -38,7 +40,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Contabilidad", icono: "book-open", roles: LECTURA, grupo: 1, ruta: "/contabilidad" },
   { etiqueta: "Fondos", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/fondos" },
   { etiqueta: "Plan de cuentas", icono: "list-tree", roles: LECTURA, grupo: 1, ruta: "/plan" },
-  { etiqueta: "Bitácora", icono: "history", roles: LECTURA, grupo: 1, ruta: "/bitacora" },
+  { etiqueta: "Bitácora", icono: "history", roles: BITACORA, grupo: 1, ruta: "/bitacora" },
   { etiqueta: "Configuración", icono: "settings", roles: LECTURA, grupo: 1, ruta: "/configuracion" },
 ];
 

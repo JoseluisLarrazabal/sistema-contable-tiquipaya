@@ -1,4 +1,4 @@
-import { escribe, LECTURA } from "@/lib/menu";
+import { BITACORA, escribe, LECTURA } from "@/lib/menu";
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
@@ -80,7 +80,7 @@ async function Lista() {
         </FormAccion>
       ) : <p>La hoja de ruta {hoja ? "se imprime" : "no se imprime"}.</p>}
       <h2 className="sec">Consulta</h2>
-      <p><Link href="/bitacora">Bitácora: quién hizo qué, cuándo y con qué importe</Link></p>
+      {BITACORA.includes(rol) && <p><Link href="/bitacora">Bitácora: quién hizo qué, cuándo y con qué importe</Link></p>}
       {rol === "ADM" && <p><Link href="/configuracion/errores">Errores del sistema: fallos técnicos y cuántas veces pasaron</Link></p>}
     </section>
   );

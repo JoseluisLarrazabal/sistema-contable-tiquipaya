@@ -17,7 +17,8 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'arqueos_periodo'),
   ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo cajas_visibles'),
-  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones cierre_configuracion
+  ('consulta', 'ADM CON VEN', 'bitacora bitacora_opciones actividad actividad_resumen actividad_opciones'), -- CTO, 30-dic: Fiscalización sin bitácora
+  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja cierre_configuracion
      elegibilidad_canaston estado_configuracion
      asiento_de_recibo asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
@@ -105,7 +106,6 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
   ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
-  ('consulta', 'ADM CON VEN FIS', 'actividad actividad_resumen actividad_opciones'),
   ('propia', 'ADM CON VEN FIS', 'registrar_descarga'), -- anota lo que uno mismo descargó
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
@@ -319,10 +319,10 @@ select is((select count(*)::int from public.ahorro_movimientos(pg_temp.v('juan')
 select matches(pg_temp.err($$select * from public.ahorro_de_persona(pg_temp.v('juan'))$$), '^P0002: ', 'ni por el saldo');
 select is((select count(*)::int from public.ahorros_de_hoy()), 0, 'ni por los ahorros de hoy');
 
--- usuario_rol y la bitácora de usuarios: solo ADM.
+-- usuario_rol y la bitácora: cerradas a Fiscalización.
 select pg_temp.como('FIS');
 select is((select count(*)::int from app.usuario_rol), 0, 'FIS no ve usuarios ni roles');
-select ok((select count(*) from public.v_bitacora where tabla = 'usuario_rol') > 0, 'pero sí ve sus cambios en la bitácora (AUD-03)');
+select is((select count(*)::int from public.v_bitacora), 0, 'ni la bitácora (CTO, 30-dic)');
 select is_empty($$select 1 from public.v_bitacora where tabla in ('trabajador', 'trabajador_contrato', 'planilla', 'planilla_linea', 'finiquito')$$, 'no los de trabajadores y planillas');
 select matches(pg_temp.err('select * from public.listar_usuarios()'), '^42501: ', 'ni lista usuarios');
 select pg_temp.como('VEN');
