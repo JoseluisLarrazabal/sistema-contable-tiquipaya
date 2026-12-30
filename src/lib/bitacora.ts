@@ -1,5 +1,5 @@
 // Bitácora para quien audita (AUD-02): filtros de la URL, enlaces y cómo se lee cada fila de public.actividad. La base ya filtra por rol y traduce los cambios de datos.
-import { formatearFecha } from "./buscar.ts";
+import { enmascarar, formatearFecha } from "./buscar.ts";
 import { aCentavos, formatearMonto } from "./dinero.ts";
 import { fechaReal } from "./fechas.ts";
 import { rutaAsiento } from "./libros.ts";
@@ -12,20 +12,20 @@ export type Fila = {
   // dinero, anulación, asiento e impresión
   que?: string; recibo?: string; numero?: number; fecha_asiento?: string; concepto?: string | null; persona?: string | null; placa?: string | null; caja?: string | null;
   importe?: number | null; moneda?: string | null; fecha_contable?: string | null; asiento_id?: string | null;
-  talonario?: boolean; cobrado_por?: string | null; anulado?: boolean; copia?: boolean;
+  talonario?: boolean; cobrado_por?: string | null; anulado?: boolean; copia?: boolean; anulacion?: boolean;
   // cambios de datos
   accion?: string; objeto?: string; registro?: string | null; cambios?: Cambio[]; autorizado_por?: string | null; persona_id?: string | null; vehiculo_id?: string | null;
   motivo?: string | null;
 };
 export type Pagina = { filas: Fila[]; hay_mas: boolean; siguiente: string | null };
 export type Resumen = {
-  monedas: { moneda: string; entro: number; salio: number; anulado: number; traspasado: number }[];
+  monedas: { moneda: string; entro: number; salio: number; anulado: number; traspasado: number; apertura: number }[];
   tipos: Record<"dinero" | "anulaciones" | "asientos" | "impresiones" | "cambios", number>;
   total: number; otra_fecha: number;
 };
-export type Opciones = { modulos: string[]; personas: { id: string; correo: string; rol: string }[]; primera: string | null; oculto: string[] };
+export type Opciones = { modulos: string[]; personas: { id: string; correo: string; rol: string | null }[]; primera: string | null; oculto: string[]; impresiones: boolean };
 
-export const TIPOS = { dinero: "Movimientos de dinero", anulaciones: "Anulaciones", asientos: "Asientos sin recibo", impresiones: "Impresiones de recibos", eliminados: "Datos eliminados" };
+export const TIPOS = { dinero: "Movimientos de dinero", anulaciones: "Anulaciones", asientos: "Asientos y contabilizaciones", impresiones: "Impresiones de recibos", eliminados: "Datos eliminados" };
 
 export type Filtros = { desde?: string; hasta?: string; usuario?: string; tipo?: string; q?: string; cursor?: string };
 
@@ -103,7 +103,8 @@ export function queHizo(f: Fila): string {
   switch (f.tipo) {
     case "dinero": return `${VERBO[f.que!]} · ${f.recibo}`;
     case "anulacion": return f.que === "asiento" ? `Anuló ${asientoNumero(f)}` : `Anuló ${COSA[f.que!]} ${f.recibo}`;
-    case "asiento": return `Registró ${asientoNumero(f)} (${ASIENTO[f.que!] ?? f.que})`;
+    case "asiento": return f.que === "contabilizacion" ? `Contabilizó ${f.anulacion ? "la anulación del recibo" : "el recibo"} ${f.recibo}`
+      : `Registró ${asientoNumero(f)} (${ASIENTO[f.que!] ?? f.que})`;
     case "impresion": return `Imprimió ${f.copia ? "una copia " : ""}${f.que === "hoja" ? (f.copia ? "de la hoja de ruta" : "la hoja de ruta") : (f.copia ? "del recibo" : "el recibo")} ${f.recibo}`;
     default: return `${f.accion} · ${f.objeto}${f.registro ? `: ${f.registro}` : ""}`;
   }
@@ -120,6 +121,16 @@ export function enlace(f: Fila): { ruta: string; texto: string } | null {
   if (f.persona_id) return { ruta: `/socios/persona/${f.persona_id}`, texto: "Ver ficha" };
   return null;
 }
+
+// En el archivo, que se guarda y se reenvía, no salen datos personales completos: el carnet va enmascarado y el resto no va.
+// Los nombres de campo son los de app.bitacora_campo (la prueba 246 los comprueba).
+export function cambioParaArchivo(c: Cambio): Cambio {
+  const tapar = ["Documento", "C.I."].includes(c.campo) ? enmascarar
+    : /^(Teléfono|Celular|Direcci[oó]n|Fecha de nacimiento)$/.test(c.campo) ? () => "no se incluye" : null;
+  return tapar ? { ...c, antes: c.antes && tapar(c.antes), despues: c.despues && tapar(c.despues) } : c;
+}
+// Buscar por carnet deja el número escrito en el encabezado: un texto que es un número (con o sin extensión) va enmascarado.
+export const busquedaParaArchivo = (q: string) => (/^[\d .-]{5,}[a-z]{0,2}$/i.test(q) ? enmascarar(q) : q);
 
 // Lo que se lee de un campo: en una modificación, el antes y el después; al crear o eliminar, el valor que tenía.
 export function textoCambio(accion: string, c: Cambio): string {

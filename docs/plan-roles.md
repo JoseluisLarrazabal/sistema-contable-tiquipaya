@@ -71,6 +71,8 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | «Cajas y arqueo»: saldos y movimientos (`caja_diaria`, `movimientos_caja`) | sí | sí | solo las que tiene asignadas, sin bancos (29-dic) | — | sí | sí |
 | Contar y cerrar el arqueo | sí | sí | las suyas y la del delegado | la suya de ahorro | — | — |
 | Reportes, libros, cierre del día, kardex, bitácora, configuración (lectura) | sí | sí | — | — | sí | sí |
+| Bitácora: cambios de usuarios y roles (AUD-03, 29-dic) | sí, completos | — | — | — | — | sí, sin datos personales |
+| Bitácora: impresiones de recibos (29-dic) | sí | sí | — | — | — | sí |
 
 - `concepto.roles_habilitados` sigue admitiendo solo ADM, CON y AUX. VEN cuenta como AUX al vender hojas (`app.rol_habilitado`); AUX y SEC no necesitan que el concepto de ahorro los habilite.
 - `tests/database/124_roles_matriz.test.sql` clasifica toda función pública ejecutable por `authenticated` como consulta, cambio o propia, con sus roles. Una función nueva sin clasificar hace fallar la prueba: se agrega en la tabla `catalogo` del principio del archivo.
@@ -95,7 +97,7 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 
 - AUX ve en «Ahorros de hoy» solo lo que registró; los movimientos de un socio muestran los últimos 200.
 - El interruptor de datos personales cubre las tablas y la búsqueda (documento y personas que no son socias); los reportes, el kardex y los libros muestran nombres a quien puede abrirlos.
-- VEN y FIS ven la bitácora, con el correo **y el rol** de quien hizo cada cambio, sin las filas de usuarios. CON también ve los cambios de `persona`. Desde AUD-02 (`/bitacora`) cada fila dice el nombre o el correo, y «rol · correo» está en el filtro «Persona»; los permisos no cambian.
+- VEN y FIS ven la bitácora, con el correo **y el rol** de quien hizo cada cambio. **FIS ve además los cambios de usuarios y roles (AUD-03, autorizado por el CTO el 29-dic)**: correo, rol, activo y fechas, sin nombres, carnet ni celular; VEN y CON no los ven, y nadie salvo ADM lee la tabla de usuarios ni la cambia. CON también ve los cambios de `persona`. Desde AUD-02 (`/bitacora`) cada fila dice el nombre o el correo; el rol actual en el filtro «Persona» lo ven ADM, CON y FIS. Las impresiones de recibos las ven ADM, CON y FIS (FIS, aprobado por el CTO el 29-dic); VEN no.
 - FIS no tiene Cobrar: es la pantalla de venta. Otros ingresos sí lo ve, sin formulario.
 - FIS no imprime recibos: imprimir deja registro.
 - VEN puede volver a imprimir hojas y nivelaciones de otros, no un grupo que incluya un recibo AH.

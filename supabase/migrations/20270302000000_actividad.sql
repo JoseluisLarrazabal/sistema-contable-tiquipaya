@@ -1,22 +1,55 @@
 -- Bitácora para quien audita (AUD-02): quién hizo qué, cuándo y con qué importe, en una sola lista.
--- Junta operaciones, anulaciones, asientos sin operación, impresiones de recibos y los cambios de datos (app.audit_log).
--- Solo lectura: no cambia audit_log, sus disparadores ni las políticas. public.bitacora y bitacora_opciones se quedan hasta que la web publicada deje de usarlas.
+-- Junta operaciones, anulaciones, asientos sin operación (o contabilizados después), impresiones de recibos y los cambios de datos (app.audit_log).
+-- Solo lectura: no cambia audit_log ni sus disparadores; la política lee app.bitacora_ocultas, que aquí se abre a FIS para usuarios (AUD-03). public.bitacora y bitacora_opciones se quedan hasta que la web publicada deje de usarlas.
 -- Cada fuente se ordena y se corta por su cuenta y después se unen: la paginación es por clave (instante, fuente, id), sin OFFSET.
 -- Solo se indexan las dos fuentes que crecen (con 100.000 cambios y 30.000 operaciones, los índices de asiento e impresión no cambiaban los tiempos).
 
 create index operacion_actividad on app.operacion (org_id, created_at, id);
 create index audit_log_actividad on app.audit_log (org_id, created_at, id);
 
+-- ================================================================ AUD-03: Fiscalización ve en la bitácora los cambios de usuarios y roles
+-- Autorizado por el CTO el 29-dic. Solo FIS y solo la bitácora: app.usuario_rol y las consultas de usuarios siguen como estaban.
+-- Cambian con esta lista la política de audit_log, public.v_bitacora, public.bitacora y la bitácora nueva.
+create or replace function app.bitacora_ocultas(p_rol app.rol) returns text[]
+language sql immutable set search_path = ''
+as $$
+  select case when p_rol = 'ADM' then array[]::text[] else
+       case when p_rol = 'FIS' then array[]::text[] else array['usuario_rol'] end
+    || case when app.ve_datos_personales(p_rol) then array[]::text[] else array['persona'] end
+    || case when p_rol = 'CON' then array[]::text[] else array['trabajador', 'trabajador_contrato', 'planilla', 'planilla_linea', 'finiquito'] end
+  end
+$$;
+
 -- ================================================================ campos que la bitácora no muestra
+-- Datos personales que un rol no ve dentro de una fila: el nacimiento, y los de una cuenta de usuario (solo ADM, como en listar_usuarios):
+-- de ella se ve de quién es (el correo), el rol, si está activa y las fechas.
+create function app.bitacora_campos_personales(p_rol app.rol, p_tabla text) returns text[]
+language sql immutable set search_path = ''
+as $$
+  select case when coalesce(app.ve_nacimiento(p_rol), false) then array[]::text[] else array['fecha_nacimiento'] end
+      || case when p_tabla = 'usuario_rol' and p_rol is distinct from 'ADM' then array['nombre', 'primer_apellido', 'segundo_apellido', 'celular', 'ci']
+              else array[]::text[] end
+$$;
+-- public.v_bitacora la usa con los permisos de quien consulta.
+revoke execute on function app.bitacora_campos_personales(app.rol, text) from public, anon;
+grant execute on function app.bitacora_campos_personales(app.rol, text) to authenticated;
+
 -- Única lista: la usan la traducción (app.bitacora_fila) y la búsqueda, que no puede comparar contra lo que no se muestra.
-create function app.bitacora_campos_ocultos(p_rol app.rol) returns text[]
+create function app.bitacora_campos_ocultos(p_rol app.rol, p_tabla text) returns text[]
 language sql immutable set search_path = ''
 as $$
   select array['id', 'sesion', 'org_id', 'created_at', 'updated_at', 'creado_por', 'actualizado_por', 'activado_por', 'cerrado_por', 'desactivado_por',
                'huella', 'clave', 'n', 'desde_seq', 'hasta_seq']
-      || case when coalesce(app.ve_nacimiento(p_rol), false) then array[]::text[] else array['fecha_nacimiento'] end
+      || app.bitacora_campos_personales(p_rol, p_tabla)
 $$;
-revoke execute on function app.bitacora_campos_ocultos(app.rol) from public, anon, authenticated;
+revoke execute on function app.bitacora_campos_ocultos(app.rol, text) from public, anon, authenticated;
+
+create or replace view public.v_bitacora with (security_invoker = true) as
+  select id, org_id, tabla, registro_id, accion, actor, rol,
+         antes - app.bitacora_campos_personales((select app.rol_actual()), tabla) as antes,
+         despues - app.bitacora_campos_personales((select app.rol_actual()), tabla) as despues,
+         motivo, autorizado_por, created_at
+  from app.audit_log;
 
 -- app.bitacora_fila pasa a leer esa lista. Se reescribe solo ese texto sobre la definición vigente (como en 20270108100100_roles).
 do $$
@@ -24,7 +57,7 @@ declare
   v_antes text := pg_get_functiondef('app.bitacora_fila(uuid, text, jsonb, app.audit_log)'::regprocedure);
   v_nueva text;
 begin
-  v_nueva := regexp_replace(v_antes, 'c_ocultos constant text\[\] := array\[[^]]*\];', 'c_ocultos constant text[] := app.bitacora_campos_ocultos(app.rol_actual());');
+  v_nueva := regexp_replace(v_antes, 'c_ocultos constant text\[\] := array\[[^]]*\];', 'c_ocultos constant text[] := app.bitacora_campos_ocultos(app.rol_actual(), a.tabla);');
   v_nueva := replace(v_nueva, ' and (k.k <> ''fecha_nacimiento'' or coalesce(app.ve_nacimiento(app.rol_actual()), false))', '');
   if position('app.bitacora_campos_ocultos' in v_nueva) = 0 or position('fecha_nacimiento' in v_nueva) > 0 then
     raise exception 'app.bitacora_fila cambió: revisa la lista de campos ocultos';
@@ -42,8 +75,34 @@ as $$
 $$;
 revoke execute on function app.actividad_persona(uuid, uuid) from public, anon, authenticated;
 
+-- El instante en que termina el período: la medianoche local que sigue a p_hasta. Lo usan la lista y el resumen.
+create function app.actividad_fin(p_tz text, p_hasta date) returns timestamptz
+language sql stable set search_path = ''
+as $$ select coalesce(((p_hasta + 1)::timestamp) at time zone p_tz, 'infinity') $$;
+revoke execute on function app.actividad_fin(text, date) from public, anon, authenticated;
+
+-- Quién ve las impresiones de recibos en la bitácora. app.impresion no la lee nadie por RLS; Fiscalización las ve porque lo aprobó el CTO (29-dic).
+-- VEN no: no las ve por ninguna otra consulta.
+create function app.actividad_ve_impresiones(p_rol app.rol) returns boolean
+language sql immutable set search_path = ''
+as $$ select coalesce(p_rol in ('ADM', 'CON', 'FIS'), false) $$;
+revoke execute on function app.actividad_ve_impresiones(app.rol) from public, anon, authenticated;
+
+-- A quién y de qué placa fue una operación: {persona, placa}.
+create function app.actividad_titular(p_org uuid, p_o app.operacion) returns jsonb
+language sql stable set search_path = ''
+as $$
+  select jsonb_build_object(
+    'persona', coalesce((select p.nombre from app.persona p where p.org_id = p_org and p.id = p_o.persona_id),
+                        (select d.beneficiario from app.operacion_detalle d where d.org_id = p_org and d.operacion_id = p_o.id)),
+    'placa', (select vp.placa from app.vehiculo_placa vp where vp.org_id = p_org and vp.vehiculo_id = p_o.vehiculo_id
+                and vp.vigente_desde <= p_o.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= p_o.fecha)
+              order by vp.vigente_desde desc limit 1))
+$$;
+revoke execute on function app.actividad_titular(uuid, app.operacion) from public, anon, authenticated;
+
 -- Lo que entra en la bitácora con esos filtros, para quien pregunta. Es el ÚNICO sitio con las condiciones: la lista y el resumen la llaman.
--- fuente: 1 anulación de una operación, 2 anulación de un asiento, 3 dinero, 4 asiento sin operación, 5 impresión, 6 cambio de datos (su id va en n).
+-- fuente: 1 anulación de una operación, 2 anulación de un asiento, 3 dinero, 4 asiento sin operación o contabilizado después, 5 impresión, 6 cambio de datos (su id va en n).
 -- (p_t, p_f, p_k): la última fila ya entregada; solo salen las que van después en el orden (creado desc, fuente, id desc). p_limite null: todas.
 create function app.actividad_claves(p_desde date, p_hasta date, p_usuario uuid, p_tipo text, p_texto text, p_t timestamptz, p_f int, p_k text, p_limite int)
 returns table (fuente int, id uuid, n bigint, creado timestamptz)
@@ -53,7 +112,8 @@ declare
   v_org uuid := app.org_actual();
   v_rol app.rol := app.rol_actual();
   v_ocultas text[] := app.bitacora_ocultas(v_rol);
-  v_campos text[] := app.bitacora_campos_ocultos(v_rol);
+  v_campos text[] := app.bitacora_campos_ocultos(v_rol, null);
+  v_campos_usuario text[] := app.bitacora_campos_ocultos(v_rol, 'usuario_rol');
   v_tz text;
   v_ini timestamptz;
   v_fin timestamptz;
@@ -88,7 +148,7 @@ begin
   -- El día es el de la organización: de la medianoche local del primero a la del siguiente al último.
   select o.zona_horaria into v_tz from app.org o where o.id = v_org;
   v_ini := coalesce((p_desde::timestamp) at time zone v_tz, '-infinity');
-  v_fin := coalesce(((p_hasta + 1)::timestamp) at time zone v_tz, 'infinity');
+  v_fin := app.actividad_fin(v_tz, p_hasta);
 
   if v_texto is not null then
     if length(v_texto) not between 3 and 80 then
@@ -142,16 +202,18 @@ begin
      and (v_texto is null or o.id = any (v_ops) or o.persona_id = any (v_per) or o.vehiculo_id = any (v_veh))
    order by o.created_at desc, o.id desc limit p_limite)
   union all
-  (select 4, a.id, null::bigint, a.created_at from app.asiento a
-   where (p_tipo is null or p_tipo = 'asientos') and a.org_id = v_org and a.operacion_id is null and a.revierte_a is null
+  -- Los asientos de un recibo salen con su operación, salvo que se hayan contabilizado en otro momento: eso lo hizo otra persona u otro día.
+  (select 4, a.id, null::bigint, a.created_at from app.asiento a left join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
+   where (p_tipo is null or p_tipo = 'asientos') and a.org_id = v_org and ((a.operacion_id is null and a.revierte_a is null) or a.created_at <> o.created_at)
      and a.created_at >= v_ini and a.created_at < v_fin and a.created_at <= v_t and (a.created_at < v_t or 4 > v_f or (v_f = 4 and a.id < v_k))
      and (p_usuario is null or a.creado_por = p_usuario)
-     and (v_texto is null or exists (select 1 from app.asiento_linea l left join app.obligacion d on d.org_id = l.org_id and d.id = l.obligacion_id
-                                     where l.org_id = v_org and l.asiento_id = a.id and (l.persona_id = any (v_per) or d.vehiculo_id = any (v_veh))))
+     and (v_texto is null or o.id = any (v_ops) or o.revierte_a = any (v_ops) or o.persona_id = any (v_per) or o.vehiculo_id = any (v_veh)
+          or exists (select 1 from app.asiento_linea l left join app.obligacion d on d.org_id = l.org_id and d.id = l.obligacion_id
+                     where l.org_id = v_org and l.asiento_id = a.id and (l.persona_id = any (v_per) or d.vehiculo_id = any (v_veh))))
    order by a.created_at desc, a.id desc limit p_limite)
   union all
   (select 5, i.id, null::bigint, i.created_at from app.impresion i
-   where (p_tipo is null or p_tipo = 'impresiones') and i.org_id = v_org
+   where (p_tipo is null or p_tipo = 'impresiones') and app.actividad_ve_impresiones(v_rol) and i.org_id = v_org
      and i.created_at >= v_ini and i.created_at < v_fin and i.created_at <= v_t and (i.created_at < v_t or 5 > v_f or (v_f = 5 and i.id < v_k))
      and (p_usuario is null or i.impreso_por = p_usuario)
      and (v_texto is null or i.operacion_id = any (v_ops) or exists (select 1 from app.operacion o where o.org_id = v_org and o.id = i.operacion_id
@@ -167,13 +229,14 @@ begin
        or a.registro_id = any (v_ids)
        or a.despues ->> 'persona_id' = any (v_ids) or a.antes ->> 'persona_id' = any (v_ids)
        or a.despues ->> 'vehiculo_id' = any (v_ids) or a.antes ->> 'vehiculo_id' = any (v_ids)
-       or a.despues ->> 'operacion_id' = any (v_ids) or a.despues ->> 'correcta_id' = any (v_ids)
+       or a.despues ->> 'operacion_id' = any (v_ids) or a.antes ->> 'operacion_id' = any (v_ids)
+       or a.despues ->> 'correcta_id' = any (v_ids) or a.antes ->> 'correcta_id' = any (v_ids)
        -- Por los VALORES de antes y después, solo los que se muestran. La primera condición descarta barato; la segunda es la que decide.
        -- shortcut: recorre los cambios del período (con 100.000, cerca de 1 s en «Todo»); si el registro crece mucho, índice trigram sobre antes y después.
        or (a.accion in ('INSERT', 'UPDATE', 'DELETE') and (a.despues::text ilike v_pat_json or a.antes::text ilike v_pat_json)
            and exists (select 1 from (values (a.antes), (a.despues)) j (d)
                        cross join lateral jsonb_each(case when jsonb_typeof(j.d) = 'object' then j.d end) e
-                       where not (e.key = any (v_campos))
+                       where not (e.key = any (case when a.tabla = 'usuario_rol' then v_campos_usuario else v_campos end))
                          and case jsonb_typeof(e.value)
                                when 'string' then e.value #>> '{}' ilike v_pat
                                when 'number' then e.value #>> '{}' ilike v_pat
@@ -229,11 +292,6 @@ begin
       'concepto', (select (array_agg(c.nombre order by l.n))[1] || case when count(*) > 1 then format(' (+%s)', count(*) - 1) else '' end
                    from app.operacion_linea l join app.concepto c on c.org_id = l.org_id and c.id = l.concepto_id
                    where l.org_id = p_org and l.operacion_id = v_x.id),
-      'persona', coalesce((select p.nombre from app.persona p where p.org_id = p_org and p.id = v_x.persona_id),
-                          (select d.beneficiario from app.operacion_detalle d where d.org_id = p_org and d.operacion_id = v_x.id)),
-      'placa', (select vp.placa from app.vehiculo_placa vp where vp.org_id = p_org and vp.vehiculo_id = v_x.vehiculo_id
-                  and vp.vigente_desde <= v_x.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= v_x.fecha)
-                order by vp.vigente_desde desc limit 1),
       'caja', (select k.nombre from app.caja k where k.org_id = p_org and k.id = v_x.caja_id)
               || coalesce((select ' → ' || k.nombre from app.caja k where k.org_id = p_org and k.id = v_x.caja_destino_id), ''),
       'importe', v_x.total, 'moneda', v_x.moneda,
@@ -243,7 +301,8 @@ begin
       'cobrado_por', case when v_o.cobrado_por is distinct from v_o.creado_por and v_o.cobrado_por is not null then app.actividad_persona(p_org, v_o.cobrado_por) end,
       'anulado', p_fuente = 3 and exists (select 1 from app.operacion r where r.org_id = p_org and r.revierte_a = v_o.id),
       'motivo', v_o.motivo,
-      'fecha_contable', nullif(v_o.fecha, (v_o.created_at at time zone p_tz)::date));
+      'fecha_contable', nullif(v_o.fecha, (v_o.created_at at time zone p_tz)::date))
+      || app.actividad_titular(p_org, v_x);
   elsif p_fuente in (2, 4) then
     select * into v_a from app.asiento a where a.org_id = p_org and a.id = p_id;
     v_r := v_a;
@@ -259,6 +318,15 @@ begin
       'importe', (select sum(l.debe) from app.asiento_linea l where l.org_id = p_org and l.asiento_id = v_a.id), 'moneda', 'BOB',
       'asiento_id', v_a.id,
       'fecha_contable', nullif(v_a.fecha, (v_a.created_at at time zone p_tz)::date));
+    if p_fuente = 4 and v_a.operacion_id is not null then -- el asiento de un recibo, hecho después
+      select * into v_o from app.operacion o where o.org_id = p_org and o.id = v_a.operacion_id;
+      v_x := v_o;
+      if v_o.revierte_a is not null then
+        select * into v_x from app.operacion o where o.org_id = p_org and o.id = v_o.revierte_a;
+      end if;
+      v_res := v_res || app.actividad_titular(p_org, v_x)
+        || jsonb_build_object('que', 'contabilizacion', 'anulacion', v_o.revierte_a is not null, 'recibo', app.comprobante(v_x.serie, v_x.numero, v_x.fecha));
+    end if;
   else
     select * into v_i from app.impresion i where i.org_id = p_org and i.id = p_id;
     select * into v_o from app.operacion o where o.org_id = p_org and o.id = v_i.operacion_id;
@@ -273,12 +341,8 @@ begin
                          and coalesce(y.hoja, v_o.serie = 'HR' and exists (select 1 from app.kardex_hoja h where h.org_id = p_org and h.operacion_id = v_o.id)) = v_hoja
                          and (y.created_at, y.id) < (v_i.created_at, v_i.id)),
       'recibo', app.comprobante(v_o.serie, v_o.numero, v_o.fecha),
-      'persona', coalesce((select p.nombre from app.persona p where p.org_id = p_org and p.id = v_o.persona_id),
-                          (select d.beneficiario from app.operacion_detalle d where d.org_id = p_org and d.operacion_id = v_o.id)),
-      'placa', (select vp.placa from app.vehiculo_placa vp where vp.org_id = p_org and vp.vehiculo_id = v_o.vehiculo_id
-                  and vp.vigente_desde <= v_o.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= v_o.fecha)
-                order by vp.vigente_desde desc limit 1),
-      'asiento_id', (select a.id from app.asiento a where a.org_id = p_org and a.operacion_id = v_o.id));
+      'asiento_id', (select a.id from app.asiento a where a.org_id = p_org and a.operacion_id = v_o.id))
+      || app.actividad_titular(p_org, v_o);
   end if;
 
   return v_res || jsonb_build_object(
@@ -333,9 +397,10 @@ begin
   return v_res;
 end $$;
 
--- Totales con los mismos filtros. {monedas [{moneda, entro, salio, anulado, traspasado}], tipos {dinero, anulaciones, asientos, impresiones, cambios}, total, otra_fecha}
--- Los importes salen de app.caja_movimiento (la fuente de «Cajas y arqueo»): lo anulado dentro del período no cuenta como entrada ni salida y va en «anulado»;
--- un traspaso entre cajas no es ni entrada ni salida del sindicato.
+-- Totales con los mismos filtros. {monedas [{moneda, entro, salio, anulado, traspasado, apertura}], tipos {dinero, anulaciones, asientos, impresiones, cambios}, total, otra_fecha}
+-- Los importes salen de app.caja_movimiento (la fuente de «Cajas y arqueo»). Una operación anulada antes de terminar el período (por cuándo se anuló,
+-- como la lista) no cuenta como entrada ni salida. «anulado»: cada operación anulada que asoma, por ella o por su anulación, una sola vez.
+-- Un traspaso entre cajas no es entrada ni salida del sindicato, y un saldo de apertura tampoco (el reporte de ingresos también lo aparta).
 create function public.actividad_resumen(p_desde date default null, p_hasta date default null, p_usuario uuid default null, p_tipo text default null,
                                          p_texto text default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -351,19 +416,31 @@ begin
 
   with c as materialized (select * from app.actividad_claves(p_desde, p_hasta, p_usuario, p_tipo, p_texto, null, null, null, null)),
   ops as materialized (
-    select c.fuente, o.id, o.moneda, o.caja_destino_id, o.fecha <> (o.created_at at time zone v_tz)::date as otra,
+    select c.fuente, o.id, o.revierte_a, o.moneda, o.caja_destino_id, o.origen, o.fecha <> (o.created_at at time zone v_tz)::date as otra,
            c.fuente = 3 and not exists (select 1 from app.operacion r where r.org_id = v_org and r.revierte_a = o.id
-                                          and (p_hasta is null or r.fecha <= p_hasta)) as vigente
+                                          and r.created_at < app.actividad_fin(v_tz, p_hasta)) as vigente
     from c join app.operacion o on o.org_id = v_org and o.id = c.id
     where c.fuente in (1, 3)),
-  monedas as (
+  anuladas as (
+    select o.id from ops o where o.fuente = 3 and not o.vigente
+    union
+    select o.revierte_a from ops o where o.fuente = 1),
+  partidas as (
     select o.moneda,
-           coalesce(sum(m.base) filter (where o.vigente and o.caja_destino_id is null and m.base > 0), 0) as entro,
-           coalesce(-sum(m.base) filter (where o.vigente and o.caja_destino_id is null and m.base < 0), 0) as salio,
-           coalesce(sum(abs(m.base)) filter (where o.fuente = 1 and o.caja_destino_id is null), 0) as anulado,
-           coalesce(-sum(m.base) filter (where o.vigente and o.caja_destino_id is not null and m.base < 0), 0) as traspasado
+           case when o.origen = 'apertura' then 'apertura' when o.caja_destino_id is not null then 'traspasado' when m.base > 0 then 'entro' else 'salio' end as que,
+           case when o.origen = 'apertura' then m.base else abs(m.base) end as importe
     from ops o join app.caja_movimiento m on m.org_id = v_org and m.operacion_id = o.id
-    group by o.moneda)
+    where o.vigente and (o.caja_destino_id is null or m.base < 0) -- de un traspaso, solo el lado que sale
+    union all
+    select o.moneda, 'anulado', o.total from anuladas a join app.operacion o on o.org_id = v_org and o.id = a.id where o.caja_destino_id is null),
+  monedas as (
+    select p.moneda,
+           coalesce(sum(p.importe) filter (where p.que = 'entro'), 0) as entro,
+           coalesce(sum(p.importe) filter (where p.que = 'salio'), 0) as salio,
+           coalesce(sum(p.importe) filter (where p.que = 'anulado'), 0) as anulado,
+           coalesce(sum(p.importe) filter (where p.que = 'traspasado'), 0) as traspasado,
+           coalesce(sum(p.importe) filter (where p.que = 'apertura'), 0) as apertura
+    from partidas p group by p.moneda)
   select jsonb_build_object(
            'monedas', (select coalesce(jsonb_agg(to_jsonb(m) order by m.moneda), '[]'::jsonb) from monedas m),
            'tipos', (select jsonb_build_object(
@@ -377,7 +454,8 @@ begin
 end $$;
 
 -- Opciones de los filtros y lo que se le oculta a quien pregunta.
--- {modulos [texto], personas [{id, correo, rol}], primera (fecha o null), oculto [texto]}
+-- {modulos [texto], personas [{id, correo, rol}], primera (fecha o null), oculto [texto], impresiones (bool: si el rol las ve)}
+-- El rol de cada persona lo reciben ADM y CON (como en usuarios_de_caja y ahorro_responsables) y quien ve usuarios en la bitácora (FIS, AUD-03).
 create function public.actividad_opciones() returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -397,24 +475,29 @@ begin
                   select distinct c.modulo from app.bitacora_catalogo() c
                   where not (c.tabla = any (v_ocultas)) and exists (select 1 from app.audit_log a where a.org_id = v_org and a.tabla = c.tabla)) x),
     -- Quien hizo algo que este rol ve. Solo actúan usuarios de la organización, así que se prueba con ellos.
-    'personas', (select coalesce(jsonb_agg(jsonb_build_object('id', u.user_id, 'correo', coalesce(e.email::text, 'Usuario eliminado'), 'rol', u.rol) order by e.email), '[]'::jsonb)
+    'personas', (select coalesce(jsonb_agg(jsonb_build_object('id', u.user_id, 'correo', coalesce(e.email::text, 'Usuario eliminado'),
+                                                              'rol', case when v_rol = 'CON' or not ('usuario_rol' = any (v_ocultas)) then u.rol end) order by e.email), '[]'::jsonb)
                  from (select distinct on (ur.user_id) ur.user_id, ur.rol from app.usuario_rol ur where ur.org_id = v_org
                        order by ur.user_id, ur.activo desc, ur.created_at desc) u
                  left join auth.users e on e.id = u.user_id
                  where exists (select 1 from app.operacion o where o.org_id = v_org and o.creado_por = u.user_id)
                     or exists (select 1 from app.operacion o where o.org_id = v_org and o.cobrado_por = u.user_id)
-                    or exists (select 1 from app.asiento a where a.org_id = v_org and a.operacion_id is null and a.creado_por = u.user_id)
-                    or exists (select 1 from app.impresion i where i.org_id = v_org and i.impreso_por = u.user_id)
+                    or u.user_id in (select a.creado_por from app.asiento a left join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
+                                     where a.org_id = v_org and (a.operacion_id is null or a.created_at <> o.created_at) and a.creado_por is not null)
+                    or (app.actividad_ve_impresiones(v_rol) and exists (select 1 from app.impresion i where i.org_id = v_org and i.impreso_por = u.user_id))
                     or exists (select 1 from app.audit_log a where a.org_id = v_org and a.actor = u.user_id and not (a.tabla = any (v_ocultas)))),
     'primera', (select (min(x.t) at time zone v_tz)::date from (
                   select min(o.created_at) as t from app.operacion o where o.org_id = v_org
                   union all select min(a.created_at) from app.asiento a where a.org_id = v_org and a.operacion_id is null
                   union all (select a.created_at from app.audit_log a where a.org_id = v_org and not (a.tabla = any (v_ocultas)) order by a.created_at limit 1)) x),
+    'impresiones', app.actividad_ve_impresiones(v_rol),
     'oculto', to_jsonb(array_remove(array[
-                case when 'usuario_rol' = any (v_ocultas) then 'usuarios y roles' end,
-                case when 'planilla' = any (v_ocultas) then 'trabajadores y planillas' end,
-                case when 'persona' = any (v_ocultas) then 'socios' end,
-                case when 'fecha_nacimiento' = any (app.bitacora_campos_ocultos(v_rol)) then 'fechas de nacimiento' end], null)));
+                case when 'usuario_rol' = any (v_ocultas) then 'cambios de usuarios y roles' end,
+                case when 'planilla' = any (v_ocultas) then 'cambios de trabajadores y planillas' end,
+                case when 'persona' = any (v_ocultas) then 'cambios de socios' end,
+                case when v_rol <> 'ADM' and not ('usuario_rol' = any (v_ocultas)) then 'datos personales de los usuarios' end,
+                case when 'fecha_nacimiento' = any (app.bitacora_campos_personales(v_rol, 'persona')) then 'fechas de nacimiento' end,
+                case when not app.actividad_ve_impresiones(v_rol) then 'impresiones de recibos' end], null)));
 end $$;
 
 revoke execute on function

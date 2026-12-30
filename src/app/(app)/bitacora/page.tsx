@@ -22,7 +22,7 @@ export default function Page({ searchParams }: PageProps<"/bitacora">) {
   );
 }
 
-const CUENTAS = [["dinero", "movimiento de dinero", "movimientos de dinero"], ["anulaciones", "anulación", "anulaciones"], ["asientos", "asiento sin recibo", "asientos sin recibo"],
+const CUENTAS = [["dinero", "movimiento de dinero", "movimientos de dinero"], ["anulaciones", "anulación", "anulaciones"], ["asientos", "asiento o contabilización", "asientos y contabilizaciones"],
   ["impresiones", "impresión", "impresiones"], ["cambios", "cambio de datos", "cambios de datos"]] as const;
 
 async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchParams">) {
@@ -46,7 +46,7 @@ async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchPa
       errores.push("No se pudo cargar la bitácora. Intenta de nuevo; si sigue igual, avisa a soporte.");
     }
   }
-  const opciones = (op.data ?? { modulos: [], personas: [], primera: null, oculto: [] }) as Opciones;
+  const opciones = (op.data ?? { modulos: [], personas: [], primera: null, oculto: [], impresiones: false }) as Opciones;
   const pagina = lista && !lista.error ? (lista.data as Pagina) : null;
   const resumen = res && !res.error ? (res.data as Resumen) : null;
   const { desde, hasta } = periodo(f, hoy);
@@ -61,7 +61,7 @@ async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchPa
       </div>
       <p className="hint">
         Quién hizo qué, cuándo y con qué importe. Solo se mira.
-        {opciones.oculto.length > 0 && ` Tu rol no ve aquí los cambios de ${new Intl.ListFormat("es").format(opciones.oculto)}.`}
+        {opciones.oculto.length > 0 && ` Tu rol no ve aquí: ${opciones.oculto.join("; ")}.`}
       </p>
       <nav aria-label="Atajos de fechas" className="rep-atajos fr-filtro bit-atajos">
         {atajos(f, hoy, opciones.primera).map((a) => <Link key={a.etiqueta} className="btn" href={a.ruta} aria-current={a.activo ? "page" : undefined}>{a.etiqueta}</Link>)}
@@ -72,13 +72,13 @@ async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchPa
         <div className="field"><label htmlFor="bit-u">Persona</label>
           <select id="bit-u" name="u" className="input" defaultValue={f.usuario ?? ""}>
             <option value="">Todas</option>
-            {opciones.personas.map((p) => <option key={p.id} value={p.id}>{ROLES[p.rol as Rol] ?? p.rol} · {p.correo}</option>)}
+            {opciones.personas.map((p) => <option key={p.id} value={p.id}>{p.rol ? `${ROLES[p.rol as Rol] ?? p.rol} · ` : ""}{p.correo}</option>)}
           </select>
         </div>
         <div className="field"><label htmlFor="bit-t">Qué</label>
           <select id="bit-t" name="t" className="input" defaultValue={f.tipo ?? ""}>
             <option value="">Todo</option>
-            <optgroup label="Por tipo">{Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>
+            <optgroup label="Por tipo">{Object.entries(TIPOS).filter(([v]) => v !== "impresiones" || opciones.impresiones).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>
             <optgroup label="Cambios de datos en">{opciones.modulos.map((m) => <option key={m} value={`m:${m}`}>{m}</option>)}</optgroup>
           </select>
         </div>
@@ -94,7 +94,7 @@ async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchPa
         <>
           {resumen.monedas.length > 0 && (
             <dl className="bit-totales" aria-label="Totales del período">
-              {resumen.monedas.flatMap((m) => ([["Entró", m.entro], ["Salió", m.salio], ["Anulado", m.anulado], ["Traspasado entre cajas", m.traspasado]] as const)
+              {resumen.monedas.flatMap((m) => ([["Entró", m.entro], ["Salió", m.salio], ["Anulado", m.anulado], ["Traspasado entre cajas", m.traspasado], ["Saldos de apertura", m.apertura]] as const)
                 .filter(([rotulo, v]) => v !== 0 || rotulo === "Entró" || rotulo === "Salió")
                 .map(([rotulo, v]) => <div key={m.moneda + rotulo}><dt>{rotulo}</dt><dd className="num">{importe(v, m.moneda)}</dd></div>))}
             </dl>

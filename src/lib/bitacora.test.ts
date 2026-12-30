@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { argumentos, atajos, enlace, importe, leerFiltros, marca, periodo, queHizo, rutaBitacora, textoCambio, vacio, type Fila } from "./bitacora.ts";
+import { argumentos, atajos, busquedaParaArchivo, cambioParaArchivo, enlace, importe, leerFiltros, marca, periodo, queHizo, rutaBitacora, textoCambio, vacio, type Fila } from "./bitacora.ts";
 
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
 const HOY = "2026-12-29";
@@ -52,6 +52,22 @@ test("qué hizo cada quien, en palabras", () => {
   assert.equal(queHizo(fila({ tipo: "impresion", que: "hoja", copia: true, recibo: "HR-2026-000001" })), "Imprimió una copia de la hoja de ruta HR-2026-000001");
   assert.equal(queHizo(fila({ tipo: "impresion", que: "recibo", copia: true, recibo: "HR-2026-000001" })), "Imprimió una copia del recibo HR-2026-000001");
   assert.equal(queHizo(fila({ tipo: "cambio", accion: "Creó", objeto: "Persona", registro: "S-1 · Ana" })), "Creó · Persona: S-1 · Ana");
+});
+
+test("el archivo no lleva datos personales completos", () => {
+  assert.deepEqual(cambioParaArchivo({ campo: "Documento", antes: "1234567", despues: "7654321" }), { campo: "Documento", antes: "****567", despues: "****321" });
+  assert.equal(cambioParaArchivo({ campo: "C.I.", antes: null, despues: "1234567" }).despues, "****567");
+  for (const campo of ["Teléfono", "Celular", "Direccion", "Dirección", "Fecha de nacimiento"])
+    assert.deepEqual(cambioParaArchivo({ campo, antes: null, despues: "70000000" }), { campo, antes: null, despues: "no se incluye" });
+  assert.equal(cambioParaArchivo({ campo: "Nombre", antes: null, despues: "Ana" }).despues, "Ana");
+  assert.equal(busquedaParaArchivo("1234567"), "****567");
+  assert.equal(busquedaParaArchivo("1234567 CB"), "******* CB");
+  for (const q of ["4821 KTR", "HR 000123", "Mamani"]) assert.equal(busquedaParaArchivo(q), q);
+});
+
+test("el asiento hecho después de cobrar se lee como contabilización", () => {
+  assert.equal(queHizo(fila({ tipo: "asiento", que: "contabilizacion", recibo: "HR-2026-000001" })), "Contabilizó el recibo HR-2026-000001");
+  assert.equal(queHizo(fila({ tipo: "asiento", que: "contabilizacion", anulacion: true, recibo: "HR-2026-000001" })), "Contabilizó la anulación del recibo HR-2026-000001");
 });
 
 test("anulaciones y eliminaciones se marcan con texto; enlace e importe", () => {

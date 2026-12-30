@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import writeExcelFile from "write-excel-file/node";
-import { argumentos, leerFiltros, marca, periodo, queHizo, textoCambio, TIPOS, type Fila, type Opciones, type Pagina, type Resumen } from "@/lib/bitacora";
+import { argumentos, busquedaParaArchivo, cambioParaArchivo, leerFiltros, marca, periodo, queHizo, textoCambio, TIPOS, type Fila, type Opciones, type Pagina, type Resumen } from "@/lib/bitacora";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { entregarExcel, respuestaTexto } from "@/lib/descarga";
 import { mensajeDeError } from "@/lib/errores";
@@ -20,7 +20,7 @@ const fila = (x: Fila) => [
   texto(x.caja), num(x.importe), texto(x.importe != null ? (x.moneda === "USD" ? "USD" : "Bs") : ""), x.fecha_contable ? fecha(x.fecha_contable) : texto(""),
   texto([x.talonario && "del talonario", x.cobrado_por && `cobró ${x.cobrado_por}`].filter(Boolean).join(" · ")), texto(x.motivo), texto(x.autorizado_por),
   // 32.000: una celda de Excel no admite más.
-  texto((x.cambios ?? []).map((c) => `${c.campo}: ${textoCambio(x.accion!, c)}`).join("; ").slice(0, 32000)),
+  texto((x.cambios ?? []).map(cambioParaArchivo).map((c) => `${c.campo}: ${textoCambio(x.accion!, c)}`).join("; ").slice(0, 32000)),
 ];
 
 // Lo mismo que se está viendo, hasta 5.000 filas. Mismo control que la página; la base vuelve a exigir el rol.
@@ -57,11 +57,12 @@ export async function GET(request: NextRequest) {
   const { desde, hasta } = periodo(f, hoy);
   const persona = f.usuario && (op.data as Opciones).personas.find((p) => p.id === f.usuario)?.correo;
   const filtros = [desde ? `Del ${formatearFecha(desde)} al ${formatearFecha(hasta)}` : `Hasta el ${formatearFecha(hasta)}`, persona && `Persona: ${persona}`,
-    f.tipo && (f.tipo.startsWith("m:") ? `Cambios de datos en ${f.tipo.slice(2)}` : TIPOS[f.tipo as keyof typeof TIPOS]), f.q && `Búsqueda: «${f.q}»`].filter(Boolean);
+    f.tipo && (f.tipo.startsWith("m:") ? `Cambios de datos en ${f.tipo.slice(2)}` : TIPOS[f.tipo as keyof typeof TIPOS]), f.q && `Búsqueda: «${busquedaParaArchivo(f.q)}»`].filter(Boolean);
   const cuantas = cursor ? `Trae los ${filas.length.toLocaleString("es-BO")} registros más recientes de ${total.toLocaleString("es-BO")}. Acorta las fechas para descargar los demás.`
     : `${filas.length.toLocaleString("es-BO")} ${filas.length === 1 ? "registro" : "registros"}.`;
-  const hoja = [[texto("Bitácora", true)], [texto(ctx.orgNombre)], [texto(filtros.join(" · "))], [texto(cuantas, !!cursor)], [],
+  const hoja = [[texto("Bitácora", true)], [texto(ctx.orgNombre)], [texto(filtros.join(" · "))], [texto(cuantas, !!cursor)],
+    [texto("Datos personales: el carnet va enmascarado; teléfonos, direcciones y fechas de nacimiento no se incluyen.")], [],
     COLUMNAS.map(([h]) => texto(h, true)), ...filas.map(fila)];
-  const buffer = await writeExcelFile(hoja, { sheet: "Bitácora", columns: COLUMNAS.map(([, width]) => ({ width })), orientation: "landscape" as const, stickyRowsCount: 6 }).toBuffer();
+  const buffer = await writeExcelFile(hoja, { sheet: "Bitácora", columns: COLUMNAS.map(([, width]) => ({ width })), orientation: "landscape" as const, stickyRowsCount: 7 }).toBuffer();
   return entregarExcel(await crearCliente(), buffer, `bitacora_${hoy}.xlsx`);
 }

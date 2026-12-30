@@ -2,7 +2,7 @@
 -- aquí se prueba cada fuente, cada filtro, los roles, otra organización, el día de Bolivia, la paginación con la misma hora, que lo oculto no salga
 -- ni por la búsqueda ni por el resumen, y que los totales sean los de «Cajas y arqueo».
 begin;
-select plan(75);
+select plan(115);
 
 -- ============================================================ fixture
 create temp table quien (rol text primary key, id uuid);
@@ -41,11 +41,12 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja ingresos', 'deudora', 'activo', true), ('12', 'Caja ahorro', 'deudora', 'activo', true), ('13', 'Caja chica', 'deudora', 'activo', true),
+  ('14', 'Caja del pase', 'deudora', 'activo', true), ('15', 'Banco', 'deudora', 'activo', true),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false), ('31', 'Capital', 'acreedora', 'patrimonio', true),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', true),
   ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Gasto', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
-select public.configurar_serie(s, s, 0) from unnest(array['IN', 'EG', 'TR']) s;
+select public.configurar_serie(s, s, 0) from unnest(array['IN', 'EG', 'TR', 'AP']) s;
 select public.guardar_caja('ING', 'Caja ingresos', 'ingresos', 'BOB', '11');
 select public.guardar_caja('CHI', 'Caja chica', 'ingresos', 'BOB', '13');
 select public.guardar_concepto('LIBRE', 'Cuota de prueba', 'ingreso_libre', 'IN', null, false, true);
@@ -74,14 +75,16 @@ select public.anular_recibos(array[pg_temp.v('adm')], 'Cobrado por error');
 select pg_temp.flush();
 
 -- Un traspaso entre cajas y un cobro del talonario fechado ayer, por SQL directo (sin asiento).
-create function pg_temp.ins(p_k text, p_fecha date, p_total numeric, p_concepto text, p_serie text, p_dest text default null, p_talonario boolean default false) returns void language plpgsql as $$
+create function pg_temp.ins(p_k text, p_fecha date, p_total numeric, p_concepto text, p_serie text, p_dest text default null, p_talonario boolean default false,
+  p_caja text default 'ING', p_origen text default null, p_numero bigint default 900, p_persona uuid default null) returns void language plpgsql as $$
 declare v uuid;
 begin
-  insert into app.operacion (org_id, fecha, sentido, caja_id, caja_destino_id, moneda, total, importe_destino, serie, numero, contingencia, numero_externo)
-  select k.org_id, p_fecha, case when p_dest is null then 'entrada' else 'salida' end, k.id, d.id, 'BOB', p_total, case when p_dest is not null then p_total end, p_serie, 900, p_talonario,
-         case when p_talonario then 'T-1' end
+  insert into app.operacion (org_id, fecha, sentido, caja_id, caja_destino_id, moneda, total, importe_destino, serie, numero, contingencia, numero_externo,
+                             origen, persona_id)
+  select k.org_id, p_fecha, case when p_dest is null then 'entrada' else 'salida' end, k.id, d.id, 'BOB', p_total, case when p_dest is not null then p_total end, p_serie, p_numero, p_talonario,
+         case when p_talonario then 'T-1' end, p_origen, p_persona
   from app.caja k left join app.caja d on d.org_id = k.org_id and d.codigo = p_dest
-  where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.codigo = 'ING' returning id into v;
+  where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.codigo = p_caja returning id into v;
   insert into app.operacion_linea (org_id, operacion_id, n, concepto_id, importe)
   select c.org_id, v, 1, c.id, p_total from app.concepto c where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo = p_concepto;
   perform pg_temp.flush();
@@ -194,16 +197,65 @@ select is_empty($$select t from unnest(array['SecretoRol', 'SecretoPlanilla', '1
   'FIS no los delata: ni filas, ni cuenta, ni «hay más»');
 select is((select f -> 'cambios' from pg_temp.filas('m:Socios y vehículos') f where f ->> 'accion' = 'Modificó' and f ->> 'objeto' = 'Persona' limit 1), '[]'::jsonb,
   'y la fecha de nacimiento sigue sin mostrarse');
-select is(public.actividad_opciones() -> 'oculto', '["usuarios y roles", "trabajadores y planillas", "fechas de nacimiento"]'::jsonb, 'FIS sabe qué se le oculta');
+select is(public.actividad_opciones() -> 'oculto', '["cambios de trabajadores y planillas", "datos personales de los usuarios", "fechas de nacimiento"]'::jsonb,
+  'FIS sabe qué se le oculta');
+-- El rol actual de cada persona: VEN no lo ve en ninguna consulta; FIS sí desde AUD-03.
+create function pg_temp.roles() returns text language sql as $$
+  select string_agg(coalesce(p ->> 'rol', '-'), ',' order by p ->> 'correo') from jsonb_array_elements(public.actividad_opciones() -> 'personas') p $$;
+select is(pg_temp.roles(), 'ADM,CON', 'FIS: con su rol');
+select pg_temp.como('VEN');
+select is(pg_temp.roles(), '-,-', 'VEN: sin rol');
+select is(public.actividad_opciones() -> 'oculto', '["cambios de usuarios y roles", "cambios de trabajadores y planillas", "fechas de nacimiento", "impresiones de recibos"]'::jsonb,
+  'VEN sabe además que no ve las impresiones');
+select pg_temp.como('CON');
+select is(pg_temp.roles(), 'ADM,CON', 'CON ya lo ve en «Cajas»: aquí también');
+select pg_temp.como('ADM');
+select is(pg_temp.roles(), 'ADM,CON', 'y ADM');
 select ok(not (public.actividad_opciones() -> 'modulos') ? 'Inventado' and (public.actividad_opciones() -> 'modulos') ? 'Socios y vehículos', 'módulos con algo que ver');
 select pg_temp.como('CON');
 select is(pg_temp.n(p_texto => '1972-04-05'), 1, 'CON sí ve la fecha de nacimiento');
-select is(public.actividad_opciones() -> 'oculto', '["usuarios y roles"]'::jsonb, 'CON: solo usuarios y roles');
+select is(public.actividad_opciones() -> 'oculto', '["cambios de usuarios y roles"]'::jsonb, 'CON: solo usuarios y roles');
 select pg_temp.como('ADM');
 select is(public.actividad_opciones() -> 'oculto', '[]'::jsonb, 'ADM: nada');
 select is((select jsonb_agg(p ->> 'correo' order by p ->> 'correo') from jsonb_array_elements(public.actividad_opciones() -> 'personas') p),
   '["adm@test.local", "con@test.local"]'::jsonb, 'las personas que hicieron algo');
 select is(public.actividad_opciones() ->> 'primera', '2024-03-09', 'la fecha del primer registro, en hora de Bolivia');
+
+-- ============================================================ AUD-03: FIS ve los cambios de usuarios y roles; CON y VEN, no
+reset role;
+insert into app.audit_log (org_id, tabla, registro_id, accion, actor, rol, antes, despues, created_at)
+select 'aaaaaaaa-0000-0000-0000-000000000001', 'usuario_rol', 'u1', 'UPDATE', (select id from quien where rol = 'ADM'), 'ADM',
+  jsonb_build_object('user_id', q.id, 'rol', 'SEC', 'activo', true, 'ci', '5550001', 'celular', '70555001', 'nombre', 'Nombreoculto', 'primer_apellido', 'Apellidouno', 'segundo_apellido', 'Apellidodos'),
+  jsonb_build_object('user_id', q.id, 'rol', 'AUX', 'activo', false, 'ci', '5550002', 'celular', '70555002', 'nombre', 'Nombreoculto2', 'primer_apellido', 'Apellidotres', 'segundo_apellido', 'Apellidocuatro',
+                     'desactivado_at', '2024-05-05T12:00:00+00:00', 'desactivado_por', q.id, 'huella', 'SecretoHuellaU', 'clave', 'SecretoClaveU'),
+  '2024-05-05 12:00:00+00'
+from quien q where q.rol = 'SEC';
+create function pg_temp.mayo(p_tipo text default null, p_texto text default null, p_usuario text default null) returns text language sql as $$
+  select concat_ws('|', jsonb_array_length(public.actividad('2024-05-05', '2024-05-05', (select id from quien where rol = p_usuario), p_tipo, p_texto) -> 'filas'),
+    public.actividad_resumen('2024-05-05', '2024-05-05', (select id from quien where rol = p_usuario), p_tipo, p_texto) ->> 'total') $$;
+grant execute on function pg_temp.mayo(text, text, text) to authenticated;
+set local role authenticated;
+select pg_temp.como('FIS');
+select is(pg_temp.mayo(), '1|1', 'FIS la ve por la fecha');
+select is(pg_temp.mayo(p_usuario => 'ADM'), '1|1', 'por quien lo hizo');
+select is(pg_temp.mayo('m:Sindicato y usuarios'), '1|1', 'por el módulo');
+select is(pg_temp.mayo(p_texto => 'AUX'), '1|1', 'y por un valor que ve');
+select is((select string_agg(c ->> 'campo' || '=' || coalesce(c ->> 'despues', ''), '; ' order by c ->> 'campo')
+           from jsonb_array_elements(public.actividad('2024-05-05', '2024-05-05') -> 'filas' -> 0 -> 'cambios') c),
+  'Activo=No; Desactivado el=05/05/2024 08:00; Rol=Auxiliar de ventanilla', 'de la cuenta solo se ve rol, estado y fecha');
+select is(public.actividad('2024-05-05', '2024-05-05') -> 'filas' -> 0 ->> 'registro', 'sec@test.local', 'y de quién es, por su correo');
+select is_empty($$select t from unnest(array['5550002', '70555002', 'Nombreoculto', 'Apellidotres', 'Apellidocuatro', 'SecretoHuellaU', 'SecretoClaveU']) t
+  where pg_temp.mayo(p_texto => t) <> '0|0'$$, 'ni se buscan el carnet, el celular, los nombres, claves o huellas');
+select is_empty($$select 1 from public.v_bitacora where tabla = 'usuario_rol' and coalesce(antes, '{}') || coalesce(despues, '{}') ?| array['ci', 'celular', 'nombre', 'primer_apellido', 'segundo_apellido']$$,
+  'ni salen en crudo por v_bitacora');
+select ok((select count(*) from public.v_bitacora where tabla = 'usuario_rol') > 0, 'que FIS sí lee');
+select is((select count(*)::int from app.usuario_rol), 0, 'pero la tabla de usuarios sigue cerrada para FIS');
+select pg_temp.como('CON');
+select is(pg_temp.mayo() || ' ' || pg_temp.mayo(p_texto => 'AUX') || ' ' || pg_temp.mayo('m:Sindicato y usuarios'), '0|0 0|0 0|0', 'CON no la ve, ni la cuenta');
+select pg_temp.como('VEN');
+select is(pg_temp.mayo() || ' ' || pg_temp.mayo(p_texto => 'AUX') || ' ' || pg_temp.mayo('m:Sindicato y usuarios'), '0|0 0|0 0|0', 'VEN no la ve, ni la cuenta');
+select pg_temp.como('ADM');
+select is(pg_temp.mayo(p_texto => '5550002'), '1|1', 'ADM sí busca por el carnet de una cuenta');
 
 -- ============================================================ el día de Bolivia
 select results_eq($$select f ->> 'fecha', f ->> 'hora' from jsonb_array_elements(public.actividad('2024-03-09', '2024-03-09') -> 'filas') f$$,
@@ -237,12 +289,131 @@ select matches(pg_temp.err($$select public.actividad_resumen('2024-03-10', '2024
 
 -- ============================================================ totales: los de «Cajas y arqueo»
 select is(public.actividad_resumen(pg_temp.hoy(), pg_temp.hoy()) -> 'monedas',
-  '[{"moneda": "BOB", "entro": 115.00, "salio": 10.00, "anulado": 40.00, "traspasado": 15.00}]'::jsonb,
+  '[{"moneda": "BOB", "entro": 115.00, "salio": 10.00, "anulado": 40.00, "traspasado": 15.00, "apertura": 0}]'::jsonb,
   'entró (sin lo anulado), salió, anulado y traspasado aparte');
 -- caja_diaria suma el traspaso como salida de una caja y entrada de otra; el cobro del talonario está fechado ayer.
 select is((select (sum(c.entradas) - 15)::text || '|' || (sum(c.salidas) - 15) from public.caja_diaria(pg_temp.hoy(), pg_temp.hoy() - 1) c), '115.00|10.00',
   'iguales a los de «Cajas y arqueo» sin contar el traspaso');
 select is((public.actividad_resumen(pg_temp.hoy(), pg_temp.hoy()) ->> 'otra_fecha')::int, 1, 'un movimiento lleva otra fecha contable');
+
+-- Lo anulado aparece aunque el filtro deje ver solo el cobro (Persona = quien cobró, Qué = dinero) o solo su anulación.
+create function pg_temp.total(p_que text, p_tipo text default null, p_usuario text default null, p_dias int default 0) returns numeric language sql as $$
+  select coalesce((public.actividad_resumen(pg_temp.hoy() - p_dias, pg_temp.hoy() - p_dias, (select id from quien where rol = p_usuario), p_tipo) -> 'monedas' -> 0 ->> p_que)::numeric, 0) $$;
+select is(pg_temp.total('anulado', p_usuario => 'ADM'), 40.00, 'filtrando por quien cobró, lo anulado está en «Anulado»');
+select is(pg_temp.total('anulado', 'dinero'), 40.00, 'y filtrando por «Movimientos de dinero»');
+select is(pg_temp.total('anulado', 'anulaciones'), 40.00, 'y por «Anulaciones», una sola vez');
+
+-- ============================================================ correcciones: vincular y quitar, y buscarlas por cualquiera de los dos recibos
+reset role;
+create temp table rec as select (select f ->> 'recibo' from pg_temp.filas('anulaciones') f where f ->> 'que' = 'cobro') as anulado,
+                                (select app.comprobante(o.serie, o.numero, o.fecha) from app.operacion o where o.id = pg_temp.v('ayer')) as correcto;
+grant select on rec to authenticated;
+set local role authenticated;
+select public.vincular_correccion(pg_temp.v('adm'), (select correcto from rec));
+select public.vincular_correccion(pg_temp.v('adm'), '');
+select is((select count(*)::int from pg_temp.filas('eliminados', (select anulado from rec)) f where f ->> 'objeto' = 'Recibo correcto de uno anulado'), 1,
+  'quitar la corrección se encuentra por el recibo anulado');
+select is((select count(*)::int from pg_temp.filas('eliminados', (select correcto from rec)) f where f ->> 'objeto' = 'Recibo correcto de uno anulado'), 1,
+  'y por el que se había puesto como correcto');
+
+-- ============================================================ contabilizado después de cobrado: es otra acción, de otra persona u otro día
+reset role;
+select pg_temp.ins('tarde', pg_temp.hoy() - 2, 33, 'LIBRE', 'IN', p_numero => 901, p_persona => pg_temp.v('juan'));
+-- Cobrado hace dos días.
+alter table app.operacion disable trigger user;
+update app.operacion set created_at = now() - interval '2 days' where id = pg_temp.v('tarde');
+alter table app.operacion enable trigger user;
+select pg_temp.como('CON');
+set local role authenticated;
+select is((select count(*)::int from pg_temp.filas('asientos') f where f ->> 'que' = 'contabilizacion'), 0, 'sin asiento todavía, nada');
+select public.contabilizar_pendientes();
+select pg_temp.flush();
+select results_eq($$select f ->> 'usuario', (f ->> 'importe')::numeric, f ->> 'persona', f ->> 'recibo' ~ '^IN-\d{4}-000901$', f ->> 'asiento_id' is not null
+  from pg_temp.filas() f where f ->> 'que' = 'contabilizacion'$$,
+  $$values ('Contadora Ficticia', 33.00, 'Juan Peñaranda Ficticio', true, true)$$,
+  'solo el contabilizado en otro momento sale como «Contabilizó», con su autor (los contabilizados al cobrar no se repiten)');
+select is((select count(*)::int from pg_temp.filas('asientos', 'IN 901') f where f ->> 'que' = 'contabilizacion'), 1, 'se encuentra por el recibo');
+select is((select count(*)::int from pg_temp.filas('asientos', p_usuario => (select id from quien where rol = 'CON')) f where f ->> 'que' = 'contabilizacion'), 1, 'y por quien lo contabilizó');
+
+-- ============================================================ impresiones: ADM, CON y FIS (CTO, 29-dic); VEN no
+reset role;
+insert into app.impresion (org_id, operacion_id, impreso_por) values ('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('con'), (select id from quien where rol = 'SEC'));
+set local role authenticated;
+create function pg_temp.impresiones() returns text language sql as $$
+  select concat_ws('|', pg_temp.n('impresiones'), (select count(*) from pg_temp.filas() f where f ->> 'tipo' = 'impresion'),
+    public.actividad_resumen(pg_temp.hoy(), pg_temp.hoy()) -> 'tipos' ->> 'impresiones',
+    (select count(*) from jsonb_array_elements(public.actividad_opciones() -> 'personas') p where p ->> 'correo' = 'sec@test.local'),
+    public.actividad_opciones() ->> 'impresiones') $$;
+select is(pg_temp.impresiones(), '3|3|3|1|true', 'ADM las ve en la lista, el resumen y las personas');
+select pg_temp.como('CON');
+select is(pg_temp.impresiones(), '3|3|3|1|true', 'CON también');
+select pg_temp.como('VEN');
+select is(pg_temp.impresiones(), '0|0|0|0|false', 'VEN no, en ninguna de las tres');
+select is((public.actividad_resumen(pg_temp.hoy(), pg_temp.hoy()) ->> 'total')::int, pg_temp.n(), 'ni se cuentan en el total');
+select pg_temp.como('FIS');
+select is(pg_temp.impresiones(), '3|3|3|1|true', 'FIS también las ve');
+select pg_temp.como('CON');
+
+-- ============================================================ saldos de apertura: no son dinero que entró
+reset role;
+select pg_temp.como('ADM');
+insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, activo) values ('aaaaaaaa-0000-0000-0000-000000000001', 'AP-SALDO', 'Saldo de apertura', 'ingreso_libre', 'AP', false);
+select pg_temp.ins('apertura', pg_temp.hoy(), 500, 'AP-SALDO', 'AP', p_origen => 'apertura', p_numero => 1);
+select pg_temp.como('CON');
+set local role authenticated;
+select is(pg_temp.total('apertura'), 500.00, 'el saldo de apertura va en su propio total');
+select is(pg_temp.total('entro'), 115.00, 'y no en «Entró»');
+
+-- ============================================================ anulado días después con la fecha original: aquel día lo sigue contando
+reset role;
+select pg_temp.como('ADM');
+select public.guardar_cuenta_bancaria('BNK', 'Banco ficticio', 'Banco Uno', '100-200', 'BOB', '15');
+select app.registrar_operacion(jsonb_build_object('idempotency_key', 'banco:t1', 'sentido', 'entrada', 'caja', 'BNK',
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'importe', 7))), true);
+select pg_temp.flush();
+insert into ids select 'banco', id from app.operacion where idempotency_key = 'banco:t1';
+select pg_temp.como('CON');
+select public.anular_recibos(array[pg_temp.v('banco')], 'Cargado dos veces');
+select pg_temp.flush();
+-- Se envejece tres días: el original con su hora; la anulación lleva esa fecha (así la deja anular_recibos) y la hora de hoy.
+alter table app.operacion disable trigger user;
+update app.operacion set fecha = pg_temp.hoy() - 3 where id = pg_temp.v('banco') or revierte_a = pg_temp.v('banco');
+update app.operacion set created_at = now() - interval '3 days' where id = pg_temp.v('banco');
+alter table app.operacion enable trigger user;
+select is(pg_temp.total('entro', p_dias => 3), 7.00, 'aquel día el movimiento estaba vigente: se cuenta');
+select is(pg_temp.total('anulado', p_dias => 3), 0.00, 'y no figura anulado');
+select is(pg_temp.total('anulado'), 47.00, 'lo anulado figura el día que se anuló');
+
+-- ============================================================ un pase con la fecha cambiada se cuenta una vez
+select pg_temp.como('ADM');
+select public.guardar_caja('PAS', 'Caja del pase', 'ingresos', 'BOB', '14');
+select public.guardar_regla('CAMBIO', 'salida', null, '2020-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","caja":"destino","importe":"destino"}]');
+select public.guardar_cuentas_arqueo('51', '41');
+select public.fijar_destino_cierre('PAS', 'BNK');
+select public.asignar_caja((select id from quien where rol = 'AUX'), 'ingresos', 'BOB', 'PAS');
+select pg_temp.como('CON');
+select app.registrar_operacion(jsonb_build_object('idempotency_key', 'k-pas', 'sentido', 'entrada', 'caja', 'PAS',
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'importe', 1000))), true);
+select pg_temp.flush();
+select pg_temp.como('AUX');
+select public.precierre_dia('pre-1', pg_temp.hoy());
+select public.cerrar_arqueo((public.registrar_conteo('conteo-1', (select id from app.caja where codigo = 'PAS' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  '{"200": 5}', 'Conteo de prueba') ->> 'conteo_id')::uuid, null);
+select public.cerrar_dia('cierre-1', p.id, (select jsonb_object_agg(x.caja_id, jsonb_build_object('importe', x.importe, 'destino', x.destino_id,
+  'fecha', app.fecha_pase_de('aaaaaaaa-0000-0000-0000-000000000001', p.id))) from app.cierre_cajas(p.org_id, p.fecha, p.id) x where x.importe > 0))
+from app.precierre p where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.flush();
+select pg_temp.como('CON');
+select is(pg_temp.total('traspasado'), 1015.00, 'el pase, con fecha del siguiente día hábil, se cuenta el día que se hizo');
+select public.cambiar_fecha_pase(o.id, app.fecha_pase(o.org_id, o.fecha), 'El banco lo tomó otro día')
+from app.operacion o where o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and o.origen = 'cierre_pase' and o.revierte_a is null;
+select pg_temp.flush();
+select is(pg_temp.total('traspasado'), 1015.00, 'cambiada la fecha (se anula y se rehace hoy), sigue contando 1.000 y no 2.000');
+
+-- El Excel tapa datos personales por el nombre del campo (src/lib/bitacora.ts): estos son los nombres.
+reset role;
+select is((select string_agg(app.bitacora_campo(k), '|' order by n) from unnest(array['documento', 'ci', 'telefono', 'celular', 'direccion', 'fecha_nacimiento']) with ordinality x (k, n)),
+  'Documento|C.I.|Teléfono|Celular|Direccion|Fecha de nacimiento', 'nombres de los campos con datos personales');
 
 select * from finish();
 rollback;
