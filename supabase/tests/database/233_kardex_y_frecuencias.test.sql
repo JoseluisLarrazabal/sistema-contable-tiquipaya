@@ -123,7 +123,7 @@ select pg_temp.con();
 select matches(pg_temp.cond('b', 5, true, '   '), '^P0001: escribe el motivo', 'sin motivo no');
 select matches(pg_temp.cond('b', 5, true, repeat('x', 301)), '^P0001: escribe el motivo', 'ni un motivo de 301 letras');
 select matches(pg_temp.cond('b', 53), '^P0001: indica el vehículo', 'semana 53 no existe');
-select matches(pg_temp.cond('b', 25), '^P0001: la semana 25 de 2027 todavía no empezó', 'una semana futura no se condona');
+select matches(pg_temp.cond('b', 25, true, 'x', 2028), '^P0001: la semana 25 de 2028 es de una gestión que no empezó', 'una semana de la gestión que viene no se condona');
 select matches(pg_temp.cond('r', 5), '^P0001: solo se condonan semanas de hoja de ruta', 'la frecuencia no se condona');
 select matches(pg_temp.cond('v', 5), '^P0001: solo se condonan semanas de hoja de ruta', 'ni la de la volqueta');
 select matches(pg_temp.cond('b', 5, false), '^P0001: la semana 5 de 2027 no está condonada', 'no se quita lo que no está');
