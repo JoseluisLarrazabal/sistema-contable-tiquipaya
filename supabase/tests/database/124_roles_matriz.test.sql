@@ -14,6 +14,7 @@ create temp table catalogo (tipo text not null, roles text not null, fns text no
 insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'informe_movimientos informe_ventas_materiales'),
   ('consulta', 'ADM CON VEN FIS', 'reporte_nivelaciones'),
+  ('consulta', 'ADM CON VEN FIS', 'arqueos_periodo'),
   ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo cajas_visibles'),
   ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones cierre_configuracion

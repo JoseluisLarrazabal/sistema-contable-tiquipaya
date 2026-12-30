@@ -73,10 +73,17 @@ function Hoja({ c }: { c: Conteo }) {
       {c.motivo && <p className="arq-just">Motivo del nuevo conteo: {c.motivo}</p>}
       {c.ajuste && <p className="arq-just">{c.ajuste.recibo ? `${c.ajuste.anulado ? "Ajuste anulado" : "Regularizado con"} ${c.ajuste.recibo}: ${c.ajuste.motivo}. Respaldo: ${c.ajuste.respaldo}. ${c.ajuste.preparado_por === c.ajuste.autorizado_por ? `Registró ${c.ajuste.autorizado_por ?? "—"}` : `Preparó ${c.ajuste.preparado_por ?? "—"}, registró ${c.ajuste.autorizado_por ?? "—"}`}.` : `Ajuste preparado, sin registrar: ${c.ajuste.motivo}.`}</p>}
       <p className="arq-just"><b>{ETIQUETA_ESTADO[c.estado]}.</b>{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}{c.cierre ? ` (cerrado por ${c.cierre.cerrado_por ?? "—"}, ${fecha(c.cierre.fecha)} ${c.cierre.hora})` : ""}</p>
-      <div className="arq-firmas">
-        <div><span>{c.del_delegado ? "Recibí y conté" : "Responsable de caja"}</span><small>{c.responsable_nombre ? `${c.responsable_nombre} · firma` : "Nombre y firma"}</small></div>
-        <div><span>{c.del_delegado ? "Entregué conforme" : "Supervisor de arqueo"}</span><small>{c.supervisor_nombre ? `${c.supervisor_nombre} · Delegado · firma` : "Delegado · nombre y firma"}</small></div>
-      </div>
+      <FirmasArqueo {...c} />
     </article>
+  );
+}
+
+// Las dos firmas de todo arqueo; el reporte de Arqueo usa las mismas.
+export function FirmasArqueo({ del_delegado, responsable_nombre, supervisor_nombre }: Pick<Conteo, "del_delegado" | "responsable_nombre" | "supervisor_nombre">) {
+  return (
+    <div className="arq-firmas">
+      <div><span>{del_delegado ? "Recibí y conté" : "Responsable de caja"}</span><small>{responsable_nombre ? `${responsable_nombre} · firma` : "Nombre y firma"}</small></div>
+      <div><span>{del_delegado ? "Entregué conforme" : "Supervisor de arqueo"}</span><small>{supervisor_nombre ? `${supervisor_nombre} · Delegado · firma` : "Delegado · nombre y firma"}</small></div>
+    </div>
   );
 }

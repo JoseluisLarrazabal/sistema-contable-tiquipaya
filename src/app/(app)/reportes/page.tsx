@@ -6,18 +6,18 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { atajos, CLAVES, esClave, REPORTES, textoCajas, validarPeriodo, type ClaveReporte } from "@/lib/reportes";
+import { atajos, CLAVES, esClave, LARGO_BUSCAR, leerFiltro, MOSTRAR, parametrosFiltro, REPORTES, textoCajas, textoFiltro, validarPeriodo, type ClaveReporte } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
 import { cajasDelReporte, leerReporte } from "./datos";
-import { HojaCaja, HojaIngresosDocumento, HojaNivelaciones, HojaResumenIngresos } from "./hojas";
+import { HojaArqueo, HojaCaja, HojaIngresosDocumento, HojaNivelaciones, HojaResumenIngresos } from "./hojas";
 
 export const metadata = { title: "Reportes" };
 
 // «caja» va repetida en la URL; sin ninguna son todas.
 const parametros = (base: Record<string, string>, cajas: string[]) => new URLSearchParams([...Object.entries(base), ...cajas.map((c) => ["caja", c])]);
-const ruta = (r: ClaveReporte, desde?: string, hasta?: string, cajas: string[] = []) => `/reportes?${parametros({ r, ...(desde && { desde }), ...(hasta && { hasta }) }, cajas)}`;
+const ruta = (r: ClaveReporte, desde?: string, hasta?: string, cajas: string[] = [], filtro: Record<string, string> = {}) => `/reportes?${parametros({ r, ...(desde && { desde }), ...(hasta && { hasta }), ...filtro }, cajas)}`;
 
 // Suspense propio: leer la sesión es E/S sin caché (igual que /caja).
 export default function Page({ searchParams }: PageProps<"/reportes">) {
@@ -42,8 +42,12 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
   const supabase = await crearCliente();
   const cajas = await cajasDelReporte(supabase, clave);
   const pedidas = [sp.caja ?? []].flat();
-  const elegidas = cajas.filter((c) => pedidas.includes(c.codigo));
+  const marcadas = cajas.filter((c) => pedidas.includes(c.codigo));
+  const arqueo = clave === "arqueo"; // una sola caja: la pedida o la primera
+  const elegidas = arqueo ? (marcadas.length > 0 ? marcadas : cajas).slice(0, 1) : marcadas;
   const codigos = elegidas.map((c) => c.codigo);
+  const conFiltro = clave === "caja-ingresos" || clave === "caja-ahorro";
+  const filtro = conFiltro ? leerFiltro(uno(sp.mostrar), uno(sp.operacion), uno(sp.q)) : leerFiltro();
   const lectura = p.ok ? await leerReporte(supabase, clave, p.desde, p.hasta, codigos) : null;
   if (lectura && !lectura.ok) {
     if (lectura.codigo === "42501") redirect("/sin-acceso");
@@ -52,11 +56,16 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
   }
   const desde = p.ok ? p.desde : pedidoDesde ?? "";
   const hasta = p.ok ? p.hasta : pedidoHasta ?? "";
+  // Las operaciones que hay en el periodo (y la elegida, aunque en este periodo no esté).
+  const operaciones = lectura?.ok && (lectura.clave === "caja-ingresos" || lectura.clave === "caja-ahorro")
+    ? [...new Set([...lectura.datos.movimientos.map((m) => m.operacion), ...(filtro.operacion ? [filtro.operacion] : [])])].sort((a, b) => a.localeCompare(b, "es"))
+    : filtro.operacion ? [filtro.operacion] : [];
+  const nombreCaja = arqueo && elegidas[0] ? `Caja: ${elegidas[0].nombre} (${elegidas[0].codigo}), en ${elegidas[0].moneda === "USD" ? "dólares" : "bolivianos"}` : textoCajas(elegidas, cajas.length);
   const cab = p.ok
-    ? { org: ctx.orgNombre, usuario: ctx.nombre, caja: textoCajas(elegidas, cajas.length), desde: p.desde, hasta: p.hasta,
+    ? { org: ctx.orgNombre, usuario: ctx.nombre, caja: nombreCaja, filtro: textoFiltro(filtro), desde: p.desde, hasta: p.hasta,
         emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
     : null;
-  const excel = p.ok ? `/reportes/excel?${parametros({ r: clave, desde: p.desde, hasta: p.hasta }, codigos)}` : null;
+  const excel = p.ok ? `/reportes/excel?${parametros({ r: clave, desde: p.desde, hasta: p.hasta, ...parametrosFiltro(filtro) }, codigos)}` : null;
 
   return (
     <section className="view rep" aria-labelledby="titulo">
@@ -75,20 +84,43 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
           <FechaTexto id="desde" name="desde" className="input" defaultValue={desde} max={hoy} required />
           <label htmlFor="hasta">Hasta</label>
           <FechaTexto id="hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required />
-          {cajas.length > 1 && (
+          {arqueo && cajas.length > 0 && (
+            <div className="rep-filtro" key={codigos[0]}>
+              <label htmlFor="caja">Caja</label>
+              <select id="caja" name="caja" className="input rep-select" defaultValue={codigos[0]}>
+                {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+              </select>
+            </div>
+          )}
+          {!arqueo && cajas.length > 1 && (
             <fieldset className="rep-cajas" key={`${clave}-${codigos.join()}`}>
               <legend>Cajas <span className="hint">(sin marcar ninguna: todas)</span></legend>
               {cajas.map((c) => <label key={c.codigo}><input type="checkbox" name="caja" value={c.codigo} defaultChecked={codigos.includes(c.codigo)} />{c.nombre}</label>)}
             </fieldset>
           )}
+          {conFiltro && (
+            <div className="rep-filtro" key={`${clave}-${JSON.stringify(filtro)}`}>
+              <label htmlFor="mostrar">Mostrar</label>
+              <select id="mostrar" name="mostrar" className="input rep-select" defaultValue={filtro.mostrar}>
+                {Object.entries(MOSTRAR).map(([v, texto]) => <option key={v} value={v}>{texto}</option>)}
+              </select>
+              <label htmlFor="operacion">Operación</label>
+              <select id="operacion" name="operacion" className="input rep-select" defaultValue={filtro.operacion}>
+                <option value="">Todas</option>
+                {operaciones.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+              <label htmlFor="q">Buscar</label>
+              <input id="q" name="q" type="search" className="input" defaultValue={filtro.q} maxLength={LARGO_BUSCAR} autoComplete="off" spellCheck={false} placeholder="Persona, detalle o recibo" />
+            </div>
+          )}
           <button type="submit" className="btn btn-primary">Ver</button>
           <span className="rep-atajos">
-            {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, codigos)}>{a.etiqueta}</Link>)}
+            {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, codigos, parametrosFiltro(filtro))}>{a.etiqueta}</Link>)}
           </span>
         </form>
         <p className="hint rep-limite">Hasta {def.maxDias} días por reporte.</p>
         {!p.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{p.mensaje}</p>}
-        {lectura && !lectura.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el reporte. Intenta de nuevo; si sigue igual, avisa a soporte.</p>}
+        {lectura && !lectura.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{arqueo && cajas.length === 0 ? "No hay una caja de efectivo que arquear." : "No se pudo cargar el reporte. Intenta de nuevo; si sigue igual, avisa a soporte."}</p>}
         {cab && lectura?.ok && (
           <div className="rep-acciones">
             <BotonImprimir />
@@ -100,7 +132,8 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
       {cab && lectura?.ok && (lectura.clave === "ingresos-documento" ? <HojaIngresosDocumento d={lectura.datos} c={cab} />
         : lectura.clave === "resumen-ingresos" ? <HojaResumenIngresos d={lectura.datos} c={cab} />
         : lectura.clave === "nivelaciones" ? <HojaNivelaciones d={lectura.datos} c={cab} />
-        : <HojaCaja clave={lectura.clave} d={lectura.datos} c={cab} />)}
+        : lectura.clave === "arqueo" ? <HojaArqueo d={lectura.datos} c={cab} />
+        : <HojaCaja clave={lectura.clave} d={lectura.datos} c={cab} f={filtro} />)}
     </section>
   );
 }
