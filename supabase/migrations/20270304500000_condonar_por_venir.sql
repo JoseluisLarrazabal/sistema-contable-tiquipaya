@@ -1,7 +1,7 @@
 -- CTO, 30-dic: el Kardex condona también las semanas «Por venir» (un socio accidentado no compra las que vienen). Sigue siendo la única
 -- condonación del sistema: hojas de ruta, solo Contabilidad, con motivo. Una semana que no empezó no puede bajar lo que se debe hoy ni poner
 -- al día antes de tiempo: en la cuenta del mínimo entra recién cuando llega su lunes. No toca datos, caja ni asientos.
-create function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
+create or replace function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
 begin
   if (length(p_def) - length(replace(p_def, p_antes, ''))) / length(p_antes) <> p_veces then
     raise exception 'la función cambió: revisar la migración de condonar las semanas por venir («%»)', p_antes;

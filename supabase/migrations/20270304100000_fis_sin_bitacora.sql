@@ -1,7 +1,7 @@
 -- CTO, 30-dic (lo pide la contadora): Fiscalización deja de ver la Bitácora. Conserva Reportes, Contabilidad y lo demás; ADM, CON y VEN no cambian.
 -- Sin datos que tocar. La web publicada hoy le sigue mostrando el menú hasta el despliegue: al abrirlo, la base le dice que no.
 
-create function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
+create or replace function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
 begin
   if (length(p_def) - length(replace(p_def, p_antes, ''))) / length(p_antes) <> p_veces then
     raise exception 'la función cambió: revisar la migración de la bitácora de Fiscalización («%»)', p_antes;

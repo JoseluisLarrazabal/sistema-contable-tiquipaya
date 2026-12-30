@@ -2,7 +2,7 @@
 -- pagos» es igual al de una «deuda reconocida»): se toman las deudas por cobrar en más de una cuota. La lista suma cuántas cuotas van pagadas.
 -- La web publicada hoy no manda el filtro nuevo y no mira los campos nuevos.
 
-create function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
+create or replace function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
 begin
   if (length(p_def) - length(replace(p_def, p_antes, ''))) / length(p_antes) <> p_veces then
     raise exception 'la función cambió: revisar la migración de los planes de pago («%»)', p_antes;

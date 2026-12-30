@@ -18,7 +18,7 @@ alter table app.ahorro_nivelado enable always trigger inmutable;
 alter table app.ahorro_nivelado enable always trigger inmutable_truncar;
 
 -- Reemplaza en la definición vigente. Cada texto debe estar las veces indicadas: si no, la función cambió y hay que revisar.
-create function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
+create or replace function pg_temp.parche(p_def text, p_antes text, p_despues text, p_veces int default 1) returns text language plpgsql as $$
 begin
   if (length(p_def) - length(replace(p_def, p_antes, ''))) / length(p_antes) <> p_veces then
     raise exception 'la función cambió: revisar la migración del ahorro nivelado («%»)', p_antes;

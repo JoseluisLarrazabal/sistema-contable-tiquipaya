@@ -4,7 +4,7 @@
 |---|---|
 | Origen | CTO, 30-dic-2026: foto de la boleta de pago, filtro en «Control de ingresos y egresos de caja», siete puntos de la contadora y mensaje de Anett de las 11:16 sobre el arqueo en Reportes |
 | Ramas | `feat/boleta-formato` y `feat/reportes-filtro-arqueo` (A); `feat/lista-contadora-30-dic` (B) |
-| Estado | En construcción |
+| Estado | Rama B construida (puntos 1 a 7), sin publicar; la rama A se sigue aparte |
 
 ## Decisiones del CTO (30-dic)
 
@@ -33,3 +33,19 @@
 ## Verificación
 
 pgTAP, pruebas unitarias, typecheck, lint, build y recorrido con Playwright en copias locales con datos ficticios, con los PDF de cada papel.
+
+## Cómo quedó (rama `feat/lista-contadora-30-dic`)
+
+Migraciones `20270304000000` a `20270304500000` (una por tema; ninguna borra ni corrige datos) y pruebas 248, 249 y 250.
+
+1. **Rollo.** `armarImpresion` (`src/lib/impresion.ts`) deja las hojas fuera del rollo mientras la hoja de ruta se imprima; con la hoja apagada en Configuración, su línea sigue saliendo en rollo. El ahorro nivelado es una segunda operación AH del mismo cobro, marcada en `app.ahorro_nivelado` con sus semanas. Los ahorros anteriores no tienen marca y salen en su propio recibo. Una hoja sola que se anula no tiene reimpresión «ANULADO» en rollo.
+   - **No proponer dos veces.** `cobro_vehiculo` da las semanas que ya tienen ahorro del titular: las del ahorro nivelado y las hojas del cobro con el que entró el ahorro de la semana (sus atrasadas, solo si no tuvo hojas). De un ahorro suelto, pasado a otro vehículo o de atrasadas cobradas junto con una hoja la base no guarda la semana: esas no se descartan.
+   - **«Guardar como ahorro habitual»** con dos campos usa el que se escribió a mano; si se tocaron los dos o ninguno, el de la semana actual.
+2. **«Registrar ahorro»** borrada: `/ahorros` lleva a «Devolución» (Auxiliar, a «Ahorro habitual»). `registrar_ahorro` queda en la base: la usan otras funciones y las pruebas. `ahorros_de_hoy` queda para la web publicada.
+3. **Bitácora.** Fuera para Fiscalización en el menú, las direcciones, el Excel y la base. `activo_historial` e `imprimir_recibos` leen la bitácora por dentro y siguen igual.
+4. **Planes de pago.** La base no guarda el caso de una deuda: «plan» es una por cobrar con más de una cuota. Entran también los préstamos y deudas reconocidas repartidos en cuotas; un plan de una sola cuota no aparece.
+5. **Kardex de ahorros** en `/ahorros/kardex`. «Por devolver»: saldo mayor que cero al «hasta». «Devuelto»: con devoluciones vigentes en el periodo (quien cobró una parte sale en los dos, como «Devuelto en parte»). El ahorro sin vehículo sale como «Sin vehículo».
+6. **Cobro de una deuda por cobrar:** ya estaba; comprobado en local.
+7. **Condonar «Por venir».** Solo de la gestión en curso (y las de la siguiente que Cobrar ya ofrece). Cuenta para el mínimo recién cuando llega su lunes; antes no cambia lo que se debe, «lo que falta» ni el Canastón.
+
+Al desplegar: con la web anterior publicada, Fiscalización ve el menú «Bitácora» y la base le niega el dato; el cobro sigue funcionando sin el ahorro nivelado.
