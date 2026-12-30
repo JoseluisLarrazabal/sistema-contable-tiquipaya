@@ -15,7 +15,7 @@ import { cobroAEnviar, lineasDeEnvio, lineasDeFrecuencias, lineasDeHojas, titulo
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { anualElegida, cuantas, cuentaDeSemanas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import { escribe, type Rol } from "@/lib/menu";
-import { ayudaAhorro, campoAhorro, habitualPropuesto, porSemana, semanasDeAhorro, textoAhorro } from "@/lib/ahorro-habitual";
+import { ayudaAhorro, campoAhorro, habitualDeAtrasadas, habitualPropuesto, porSemana, semanasDeAhorro, textoAhorro } from "@/lib/ahorro-habitual";
 import { guardarHabitual } from "../ahorros/habitual/acciones";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
@@ -268,8 +268,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const ahorroValido = (ahorroMonto !== null && nivMonto !== null) || modo !== "hoja";
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
   const nivelado = modo === "hoja" ? (nivMonto ?? 0) : 0;
-  // Lo que quedaría como habitual al guardar lo escrito (manda el de la semana actual); null si no hay nada distinto que guardar.
-  const [habMonto, habLunes] = ahorro > 0 ? [ahorro, lunesAct] : [nivelado, lunesAtr];
+  // Lo que quedaría como habitual al guardar lo escrito; null si no hay nada distinto que guardar.
+  const [habMonto, habLunes] = habitualDeAtrasadas(ahorro, nivelado, ahorroManual, nivManual) ? [nivelado, lunesAtr] : [ahorro, lunesAct];
   const nuevoHabitual = ofreceAhorro && titularAhorro && habMonto > 0 ? porSemana(habMonto, semanasDeAhorro(habLunes, titularAhorro) || habLunes.length) : null;
   // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
   const fijas = semanas.filter((s) => s.exigida && marcadas.has(s.lunes));

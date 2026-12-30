@@ -1,7 +1,7 @@
 -- CTO, 30-dic: al nivelar semanas se puede nivelar también su ahorro (un segundo depósito, con sus semanas), y el recibo en rollo de un
 -- cobro ya no repite las hojas de ruta.
 begin;
-select plan(45);
+select plan(51);
 
 insert into auth.users (id, email)
 select ('a2480000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, rol || '@test.local'
@@ -50,7 +50,7 @@ create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'ana', public.guardar_persona(null, 'S-002', 'Ana Rojas', '7654321', 'natural');
-insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', (select v from ids where k = 'juan'), date '2027-06-01') from generate_series(1, 4) n;
+insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', (select v from ids where k = 'juan'), date '2027-06-01') from generate_series(1, 5) n;
 insert into ids select 'va', public.registrar_vehiculo('VA', 'hoja_ruta', null, '2000ABC', (select v from ids where k = 'ana'), date '2027-06-01');
 insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
 select v.org_id, v.id, g, 0, true, 'fixture' from app.vehiculo v cross join generate_series(2020, 2030) g where v.org_id = 'a2480000-0000-0000-0000-0000000000f0';
@@ -170,6 +170,25 @@ select lives_ok($$select public.registrar_contingencia('2027-06-15', 'a2480000-0
   jsonb_build_object('p_clave', pg_temp.g(7), 'p_vehiculo', pg_temp.v('v2'), 'p_lunes', jsonb_build_array('2027-05-31', '2027-06-21'), 'p_ahorro', 10, 'p_ahorro_nivelado', 15,
     'p_total_esperado', 205, 'p_atrasadas', 1))$$, 'el talonario pasa el ahorro nivelado');
 select is(jsonb_array_length(pg_temp.semanas(7)), 1, 'con su semana');
+
+-- ============================================================ qué semanas tienen ya ahorro: no se propone dos veces
+select pg_temp.como(3);
+create temp table c8 as select pg_temp.cobra(8, 'v5', 10, 30, 400) as r;
+reset role;
+create function pg_temp.con_ahorro(p_veh text) returns text language sql security definer as $$
+  select coalesce(string_agg((semana - (select semana from junio))::text, ',' order by gestion, semana), '')
+  from app.semanas_con_ahorro('a2480000-0000-0000-0000-0000000000f0', pg_temp.v(p_veh), pg_temp.v('juan')) $$;
+grant execute on function pg_temp.con_ahorro(text) to authenticated;
+set local role authenticated;
+select is(pg_temp.con_ahorro('v5'), '-3,-2,-1,0', 'las tres niveladas y la actual');
+select pg_temp.como(2);
+select lives_ok(pg_temp.anula(pg_temp.op(8, 'atrasadas')), 'se anula la nivelación y queda vivo su ahorro');
+select is((select jsonb_array_length(public.cobro_vehiculo(pg_temp.v('v5')) -> 'habitual' -> 'con_ahorro')), 4, 'Cobrar las recibe: no las vuelve a proponer');
+select lives_ok(pg_temp.anula(pg_temp.op(8, 'nivelado')), 'se anula el ahorro nivelado');
+select is(pg_temp.con_ahorro('v5'), '0', 'queda solo la actual');
+reset role;
+select ok(not has_function_privilege('authenticated', 'app.semanas_con_ahorro(uuid,uuid,uuid)', 'execute'), 'la ayuda no se llama desde la web');
+set local role authenticated;
 
 -- ============================================================ nadie lo escribe por fuera
 select throws_ok($$select * from app.ahorro_nivelado$$, '42501', null, 'la marca no se lee desde la web');

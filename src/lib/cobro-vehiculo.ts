@@ -62,11 +62,18 @@ type Bs = number | string | null;
 const cent = (x: Bs) => (x === null || x === undefined ? null : aCentavos(Number(x)));
 type NivelacionBs = Omit<Nivelacion, "precio" | "total" | "total_pendiente" | "pendientes"> & { precio: Bs; total: Bs; total_pendiente: Bs; pendientes: { gestion: number; faltante: number; precio: Bs; total: Bs; motivo?: string }[] };
 
+type HabitualBase = Omit<Habitual, "importe" | "ahorradas"> & { importe: Bs; con_ahorro?: SemanaRef[] };
+// La base dice las semanas que ya tienen ahorro; la pantalla marca por lunes.
+function habitualDe({ con_ahorro, ...h }: HabitualBase, semanas: Semana[]): Habitual {
+  const ahorradas = semanas.filter((s) => con_ahorro?.some((c) => c.gestion === s.gestion && c.semana === s.semana)).map((s) => s.lunes);
+  return { ...h, importe: cent(h.importe), desde: h.desde ?? null, ...(ahorradas.length ? { ahorradas } : {}) };
+}
+
 export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   const n = j.nivelacion as NivelacionBs | undefined | null;
   const a = j.atrasadas as { precio: Bs; motivo: string | null } | undefined | null;
   const an = j.anual as { debidas: (Omit<AnualDebida, "precio"> & { precio: Bs })[]; pagadas: Anual["pagadas"] } | undefined | null;
-  const h = j.habitual as (Omit<Habitual, "importe"> & { importe: Bs }) | undefined;
+  const h = j.habitual as HabitualBase | undefined;
   const v = j.vehiculo as { baja?: boolean; titular?: string | null } | undefined;
   return {
     baja: v?.baja ?? false,
@@ -82,7 +89,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
     autorizacion: (j.autorizacion as Autorizacion | undefined) ?? null,
     bloqueo: (j.bloqueo as string | undefined) ?? null,
     ahorroCerrado: j.ahorro_cerrado === true,
-    habitual: h ? { ...h, importe: cent(h.importe), desde: h.desde ?? null } : null,
+    habitual: h ? habitualDe(h, (j.semanas as Semana[] | undefined) ?? []) : null,
     canaston: (j.canaston as CanastonPorVencer | undefined) ?? null,
     cuenta: (j.cuenta as CuentaHoja | undefined) ?? null,
     nivelacion: n ? { ...n, precio: cent(n.precio), total: cent(n.total), total_pendiente: cent(n.total_pendiente), pendientes: (n.pendientes ?? []).map((p) => ({ ...p, precio: cent(p.precio), total: cent(p.total) })) } : null,

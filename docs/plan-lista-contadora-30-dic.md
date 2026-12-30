@@ -13,6 +13,7 @@
    - Con nivelación (debe 7 y paga la 8): un recibo en rollo por las 7 semanas niveladas, con su importe y cuáles son; otro en rollo solo por el ahorro; y la hoja de ruta de la 8.
    - **Ahorro nivelado** (CTO, 30-dic, después): si junto con las semanas se nivela también su ahorro, el recibo de la nivelación lleva los dos importes: «Semanas 1, 2 y 3 niveladas, 270 Bs» y «Ahorro nivelado, semanas 1, 2 y 3, 30 Bs». El ahorro de la semana actual sigue en su propio recibo.
      Hoy el cobro guarda un solo ahorro: hay que registrar por separado el nivelado y el de la semana actual.
+   - **Cuánto ahorro nivelado** (CTO, 30-dic): con ahorro fijo, «Ahorro nivelado» viene escrito (habitual × semanas niveladas, desde el inicio del ahorro) y se recalcula al marcar semanas; la actual, igual con las suyas. Los dos se pueden cambiar, también a cero, y lo escrito manda en su campo. Sin habitual salen vacíos. Cambiarlos no cambia el habitual: solo «Guardar como ahorro habitual». Una semana que ya tiene ahorro guardado no se propone otra vez.
    - Las frecuencias y el derecho al trabajo no tienen formulario: siguen con su recibo en rollo.
 2. **«Crear ahorro».** Se borra la pantalla. El ahorro se recibe solo en Cobrar, con la hoja. Reemplaza el pedido del CEO del 28-dic.
 3. **Bitácora.** Fiscalización deja de verla; conserva Reportes y Contabilidad. Reemplaza la autorización del 29-dic. El auditor externo tampoco la verá con ese rol: si la necesita, se le da otro acceso.
