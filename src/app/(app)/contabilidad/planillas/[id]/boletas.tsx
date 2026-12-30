@@ -7,12 +7,10 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { imprimirComo } from "@/lib/imprimir";
 import { montoEnLetras } from "@/lib/letras";
-import { boletaDensa, haberTexto, periodoPlanilla, TEXTOS, type ClasePlanilla, type ResultadoLinea } from "@/lib/planilla";
-import { dinero } from "@/lib/reportes";
+import { boletaDensa, haberTexto, mesTexto, type ClasePlanilla, type ResultadoLinea } from "@/lib/planilla";
 
 type Persona = { id: string; r: ResultadoLinea };
 type Cabecera = { org: string; encabezado: string | null; clase: ClasePlanilla; mes: string };
-const TITULO: Record<ClasePlanilla, string> = { mensual: "Boleta de pago", aguinaldo: "Boleta de pago de aguinaldo" };
 
 // Siempre media hoja carta por persona, dos por hoja.
 export function ImprimirBoletas({ boletas, texto, de, ...c }: { boletas: Persona[]; texto: string; de?: string } & Cabecera) {
@@ -35,33 +33,49 @@ export function ImprimirBoletas({ boletas, texto, de, ...c }: { boletas: Persona
   );
 }
 
-const datos = (r: ResultadoLinea, clase: ClasePlanilla): [string, string][] => [["Nombre", r.nombre], ["C.I.", r.documento ?? "—"], ["Cargo", r.cargo ?? "—"], ["Ingreso", formatearFecha(r.ingreso)], ["Días", String(r.dias)], clase === "mensual" ? ["Haber básico", haberTexto(r)] : ["Promedio", dinero(r.haber_basico ?? 0)]];
-const letras = (n: number) => { try { return montoEnLetras(n); } catch { return ""; } };
-const items = (r: ResultadoLinea, clase: "ingreso" | "descuento") => r.conceptos.filter((c) => c.clase === clase).map((c) => ({ nombre: `${c.nombre}${c.porcentaje ? ` (${String(c.porcentaje).replace(".", ",")} %)` : ""}`, importe: c.importe }));
+// El formato de la boleta del sindicato separa los miles con coma y los decimales con punto; el resto del sistema, al revés.
+const FORMATO = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const importe = (n: number) => FORMATO.format(n);
+const letras = (n: number) => { try { return montoEnLetras(n).replace(/ Bs$/, " Bolivianos."); } catch { return ""; } };
+const items = (r: ResultadoLinea, clase: "ingreso" | "descuento") => r.conceptos.filter((c) => c.clase === clase).map((c) => ({ nombre: `${c.nombre}${c.porcentaje ? ` (${c.porcentaje} %)` : ""}`, importe: c.importe }));
 
 function Boleta({ r, org, encabezado, clase, mes }: { r: ResultadoLinea } & Cabecera) {
-  const tabla = (titulo: string, filas: { nombre: string; importe: number }[], pie: string, total: number) => (
-    <table>
-      <caption>{titulo}</caption>
-      <tbody>{filas.map((f, i) => <tr key={i}><td>{f.nombre}</td><td>{dinero(f.importe)}</td></tr>)}</tbody>
-      <tfoot><tr><th>{pie}</th><td>{dinero(total)}</td></tr></tfoot>
-    </table>
+  const [nombreMes, anio] = mesTexto(mes).split(" de ");
+  const izquierda = [["Nombre", r.nombre], ["CI", r.documento ?? "—"], ["Cargo", r.cargo ?? "—"], ["Fecha de ingreso", formatearFecha(r.ingreso)]];
+  const derecha = [["Sueldo", haberTexto(r, importe)], ["Dias trabajados", String(r.dias)], ["Mes", nombreMes], ["Gestion", anio]];
+  const ingresos = [{ nombre: "Haber basico", importe: r.haber }, ...items(r, "ingreso")];
+  const descuentos = items(r, "descuento");
+  if (!descuentos.length) descuentos.push({ nombre: "Otros descuentos", importe: 0 });
+  const columna = (titulo: string, filas: { nombre: string; importe: number }[], total: number) => (
+    <section>
+      <h2 className="bol-franja">{titulo}:</h2>
+      <ul>{filas.map((f, i) => <li key={i}><span className="bol-r">{f.nombre}:</span><span>{importe(f.importe)}</span></li>)}</ul>
+      <p className="bol-franja bol-total"><span>Total {titulo.toLowerCase()}:</span><span>{importe(total)}</span></p>
+    </section>
   );
-  const ingresos = [{ nombre: TEXTOS[clase].rubro, importe: r.haber }, ...items(r, "ingreso")], descuentos = items(r, "descuento");
+  const densa = boletaDensa(Math.max(ingresos.length, descuentos.length), encabezado, [...izquierda, ...derecha].map(([, v]) => v));
   return (
-    <article className={`arq-doc bol-doc${boletaDensa(Math.max(ingresos.length, descuentos.length), encabezado, datos(r, clase).map(([, v]) => v)) ? " bol-denso" : ""}`}>
-      <header className="arq-cab">
-        <div className="doc-marca"><Emblema /><div><h1>{TITULO[clase]}</h1><p><b>{org}</b></p>{encabezado && <p className="bol-enc">{encabezado}</p>}</div></div>
-        <div className="arq-meta"><b>{periodoPlanilla({ clase, mes })}</b><br />Expresado en bolivianos</div>
+    <article className={`arq-doc bol-doc${densa ? " bol-denso" : ""}`}>
+      <header className="bol-cab">
+        <div><p>{org}</p>{encabezado && <p className="bol-enc">{encabezado}</p>}</div>
+        <Emblema />
       </header>
-      <dl className="bol-datos">{datos(r, clase).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <div className="arq-cuerpo bol-cuerpo">
-        {tabla("Ingresos", ingresos, "Total ganado", r.ganado)}
-        {tabla("Descuentos", descuentos, "Total descuentos", r.descuentos)}
+      <div className="bol-titulo">
+        <h1>Boleta de pago {clase === "mensual" ? nombreMes : "aguinaldo"} {anio}</h1>
+        <p>(Expresado en bolivianos)</p>
       </div>
-      <dl className="arq-res"><dt className="fuerte">Líquido pagable</dt><dd className="fuerte">Bs {dinero(r.liquido)}</dd></dl>
-      {letras(r.liquido) && <p className="arq-just"><b>Son:</b> {letras(r.liquido)}</p>}
-      <div className="arq-firmas"><div><span>Recibí conforme</span><small>{r.nombre} · firma y C.I.</small></div><div><span>Contabilidad</span><small>Nombre y firma</small></div></div>
+      <div className="bol-cols bol-datos">
+        {[izquierda, derecha].map((lado, i) => <dl key={i}>{lado.map(([k, v]) => <div key={k}><dt className="bol-r">{k}:</dt><dd className={k === "Mes" ? "bol-r" : undefined}>{v}</dd></div>)}</dl>)}
+      </div>
+      <div className="bol-cols bol-montos">
+        {columna("Ingresos", ingresos, r.ganado)}
+        {columna("Descuentos", descuentos, r.descuentos)}
+      </div>
+      <div className="bol-cols bol-liquido">
+        <p><span className="bol-r">Liquido pagable:</span><b>{importe(r.liquido)}</b></p>
+        <p>{letras(r.liquido)}</p>
+      </div>
+      <div className="bol-cols bol-firmas"><p>{r.nombre}</p><p><i>Contabilidad</i></p></div>
     </article>
   );
 }

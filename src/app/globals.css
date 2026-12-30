@@ -810,30 +810,53 @@ h3.arq-cap { padding-inline: 0; }
   .arq-res { display: grid; grid-template-columns: 1fr auto; gap: 2pt 10pt; margin: 0; }
   .arq-res dd { margin: 0; text-align: right; }
   .arq-res .fuerte { font-weight: 700; font-size: 12pt; border-top: 1pt solid #000; padding-top: 3pt; }
-  .bol-doc + .bol-doc { border-top: 0.5pt dashed #000; }
-  /* Media carta justa (dos por hoja), con las firmas al pie de su mitad. Lo que no quepa la agranda: nunca se corta. */
-  .arq-doc.bol-doc { min-height: 395pt; padding: 18pt 40pt; gap: 6pt; }
-  .bol-doc .doc-logo { width: 46pt; height: 46pt; }
-  .bol-doc .arq-cab { padding-bottom: 4pt; }
-  .bol-doc .bol-enc { font-size: 8pt; line-height: 1.15; }
-  .bol-datos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2pt 18pt; margin: 0; }
-  .bol-datos div { display: grid; grid-template-columns: 58pt minmax(0, 1fr); }
-  .bol-datos dd { margin: 0; font-weight: 700; }
-  .arq-doc .bol-cuerpo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .bol-doc .arq-firmas { margin-top: auto; padding-top: 30pt; }
-  /* Muchos renglones o encabezado largo (boletaDensa): letra chica para que siga entrando en su mitad. */
-  .arq-doc.bol-denso { padding-block: 10pt; gap: 3pt; font-size: 7.5pt; line-height: 1.1; }
-  .bol-denso .doc-logo { width: 38pt; height: 38pt; }
-  .bol-denso .arq-cab h1 { font-size: 12pt; }
-  .bol-denso .arq-cab p { margin-top: 0; }
-  .bol-denso .bol-enc { font-size: 7pt; line-height: 1.1; }
-  .bol-denso .bol-datos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10pt; }
-  .bol-denso .bol-datos div { grid-template-columns: 52pt minmax(0, 1fr); }
-  .bol-denso .arq-cuerpo caption { padding: 0; }
-  .bol-denso .arq-cuerpo th, .bol-denso .arq-cuerpo td { padding-block: 0; }
-  .bol-denso .arq-res .fuerte { padding-top: 1pt; font-size: 10pt; }
-  .bol-denso .arq-firmas { padding-top: 22pt; }
-  .bol-denso .arq-firmas small { font-size: 7pt; }
+  .bol-doc + .bol-doc { border-top: 0.5pt dashed #000; } /* por aquí se cortan */
+  /* Boleta de pago, con el formato de la hoja del sindicato. Media carta justa (dos por hoja), con las firmas al pie de su mitad.
+     Lo que no quepa la agranda: nunca se corta. El marco va por dentro: el borde del papel no se imprime. */
+  .arq-doc.bol-doc { min-height: 395pt; padding: 17pt 30pt; gap: 3pt; justify-content: space-between; font-size: 9.5pt; line-height: 1.25; outline: 1pt solid #000; outline-offset: -10pt; }
+  .bol-doc :is(h1, h2, p, ul, dl, dd) { margin: 0; padding: 0; max-width: none; }
+  .bol-doc ul { list-style: none; }
+  .bol-cab { display: flex; justify-content: space-between; align-items: center; gap: 12pt; }
+  .bol-cab div { min-width: 0; font-size: 10.5pt; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }
+  .bol-doc .doc-logo { width: 76pt; height: 76pt; flex: none; }
+  .bol-titulo { text-align: center; font-weight: 700; text-transform: uppercase; }
+  .bol-doc h1 { font: inherit; font-size: 11pt; text-decoration: underline; }
+  .bol-cols { display: grid; grid-template-columns: minmax(0, 41fr) minmax(0, 44fr); column-gap: 46pt; }
+  .bol-r { font-weight: 700; font-style: italic; text-decoration: underline; text-transform: uppercase; }
+  .bol-datos dl div { display: flex; gap: 6pt; justify-content: space-between; align-items: baseline; min-height: 13pt; }
+  .bol-datos dl:first-child div { justify-content: flex-start; }
+  .bol-datos dl:first-child dt { min-width: 98pt; }
+  .bol-datos dd { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+  .bol-datos dl:first-child dd { text-align: left; }
+  .bol-montos section { display: flex; flex-direction: column; gap: 4pt; }
+  .bol-doc .bol-montos ul { padding-block: 2pt; }
+  .bol-franja { background: #ffe699; border: 2pt solid #000; font: 700 italic 10pt/1.25 Helvetica, Arial, "Liberation Sans", sans-serif; text-transform: uppercase; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .bol-doc h2.bol-franja { padding: 1pt 4pt; text-align: center; text-decoration: underline; }
+  .bol-montos li, .bol-doc .bol-total, .bol-liquido p:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 8pt; font-variant-numeric: tabular-nums; }
+  .bol-montos li { padding: 0 6pt; }
+  .bol-montos li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .bol-doc .bol-total { margin-top: auto; padding: 1pt 4pt; }
+  .bol-total span:first-child { text-decoration: underline; }
+  .bol-total span:last-child { font-style: normal; }
+  .bol-liquido { align-items: baseline; }
+  .bol-doc .bol-liquido p:first-child { padding: 0 6pt; font-size: 10pt; }
+  .bol-liquido p:last-child { font-size: 8.5pt; overflow-wrap: anywhere; }
+  .bol-firmas { padding-top: 30pt; text-align: center; font-weight: 700; text-transform: uppercase; break-inside: avoid; }
+  .bol-firmas p { min-width: 0; border-top: 2pt solid #000; overflow-wrap: anywhere; }
+  .bol-doc .bol-firmas p { padding-top: 2pt; }
+  /* Muchos renglones o textos largos (boletaDensa): letra chica para que siga entrando en su mitad. */
+  .arq-doc.bol-denso { padding-block: 14pt; gap: 2pt; font-size: 7.5pt; line-height: 1.1; }
+  .bol-denso .doc-logo { width: 44pt; height: 44pt; }
+  .bol-denso .bol-cab div { font-size: 9pt; }
+  .bol-denso h1 { font-size: 9pt; }
+  .bol-denso .bol-datos dl div { min-height: 0; }
+  .bol-denso .bol-montos section { gap: 1pt; }
+  .bol-denso .bol-montos ul { padding-block: 0; }
+  .bol-denso .bol-franja { font-size: 8pt; border-width: 1.5pt; }
+  .bol-denso h2.bol-franja, .bol-denso .bol-total { padding-block: 0; }
+  .bol-denso .bol-liquido p:first-child { font-size: 8.5pt; }
+  .bol-denso .bol-liquido p:last-child { font-size: 7.5pt; }
+  .bol-denso .bol-firmas { padding-top: 22pt; }
   .arq-just { margin: 0; overflow-wrap: anywhere; }
   .arq-cuerpo.arq-anulaciones { display: block; }
   .arq-anulaciones th:last-child, .arq-anulaciones td:last-child { text-align: left; overflow-wrap: anywhere; }
