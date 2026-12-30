@@ -1,7 +1,7 @@
 begin;
 -- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
 create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
-select plan(64);
+select plan(68);
 
 -- ROL-04 y ROL-05: los seis roles contra todas las funciones públicas, la lectura por RLS y vistas, y lo propio de AUX, SEC y VEN.
 -- El «hoy» se fija: miércoles 16-jun-2027.
@@ -104,6 +104,7 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
   ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
+  ('consulta', 'ADM CON VEN FIS', 'actividad actividad_resumen actividad_opciones'),
   ('propia', 'ADM CON VEN FIS', 'registrar_descarga'), -- anota lo que uno mismo descargó
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
@@ -303,8 +304,10 @@ begin
     insert into lee select r, rel, pg_temp.filas(rel) from relaciones;
   end loop;
 end $$;
-select is_empty($$select l.rol, l.rel, l.n, c.n as con from lee l join lee c on c.rel = l.rel and c.rol = 'CON' where l.rol in ('VEN', 'FIS') and l.n <> c.n$$,
-  'VEN y FIS leen lo mismo que CON en cada tabla y vista');
+-- AUD-03: la única diferencia es que FIS además lee en la bitácora los cambios de usuarios (aparte, más abajo).
+select is_empty($$select l.rol, l.rel, l.n, c.n as con from lee l join lee c on c.rel = l.rel and c.rol = 'CON' where l.rol in ('VEN', 'FIS') and l.n <> c.n
+    and not (l.rol = 'FIS' and l.rel in ('app.audit_log', 'v_bitacora'))$$,
+  'VEN y FIS leen lo mismo que CON en cada tabla y vista, salvo la bitácora de usuarios para FIS');
 select is((select count(*)::int from lee where rol = 'CON' and rel in ('app.persona', 'app.vehiculo', 'app.operacion', 'v_ahorros', 'v_egresos', 'v_vehiculos', 'v_personas', 'v_bitacora', 'app.asiento_manual') and n::int > 0), 9,
   'y la comparación no es en vacío');
 select is_empty($$select rel, n from lee where rol = 'SEC' and n <> '0'$$, 'SEC no lee ninguna tabla ni vista: su pantalla solo usa funciones');
@@ -318,9 +321,14 @@ select is((select count(*)::int from public.ahorros_de_hoy()), 0, 'ni por los ah
 -- usuario_rol y la bitácora de usuarios: solo ADM.
 select pg_temp.como('FIS');
 select is((select count(*)::int from app.usuario_rol), 0, 'FIS no ve usuarios ni roles');
-select is_empty($$select 1 from public.v_bitacora where tabla = 'usuario_rol'$$, 'ni su bitácora');
+select ok((select count(*) from public.v_bitacora where tabla = 'usuario_rol') > 0, 'pero sí ve sus cambios en la bitácora (AUD-03)');
+select is_empty($$select 1 from public.v_bitacora where tabla in ('trabajador', 'trabajador_contrato', 'planilla', 'planilla_linea', 'finiquito')$$, 'no los de trabajadores y planillas');
+select matches(pg_temp.err('select * from public.listar_usuarios()'), '^42501: ', 'ni lista usuarios');
+select pg_temp.como('VEN');
+select is_empty($$select 1 from public.v_bitacora where tabla = 'usuario_rol'$$, 'VEN no ve esos cambios');
 select pg_temp.como('CON');
 select is((select count(*)::int from app.usuario_rol), 0, 'CON tampoco ve usuarios ni roles');
+select is_empty($$select 1 from public.v_bitacora where tabla = 'usuario_rol'$$, 'ni sus cambios');
 select pg_temp.como('ADM');
 select ok((select count(*) from public.v_bitacora where tabla = 'usuario_rol') > 0, 'ADM sí');
 
