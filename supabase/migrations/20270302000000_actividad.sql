@@ -129,10 +129,10 @@ declare
   v_pat_json text;   -- como se ve el texto dentro de un jsonb, para descartar rápido
   v_placa text;
   v_recibo text[];
-  v_per uuid[] := '{}';
-  v_veh uuid[] := '{}';
-  v_ops uuid[] := '{}';
-  v_ids text[] := '{}';
+  v_per uuid[] := array[]::uuid[];
+  v_veh uuid[] := array[]::uuid[];
+  v_ops uuid[] := array[]::uuid[];
+  v_ids text[] := array[]::text[];
 begin
   if (p_desde is not null and not isfinite(p_desde)) or (p_hasta is not null and not isfinite(p_hasta)) then
     raise exception 'fecha inválida' using errcode = 'P0001';
