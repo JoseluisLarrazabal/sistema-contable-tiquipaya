@@ -95,7 +95,7 @@ begin
   perform pg_temp.como(p_rol);
   return (select count(*) from jsonb_array_elements(public.bitacora(p_limite => 200) -> 'filas') f where f ->> 'objeto' in ('trabajador', 'contrato de trabajador'));
 end $$;
-select is(pg_temp.en_bitacora('VEN') + pg_temp.en_bitacora('FIS'), 0, 'el delegado y fiscalización no ven sueldos en la bitácora');
+select is(pg_temp.en_bitacora('VEN'), 0, 'el delegado no ve sueldos en la bitácora (fiscalización ya no entra a ella)');
 select pg_temp.como('CON');
 select ok(exists (select 1 from jsonb_array_elements(public.bitacora(p_limite => 200) -> 'filas') f where f ->> 'objeto' = 'contrato de trabajador' and f ->> 'registro' like 'Ana Prueba · %'),
   'Contabilidad ve el cambio con el nombre de la persona');

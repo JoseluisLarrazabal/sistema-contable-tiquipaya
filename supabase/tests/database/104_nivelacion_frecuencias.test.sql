@@ -119,7 +119,7 @@ select ok((select bool_and(has_function_privilege('authenticated', f, 'execute')
   'public.guardar_hojas_previas(uuid, int, int, boolean, text)', 'public.cobro_vehiculo(uuid)', 'public.frecuencias_pendientes()']) f), 'las RPC nuevas: solo authenticated');
 select ok(has_function_privilege('authenticated', 'public.cobrar_frecuencia_anual(uuid, uuid, integer, numeric, numeric, text)', 'execute')
   and not has_function_privilege('anon', 'public.cobrar_frecuencia_anual(uuid, uuid, integer, numeric, numeric, text)', 'execute'), 'volvió el pago anual (volqueta): solo authenticated');
-select is_empty($$select f from unnest(array['app.cobrar(text, uuid, uuid, date[], integer, numeric, numeric, integer, numeric, text, text)', 'app.faltante_hojas(uuid, uuid, int, int)',
+select is_empty($$select f from unnest(array['app.cobrar(text, uuid, uuid, date[], integer, numeric, numeric, integer, numeric, text, text, numeric)', 'app.faltante_hojas(uuid, uuid, int, int)',
     'app.cobra_modalidad(text)', 'app.cobro_items(uuid, text, date[], int)']) f where has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute')$$,
   'las funciones internas no las ejecuta authenticated ni anon');
 select ok(not has_table_privilege('authenticated', 'app.kardex_cobro', 'insert') and not has_table_privilege('authenticated', 'app.hoja_previa', 'insert')

@@ -64,8 +64,8 @@ select results_eq($$select nombre, documento, fecha_nacimiento from public.v_per
 select is(pg_temp.en_bitacora(), '0 0', 'ni por la bitácora');
 select pg_temp.como('FIS');
 select is((select count(fecha_nacimiento)::int from public.v_personas), 0, 'fiscalización tampoco');
-select is(pg_temp.en_bitacora(), '0 0', 'ni por la bitácora');
-select ok((select count(*) from public.v_bitacora where tabla = 'persona') > 0, 'y sigue viendo el resto de la bitácora de personas');
+select throws_ok($$select pg_temp.en_bitacora()$$, '42501', null, 'y no entra a la bitácora (CTO, 30-dic)');
+select is_empty($$select 1 from public.v_bitacora$$, 'la vista tampoco le da filas');
 
 -- ============================================================ vehículo
 select pg_temp.como('CON');
@@ -122,7 +122,7 @@ select is_empty($$select 1 from public.v_bitacora where coalesce(despues, '{}'):
 select pg_temp.como('VEN');
 select is((select public.bitacora(p_limite => 200)::text ~ '(8888888|70000002)'), false, 'el delegado tampoco');
 select pg_temp.como('FIS');
-select is((select public.bitacora(p_limite => 200)::text ~ '(8888888|70000002)'), false, 'fiscalización tampoco');
+select throws_ok($$select public.bitacora(p_limite => 200)$$, '42501', null, 'fiscalización no entra');
 
 select * from finish();
 rollback;

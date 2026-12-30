@@ -63,7 +63,7 @@ grant execute on function pg_temp.lista(text), pg_temp.guardar(text, text) to au
 
 -- ============================================================ guardar, cambiar, quitar
 select pg_temp.como('AUX');
-select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null, 'inicio', '2027-01-04', 'desde', null, 'puede', true),
+select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null, 'inicio', '2027-01-04', 'desde', null, 'puede', true, 'con_ahorro', '[]'::jsonb),
   'sin habitual: el titular, desde cuándo cuenta y que puede registrar ahorro');
 select is(public.guardar_ahorro_habitual(pg_temp.v('ana'), 10), null, 'la auxiliar lo pone');
 select is((public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual' ->> 'importe')::numeric, 10.00, 'la ventanilla recibe el habitual del titular');
