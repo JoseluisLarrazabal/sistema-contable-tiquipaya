@@ -95,7 +95,7 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 
 - AUX ve en «Ahorros de hoy» solo lo que registró; los movimientos de un socio muestran los últimos 200.
 - El interruptor de datos personales cubre las tablas y la búsqueda (documento y personas que no son socias); los reportes, el kardex y los libros muestran nombres a quien puede abrirlos.
-- VEN y FIS ven la bitácora, con el correo **y el rol** de quien hizo cada cambio, sin las filas de usuarios. CON también ve los cambios de `persona`.
+- VEN y FIS ven la bitácora, con el correo **y el rol** de quien hizo cada cambio, sin las filas de usuarios. CON también ve los cambios de `persona`. Desde AUD-02 (`/bitacora`) cada fila dice el nombre o el correo, y «rol · correo» está en el filtro «Persona»; los permisos no cambian.
 - FIS no tiene Cobrar: es la pantalla de venta. Otros ingresos sí lo ve, sin formulario.
 - FIS no imprime recibos: imprimir deja registro.
 - VEN puede volver a imprimir hojas y nivelaciones de otros, no un grupo que incluya un recibo AH.

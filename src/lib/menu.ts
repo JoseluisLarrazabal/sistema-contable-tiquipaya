@@ -38,6 +38,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Contabilidad", icono: "book-open", roles: LECTURA, grupo: 1, ruta: "/contabilidad" },
   { etiqueta: "Fondos", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/fondos" },
   { etiqueta: "Plan de cuentas", icono: "list-tree", roles: LECTURA, grupo: 1, ruta: "/plan" },
+  { etiqueta: "Bitácora", icono: "history", roles: LECTURA, grupo: 1, ruta: "/bitacora" },
   { etiqueta: "Configuración", icono: "settings", roles: LECTURA, grupo: 1, ruta: "/configuracion" },
 ];
 

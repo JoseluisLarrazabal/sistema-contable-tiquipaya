@@ -1311,18 +1311,37 @@ h3.arq-cap { padding-inline: 0; }
   .kdx-sin_comprar .kdx-estado, .kdx-derecho_debe .kdx-estado { text-decoration: underline; }
 }
 
-/* Bitácora (AUD-01): cada cambio es una ficha que se lee de arriba abajo. */
+/* Fichas que se leen de arriba abajo (errores del sistema). */
 .bit-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-ink); background: var(--color-surface); }
 .bit-lista li { padding: 8px 14px; border-bottom: 1px solid var(--color-rule); font-size: 14px; overflow-wrap: anywhere; }
 .bit-lista li:last-child { border-bottom: 0; }
 .bit-lista h2 { font-size: var(--text-base); font-weight: 700; }
 .bit-cuando { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--text-sm); color: var(--color-ink-mute); }
-.bit-lista dl { margin: 4px 0; }
-.bit-lista dl div { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 12px; }
-.bit-lista dt { color: var(--color-ink-mute); }
-.bit-lista dd { margin: 0; }
+
+/* Bitácora (AUD-02). */
+.bit-atajos { margin: 0; }
 .bit-limpiar { display: inline-flex; align-items: center; min-height: 44px; }
-@media (max-width: 560px) { .bit-lista dl div { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; } }
+.bit-totales { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; padding: 8px 16px; border: 1px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); }
+.bit-totales dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.bit-totales dd { margin: 0; font-size: var(--text-lg); font-weight: 600; white-space: nowrap; }
+.bit-tbl td { vertical-align: top; padding-block: 8px; }
+.bit-tbl td.bit-quien { min-width: 11rem; max-width: 220px; overflow-wrap: anywhere; }
+.bit-tbl td.bit-que { width: 100%; overflow-wrap: anywhere; }
+.bit-tbl td.bit-hora, .bit-tbl td.bit-ir { white-space: nowrap; }
+.bit-tbl .hint { display: block; }
+.bit-marca { margin: 0 6px 0 0; }
+.bit-tbl summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 3px; }
+.bit-tbl dl { margin: 4px 0 0; }
+.bit-tbl dl div { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr); gap: 12px; }
+.bit-tbl dt { color: var(--color-ink-mute); }
+.bit-tbl dd { margin: 0; }
+@media (pointer: coarse) { .bit-tbl summary, .bit-tbl td.bit-ir a { display: inline-flex; align-items: center; min-height: 44px; } }
+@media screen and (max-width: 560px) {
+  .tbl.apilada.bit-tbl td.bit-que { display: block; text-align: left; }
+  .tbl.apilada.bit-tbl td.bit-quien { min-width: 0; max-width: none; }
+  .bit-tbl dl div { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; }
+  .bit-tbl summary { min-height: 44px; }
+}
 
 /* ---------- Cuentas por cobrar y por pagar ---------- */
 .cta-totales { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }

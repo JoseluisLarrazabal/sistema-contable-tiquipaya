@@ -9,7 +9,7 @@ test("AUX ve su ventanilla y Ahorros", () => {
 });
 
 test("CON y ADM ven todas las pantallas", () => {
-  assert.deepEqual(nombres("ADM"), ["Cobrar", "Otros ingresos", "Vender material", "Resumen", "Egresos", "Cajas y arqueo", "Recibos", "Ahorros", "CxC y CxP", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Fondos", "Plan de cuentas", "Configuración"]);
+  assert.deepEqual(nombres("ADM"), ["Cobrar", "Otros ingresos", "Vender material", "Resumen", "Egresos", "Cajas y arqueo", "Recibos", "Ahorros", "CxC y CxP", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Fondos", "Plan de cuentas", "Bitácora", "Configuración"]);
   assert.deepEqual(nombres("CON"), nombres("ADM"));
 });
 
@@ -18,7 +18,7 @@ test("SEC ve Ahorros y el arqueo de su caja", () => {
 });
 
 test("VEN y FIS ven las pantallas de consulta; VEN tiene Cobrar solo si le habilitaron las hojas", () => {
-  const consulta = ["Otros ingresos", "Egresos", "Cajas y arqueo", "Recibos", "Ahorros", "CxC y CxP", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Fondos", "Plan de cuentas", "Configuración"];
+  const consulta = ["Otros ingresos", "Egresos", "Cajas y arqueo", "Recibos", "Ahorros", "CxC y CxP", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Fondos", "Plan de cuentas", "Bitácora", "Configuración"];
   assert.deepEqual(nombres("VEN"), consulta);
   assert.deepEqual(menuPara("VEN", { hojas: true, ahorro: false }).map((i) => i.etiqueta), ["Cobrar", ...consulta]);
   assert.deepEqual(menuPara("VEN", { hojas: false, ahorro: true }).map((i) => i.etiqueta), consulta);

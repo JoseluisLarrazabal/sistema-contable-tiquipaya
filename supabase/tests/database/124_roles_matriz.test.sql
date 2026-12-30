@@ -104,6 +104,7 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
   ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
+  ('consulta', 'ADM CON VEN FIS', 'actividad actividad_resumen actividad_opciones'),
   ('propia', 'ADM CON VEN FIS', 'registrar_descarga'), -- anota lo que uno mismo descargó
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
