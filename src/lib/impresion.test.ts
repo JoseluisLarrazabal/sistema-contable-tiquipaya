@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, selloDe, ticketDe, ticketDeCobro, vaEnRollo, type ReciboImpreso } from "./impresion.ts";
+import { armarImpresion, bsCorto, camposHR, papelDe, partesFecha, selloDe, ticketDe, ticketDeCobro, type ReciboImpreso } from "./impresion.ts";
 
 const r: ReciboImpreso = {
   operacion_id: "x", serie: "HR", numero: 18705, copia: false, anulado: false, fecha: "2026-11-03", hora: "14:14",
@@ -37,13 +37,6 @@ test("camposHR: 2 pt más de letra sobre el mismo renglón; un nombre largo crec
   const nombre = (largo: number) => camposHR({ ...r, titular: "A".repeat(largo) }).filter((k) => k.t.startsWith("AAA")).map((k) => k.s);
   assert.deepEqual(nombre(40), [7.9, 7.5]);
   assert.deepEqual(nombre(60), [7, 7]); // nunca menos que antes
-});
-
-test("parsearAjuste: rollo salvo que el puesto haya guardado carta", () => {
-  assert.equal(parsearAjuste('{"papel":"carta"}').papel, "carta");
-  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"carta"}').papel, "carta");
-  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo");
-  for (const raw of [null, "", "no", "null", '{"x":1.5,"y":-2}', '{"papel":"a4"}']) assert.deepEqual(parsearAjuste(raw), { papel: "rollo" });
 });
 
 test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (28-dic-2026 = semana 1 de 2027)", () => {
@@ -156,9 +149,26 @@ test("rollo: materiales con varias líneas, ahorro y el sello de anulado antes q
   assert.deepEqual(d.datos.at(-1), ["Tipo de cambio", "Bs 6,96 por dólar"]);
 });
 
-test("rollo: la devolución de ahorro va con sus tres firmas; los demás egresos siguen en carta", () => {
+test("el papel lo fija el documento: egresos y cuentas por pagar en 1/3 de carta; lo demás en rollo", () => {
+  const eg: ReciboImpreso = { ...r, serie: "EG", beneficiario: "Ana Rojas" };
+  const ing: ReciboImpreso = { ...r, serie: "RC", pagador: "Ana Rojas" };
+  assert.deepEqual([eg, { ...eg, deuda: "pagar" as const }, { ...ing, deuda: "pagar" as const }].map(papelDe), ["tercio", "tercio", "tercio"]);
+  assert.deepEqual([ing, { ...r, serie: "AH" }, { ...eg, serie: "AH" }, { ...eg, deuda: "cobrar" as const }, { ...ing, deuda: "cobrar" as const }].map(papelDe), Array(5).fill("rollo"));
+});
+
+test("rollo: las cuentas por cobrar llevan su código y las tres firmas, al cobrar y al entregar", () => {
+  const deuda = { deuda: "cobrar" as const, deuda_codigo: "CXC-012", documento: "123", responsable: "Contadora", glosa: "Préstamo" };
+  const cobro = ticketDe({ ...r, ...deuda, serie: "RC", pagador: "Ana Rojas" });
+  assert.deepEqual(cobro.firmas, { interesado: "Ana Rojas", documento: "123", responsable: "Contadora" });
+  assert.ok(cobro.datos.some(([k, v]) => k === "Deuda" && v === "CXC-012"));
+  const entrega = ticketDe({ ...r, ...deuda, serie: "EG", beneficiario: "Ana Rojas" });
+  assert.deepEqual([entrega.titulo, entrega.firmas?.interesado], ["Comprobante de egreso", "Ana Rojas"]);
+  assert.deepEqual(entrega.datos.slice(0, 3), [["Se paga a", "Ana Rojas"], ["Deuda", "CXC-012"], ["Concepto", "Hoja de ruta"]]);
+  assert.equal(ticketDe({ ...r, serie: "RC", pagador: "Ana Rojas" }).firmas, undefined);
+});
+
+test("rollo: la devolución de ahorro va con sus tres firmas", () => {
   const dev: ReciboImpreso = { ...r, serie: "AH", beneficiario: "Ana Rojas", documento: "123", responsable: "Luz Paz", caja_nombre: "Caja de ahorro Bs", glosa: "Devolución", respaldo: null, total: 150, copia: true };
-  assert.deepEqual([vaEnRollo(dev), vaEnRollo({ ...dev, serie: "EG" }), vaEnRollo(r)], [true, false, true]);
   const t = ticketDe(dev);
   assert.deepEqual([t.titulo, t.total, t.sello, t.lineas.length], ["Devolución de ahorro", 15000, "COPIA", 0]);
   assert.deepEqual(t.firmas, { interesado: "Ana Rojas", documento: "123", responsable: "Luz Paz" });

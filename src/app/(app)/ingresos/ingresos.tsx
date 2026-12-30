@@ -9,7 +9,7 @@ import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { RecibosImpresos } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -66,7 +66,6 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
-  const [ajuste] = useAjuste();
   const clave = useRef<string | null>(null); // una por cobro pretendido: se conserva en los reintentos y se renueva si cambia algo
   const enVuelo = useRef(false);
   const aceptado = useRef(false);
@@ -592,7 +591,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
       )}
 
       <div className="eg-lista">
-        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2><AjustarImpresion /></div>
+        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2></div>
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: lo de hoy y los precios pueden estar desfasados.{" "}
             <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>
@@ -621,7 +620,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
         </div>
       </div>
       {escribe(rol) && <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />}
-      {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
+      {paraImprimir && <RecibosImpresos recibos={paraImprimir} />}
     </div>
   );
 }

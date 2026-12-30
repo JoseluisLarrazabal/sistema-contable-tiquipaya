@@ -7,7 +7,6 @@ import { AnularRecibos } from "@/components/anular-recibos";
 import { BotonReimprimir } from "@/components/boton-reimprimir";
 import type { ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
-import { AjustarImpresion } from "@/components/recibos-impresos";
 import { cajaElegida } from "@/lib/cajas-cobro";
 import { formatearPlaca } from "@/lib/buscar";
 import { llaveDe } from "@/lib/contingencia";
@@ -120,7 +119,7 @@ export function Registrar({ usuario, rol, inicial }: { usuario: string; rol: Rol
         )}
       </div>
 
-      <div className="sec-head"><h2 id="ah-hoy" className="sec">Ahorros de hoy</h2><AjustarImpresion /></div>
+      <div className="sec-head"><h2 id="ah-hoy" className="sec">Ahorros de hoy</h2></div>
       {!hoy && <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer los ahorros de hoy. <button type="button" className="enlace" onClick={() => ir.refresh()}>Volver a leer</button></span></p>}
       {imp.error && fase !== "hecho" && <p className="err" role="alert">{imp.error}</p>}
       {hoy && (

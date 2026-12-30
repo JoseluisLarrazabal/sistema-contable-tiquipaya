@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
-import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { RecibosImpresos } from "@/components/recibos-impresos";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { imprimirComo } from "@/lib/imprimir";
 import { imprimirRecibos } from "../cobrar/acciones";
@@ -13,7 +13,6 @@ export function useImprimir() {
   const [recibos, setRecibos] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [error, setError] = useState("");
-  const [ajuste] = useAjuste();
 
   async function imprimir(operacion: string | string[]) {
     if (imprimiendo) return;
@@ -41,5 +40,5 @@ export function useImprimir() {
     }
   }
 
-  return { imprimir, imprimiendo, error, limpiar: () => setError(""), hoja: recibos && <RecibosImpresos recibos={recibos} ajuste={ajuste} /> };
+  return { imprimir, imprimiendo, error, limpiar: () => setError(""), hoja: recibos && <RecibosImpresos recibos={recibos} /> };
 }

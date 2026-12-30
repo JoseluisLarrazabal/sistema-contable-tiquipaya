@@ -140,7 +140,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   const gestion = d?.corte.slice(0, 4);
 
   const hoja = (titulo: string, periodo: string, children: React.ReactNode) => (
-    <article className="rep-hoja" aria-label={titulo}>
+    <article className="rep-hoja rep-v" aria-label={titulo}>
       <header className="rep-cab">
         <div>
           <p className="rep-org">{ctx.orgNombre}</p>

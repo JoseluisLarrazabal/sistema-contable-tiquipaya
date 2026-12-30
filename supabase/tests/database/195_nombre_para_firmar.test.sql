@@ -223,6 +223,8 @@ create temp table talonario as select public.registrar_contingencia('2027-06-18'
   'p_clave', 'c0000000-0000-0000-0000-000000000001', 'p_datos', '{"concepto":"CUOTA","cantidad":1,"importe":15,"fondo":"F1","pagador":"Pagador Ficticio"}'::jsonb, 'p_aceptar_duplicado', true)) as op;
 select is(pg_temp.recibo(op) ->> 'responsable', 'Auxiliar Ficticia', 'en lo pasado del talonario, el responsable es quien cobró, no quien lo pasó') from talonario;
 
+select ok(not pg_temp.recibo(op) ? 'deuda', 'un recibo sin deuda no la menciona') from talonario;
+
 -- Una deuda que cobra otra persona: su nombre no lleva el C.I. del acreedor.
 create temp table deuda as select public.crear_obligacion_efectivo('k1', jsonb_build_object('tipo', 'pagar', 'cuenta', '22', 'caja', 'ING', 'importe', 80,
   'persona_id', (select id from socio), 'descripcion', 'Préstamo ficticio')) ->> 'obligacion_id' as id;

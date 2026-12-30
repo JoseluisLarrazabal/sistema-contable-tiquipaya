@@ -2,7 +2,21 @@
 
 Fuente: PDF de ejemplo que entregó la contadora (carpeta de fuentes ignorada, `Tipos de reportes…/`). Las posiciones salen de `pdftotext -bbox` sobre esos PDF. Unidades: puntos (1/72 in), origen arriba a la izquierda, hoja **carta 612 × 792 pt**. `x`/`y` = esquina superior izquierda del texto; tamaño = alto aproximado de la caja de texto. Los datos de ejemplo de este documento son **ficticios**.
 
-Decisión del CTO (10-dic): estos tres formatos (hoja de ruta, recibo de ahorro, venta de materiales) se mantienen con sus mismos campos, orden y textos.
+Decisión del CTO (10-dic): estos tres formatos (hoja de ruta, recibo de ahorro, venta de materiales) se mantienen con sus mismos campos, orden y textos. **Desde el 29-dic solo vale para la hoja de ruta;** el papel de cada documento está en la sección 0.
+
+## 0. Papel de cada documento (CTO, 29-dic)
+
+Lo fija el documento, no el puesto: ya no existe la lista «Papel de los recibos».
+
+| Papel | Documentos |
+|---|---|
+| Rollo de 80 mm | Recibo de cobro (hojas, nivelación, frecuencias y su ahorro), ahorro, otros ingresos, venta de materiales. **Cuentas por cobrar** (cobro y préstamo entregado) y devolución de ahorro, con las tres firmas |
+| 1/3 de carta (21,6 × 9,3 cm) | Egresos y **cuentas por pagar** (pago y préstamo recibido), con el formato del RECIBO-COBRO del sindicato y las tres firmas |
+| Carta | Kardex, reportes, stock, estados financieros y Contabilidad. Mayor y Sumas y Saldos, en carta horizontal (antes A4) |
+| Oficio | Hoja de ruta, sobre su formulario |
+| Sin cambios, no están en la tabla del CTO | Arqueos, constancias de traspaso y boletas de pago: media carta |
+
+La función es `papelDe` (`src/lib/impresion.ts`). `imprimir_recibos` dice si el recibo mueve una deuda y cuál (`deuda`, `deuda_codigo`; migración `20270301000000`).
 
 ## 1. Hoja de ruta (serie HR): impresión sobre formulario preimpreso
 
@@ -45,34 +59,15 @@ Desde AUX-08 la hoja se imprime aparte del recibo, con su propio botón, y se pu
 
 ## 1.b Recibo del cobro: recibo completo
 
-Un solo RECIBO-COBRO por cobro de ventanilla (hojas, semanas atrasadas, nivelación, frecuencias y, desde el 29-dic, el ahorro cobrado con ellas). Desde Cobrar sale siempre en rollo de 80 mm. En carta, con la cabecera del recibo de ahorro y una tabla que crece con las líneas. Detalle en [`plan-recibo-unico.md`](plan-recibo-unico.md).
+Un solo RECIBO-COBRO por cobro de ventanilla (hojas, semanas atrasadas, nivelación, frecuencias y, desde el 29-dic, el ahorro cobrado con ellas). Desde Cobrar sale siempre en rollo de 80 mm. Detalle en [`plan-recibo-unico.md`](plan-recibo-unico.md).
 
-## 2. Recibo de ahorro (serie AH): recibo completo
+## 2. 1/3 de carta: egresos y cuentas por pagar
 
-Se imprime todo: logo del Sindicato arriba a la izquierda, título «RECIBO-COBRO» al centro, recuadro «RECIBO N°» a la derecha. Carta, mitad superior (≈ 0–220 pt).
+- **De dónde sale:** de la foto de un RECIBO-COBRO del sindicato (21-dic), impreso en una tira de 1/3 de carta: emblema a la izquierda, título al centro, número en recuadro a la derecha, recuadro de lugar, fecha y señor, tabla de código, descripción, cantidad, precio e importe, «Son» y total. **No hay un egreso del sindicato como modelo:** si el suyo es distinto, se ajusta.
+- **Papel:** no declara tamaño. Con la tira cortada, elegir en la impresora un papel personalizado de 216 × 93 mm: sale un comprobante por tira. Con carta entera salen hasta tres por hoja, para cortar.
+- **Textos largos:** la letra baja de 8 a 7 pt. Con nombre, glosa y respaldo al máximo que admite el sistema, entra en una tira.
 
-| Elemento | Ejemplo | x | y |
-|---|---|---|---|
-| Logo | (imagen del Sindicato; configurable, no versionada) | 66 | 12 (≈ 200 × 120 pt) |
-| Título | RECIBO-COBRO | 229 | 59 |
-| Recuadro «RECIBO N°» + número | 15904 | 395 / 450 | 43–52 |
-| «Semana» + número | 45 | 438 / 480 | 77 |
-| «Lugar y Fecha :» + lugar y fecha larga | Tiquipaya, 03 de noviembre de 2026 | 50 / 132 | 101 |
-| Hora + «Linea:» + línea | 14:14 · 120 | 390 / 420 / 450 | 95 |
-| «Señor(es) :» + titular | PEREZ QUISPE JUAN | 50 / 132 | 113–120 |
-| «Placa» + placa | 1234 ABC | 420 / 450 | 113 |
-| Encabezado de tabla | Codigo · Descripciòn · Canti · P.Unit · Importe Bs. | 35 · 126 · 402 · 462 · 516 | 136 |
-| Fila | 40000 · APORTE DE AHORRO AFILIADO · 1.00 · 10.00 · 10.00 | 30 · 108 · 410 · 488 · 554 | 152 |
-| Línea de detalle (categoría del socio) | TITULAR ( SIN SEGURO ) | 108 | 163 |
-| «Son:» + monto en letras | DIEZ 00/100 Bs | 35 / 60 | 198–206 |
-| T. PARCIAL + importe | 10.00 | 428 / 560 | 198 |
-| TOTAL + importe | 10.00 | 428 / 558 | 217 |
-
-Recuadros con borde fino: cabecera (lugar, señor, línea, placa) y tabla con columnas separadas por líneas verticales. Fuente sans, 7–9 pt; título 11 pt.
-
-## 3. Venta de materiales (serie MV)
-
-Mismo estilo que el recibo de ahorro, con varias filas de ítems. Se detalla cuando se implemente AUX-04/INV-02.
+El recibo de ahorro, el de cobro y la venta de materiales en carta se quitaron el 29-dic: esos documentos salen solo en rollo.
 
 ## 4. Rollo de 80 mm (Epson TM-T20IV-L)
 
@@ -83,7 +78,7 @@ Mismo estilo que el recibo de ahorro, con varias filas de ítems. Se detalla cua
 - **Windows:** controlador «Advanced Printer Driver» de Epson para la TM-T20IV-L. Configuración, una sola vez por equipo:
   1. Configuración, Bluetooth y dispositivos, Impresoras y escáneres, la Epson TM-T20IV, «Preferencias de impresión»: papel de rollo de 80 mm (`Roll Paper 80 x 297 mm`), corte al final de cada página y ahorro de papel arriba y abajo. Aceptar.
   2. En Chrome, al imprimir un recibo: destino la Epson TM-T20IV; en «Más opciones», tamaño del papel de rollo de 80 mm, márgenes «Ninguno», escala «Predeterminada» (100) y sin encabezados ni pies de página. Chrome lo recuerda.
-  3. Para egresos y reportes se cambia el destino a la impresora de hojas, con papel carta; para la hoja de ruta, la misma impresora con papel oficio.
+  3. Para lo demás se cambia el destino a la impresora de hojas: egresos y cuentas por pagar, en la tira de 216 × 93 mm o en carta; reportes, en carta; hoja de ruta, en oficio.
 - En el diálogo de Chrome: escala 100 % y márgenes ninguno.
 - **Papel de referencia:** el recibo de cobro impreso el 28-dic desde Firefox en Linux, aprobado por el CTO. En los navegadores de Windows tiene que salir igual.
 - **Firefox en Windows (foto del 29-dic; la contadora usa Chrome y probó también con este):** con el papel de rollo bien elegido y márgenes «Predeterminado», el recibo salía al 68 % del ancho, porque Firefox descuenta esos márgenes de las medidas `vw`. Desde el 29-dic las medidas salen del ancho del propio recibo y llena el rollo con cualquier margen (comprobado con Firefox 162 y Chrome generando el papel). Ajustes: destino la Epson TM-T20IV-L, papel `Roll Paper 80 x 297 mm`, márgenes «Ninguno» y sin «Imprimir encabezados y pies de página».

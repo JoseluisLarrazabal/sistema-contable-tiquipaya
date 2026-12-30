@@ -1,5 +1,5 @@
 begin;
-select plan(259);
+select plan(260);
 
 -- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
 create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
@@ -550,6 +550,9 @@ select matches(pg_temp.err($$select public.registrar_ingreso('in-1', jsonb_build
 select is((select count(*)::int from app.operacion where idempotency_key in ('egreso:eg-2', 'ingreso:in-1')), 0, 'y no dejan operación');
 select lives_ok($$select public.imprimir_recibos(array[pg_temp.opid('t08p')]), public.imprimir_recibos(array[pg_temp.opid('recib')]), public.imprimir_recibos(array[pg_temp.opid('ug')])$$,
   'se imprimen el cobro, el préstamo recibido y el préstamo entregado');
+select is((select jsonb_agg(jsonb_build_array(x -> 'deuda', x -> 'deuda_codigo')) from jsonb_array_elements(public.imprimir_recibos(array[pg_temp.opid('t08p'), pg_temp.opid('recib'), pg_temp.opid('ug')])) x),
+  (select jsonb_agg(jsonb_build_array(b.tipo, b.codigo) order by k.n) from (values (1, 't08'), (2, 'recib'), (3, 'ug')) k (n, c) join app.obligacion b on b.id = pg_temp.oid(k.c)),
+  'el recibo dice si la deuda es por cobrar o por pagar, y su código: de eso depende el papel');
 
 -- ============================================================ reportes: el cobro de una deuda no es un ingreso
 select is((app.ingresos_json('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy() - 1, pg_temp.hoy() + 1, false) -> 'total' ->> 'bs')::numeric, 50000.00,
