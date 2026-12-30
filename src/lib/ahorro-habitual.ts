@@ -12,7 +12,7 @@ export const semanasDeAhorro = (lunes: string[], h: Habitual) => lunes.filter((l
 export const habitualPropuesto = (h: Habitual | null) => (h?.puede ? h.importe : null);
 
 // La ayuda del campo. manual: null si no se tocó (lo que se ve es lo propuesto y se dice cuántas semanas contó).
-export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: string[]): string {
+export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: string[], vacio = "Vacío o 0: sin recibo de ahorro."): string {
   const partes: string[] = [];
   if (!h?.importe) partes.push("Voluntario.");
   else partes.push(`Ahorro habitual: ${formatearBs(h.importe)} por semana.`);
@@ -24,7 +24,7 @@ export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: st
     partes.push(n === 0 ? `No se propone: lo marcado es anterior al ${formatearFecha(h.inicio)}.`
       : `${cuenta} × ${formatearBs(h.importe)}${n < lunes.length ? ` (cuentan desde el ${formatearFecha(h.inicio)})` : ""}.`);
   }
-  partes.push("Vacío o 0: sin recibo de ahorro.");
+  partes.push(vacio);
   return partes.join(" ");
 }
 

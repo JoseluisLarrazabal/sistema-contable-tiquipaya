@@ -73,3 +73,11 @@ test("otro precio: viaja solo si se escribió, y tiene que ser un monto", () => 
   assert.ok(envioCobroValido({ ...semanal, precio: 40 }));
   for (const precio of [0, -1, Number.NaN, "40", null]) assert.ok(!envioCobroValido({ ...semanal, precio }), String(precio));
 });
+
+test("el ahorro nivelado viaja solo cuando hay; un envío anterior sin él se manda igual que antes", () => {
+  const e = { modo: "hoja" as const, lunes: ["2026-12-14"], ahorro: 10, total: 130, atraso: { n: 1, precio: 9000 } };
+  assert.ok(!("p_ahorro_nivelado" in llamadaDeCobro("k", "v", e)[1]));
+  assert.equal(llamadaDeCobro("k", "v", { ...e, ahorroNivelado: 30 })[1].p_ahorro_nivelado, 30);
+  assert.ok(envioCobroValido({ ...e, ahorroNivelado: 30 }));
+  for (const malo of [0, -1, "30", NaN]) assert.ok(!envioCobroValido({ ...e, ahorroNivelado: malo }), String(malo));
+});

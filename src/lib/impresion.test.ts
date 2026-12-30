@@ -75,34 +75,54 @@ const cobro = [
   op({ operacion_id: "a", serie: "AH", numero: 5, concepto_codigo: "AHORRO", importe: 10, precio: 10, total: 10 }),
 ];
 
-test("armarImpresion: un recibo por el cobro, con su ahorro, y una hoja por semana", async () => {
-  const { armarImpresion } = await import("./impresion.ts");
+const niv = (x: ReciboImpreso[]) => x.map((r) => (r.serie === "AH" ? { ...r, nivelado: [{ gestion: 2026, semana: 43 }, { gestion: 2026, semana: 44 }] } : r));
+
+test("armarImpresion: semana actual al día, la hoja va en su formulario y en rollo solo el ahorro", () => {
+  const [hoja, ahorro] = [cobro[2], cobro[3]];
+  assert.deepEqual(armarImpresion([hoja, ahorro]), { cobro: null, aparte: [ahorro], hojas: [hoja] });
+  assert.deepEqual(armarImpresion([hoja]), { cobro: null, aparte: [], hojas: [hoja] }); // sin ahorro no sale nada en rollo
+  assert.equal(ticketDe(ahorro).titulo, "Recibo de ahorro");
+});
+
+test("armarImpresion: con nivelación, un recibo por las niveladas, otro del ahorro y la hoja de la actual", () => {
   const p = armarImpresion(cobro);
-  assert.equal(p.cobro!.numero, "HR-2026-000001, 000002 · NV-2026-000007 · AH-2026-000005");
-  assert.deepEqual(p.cobro!.lineas.map((l) => [l.codigo, l.detalle, l.recibos, l.cantidad, l.precio, l.importe]), [
-    ["NIVA", "SEMANA 43 Y 44", "NV-2026-000007", 2, 8010, 16020],
-    ["HOJA", "SEMANA 45 Y 46", "HR-2026-000001, 000002", 2, 9000, 18000],
-    ["AHORRO", "", "AH-2026-000005", 1, 1000, 1000],
-  ]);
-  assert.equal(p.cobro!.total, 35020); // centavos: 160,20 + 90 + 90 + 10 de ahorro
-  assert.equal(p.cobro!.anulado, "no");
-  assert.equal(p.cobro!.copia, false);
-  assert.deepEqual(p.aparte, []);
-  assert.equal(armarImpresion(cobro.map((x) => ({ ...x, copia: x.serie === "AH" }))).cobro!.copia, false); // el ahorro ya impreso solo no hace COPIA al cobro
-  // En dólares no se suma con los bolivianos: conserva su recibo.
-  assert.deepEqual(armarImpresion(cobro.map((x) => (x.serie === "AH" ? { ...x, moneda: "USD" as const } : x))).aparte.map((x) => x.operacion_id), ["a"]);
+  assert.deepEqual(p.cobro!.lineas.map((l) => [l.codigo, l.detalle, l.cantidad, l.precio, l.importe]), [["NIVA", "SEMANA 43 Y 44", 2, 8010, 16020]]);
+  assert.deepEqual([p.cobro!.numero, p.cobro!.total], ["NV-2026-000007", 16020]); // ni las hojas ni su precio
+  assert.deepEqual(p.aparte.map((x) => x.operacion_id), ["a"]);
   assert.deepEqual(p.hojas.map((x) => x.operacion_id), ["h2", "h1"]);
 });
 
-test("armarImpresion: la parte anulada sale marcada, no suma y no tiene hoja", async () => {
-  const { armarImpresion } = await import("./impresion.ts");
-  const p = armarImpresion(cobro.map((x) => ({ ...x, anulado: x.operacion_id === "h1", copia: x.operacion_id === "n" })));
-  assert.deepEqual(p.cobro!.lineas.map((l) => [l.detalle, l.anulada, l.importe]), [["SEMANA 43 Y 44", false, 16020], ["SEMANA 45", true, 9000], ["SEMANA 46", false, 9000], ["", false, 1000]]);
-  assert.equal(p.cobro!.total, 26020);
+test("armarImpresion: el ahorro nivelado va en el recibo de la nivelación; el de la actual, aparte", () => {
+  const actual = op({ operacion_id: "b", serie: "AH", numero: 6, concepto_codigo: "AHORRO", concepto_nombre: "Ahorro", importe: 10, precio: 10, total: 10 });
+  const p = armarImpresion([...niv(cobro), actual]);
+  assert.deepEqual(p.cobro!.lineas.map((l) => [l.nombre, l.detalle, l.importe]), [["Semanas atrasadas", "SEMANA 43 Y 44", 16020], ["Ahorro nivelado", "SEMANA 43 Y 44", 1000]]);
+  assert.deepEqual([p.cobro!.numero, p.cobro!.total], ["NV-2026-000007 · AH-2026-000005", 17020]);
+  assert.deepEqual(p.aparte.map((x) => x.operacion_id), ["b"]);
+  // Reimpreso solo (Consulta de ahorros): su propio recibo, con las semanas.
+  const solo = armarImpresion([niv(cobro)[3]]);
+  assert.equal(solo.cobro, null);
+  assert.deepEqual([ticketDe(solo.aparte[0]).lineas[0].nombre, ticketDe(solo.aparte[0]).lineas[0].detalle], ["Ahorro nivelado", "SEMANA 43 Y 44"]);
+});
+
+test("armarImpresion: con la hoja de ruta apagada, sus semanas van en el recibo; el ahorro sigue aparte", () => {
+  const p = armarImpresion(cobro, false);
+  assert.equal(p.cobro!.numero, "HR-2026-000001, 000002 · NV-2026-000007");
+  assert.deepEqual(p.cobro!.lineas.map((l) => [l.codigo, l.detalle, l.recibos, l.cantidad, l.importe]), [
+    ["NIVA", "SEMANA 43 Y 44", "NV-2026-000007", 2, 16020],
+    ["HOJA", "SEMANA 45 Y 46", "HR-2026-000001, 000002", 2, 18000],
+  ]);
+  assert.deepEqual([p.cobro!.total, p.cobro!.anulado, p.cobro!.copia], [34020, "no", false]);
+  assert.deepEqual(p.aparte.map((x) => x.operacion_id), ["a"]);
+});
+
+test("armarImpresion: la parte anulada sale marcada, no suma y no tiene hoja", () => {
+  const p = armarImpresion(cobro.map((x) => ({ ...x, anulado: x.operacion_id === "h1", copia: x.operacion_id === "n" })), false);
+  assert.deepEqual(p.cobro!.lineas.map((l) => [l.detalle, l.anulada, l.importe]), [["SEMANA 43 Y 44", false, 16020], ["SEMANA 45", true, 9000], ["SEMANA 46", false, 9000]]);
+  assert.equal(p.cobro!.total, 25020);
   assert.equal(p.cobro!.anulado, "parcial");
   assert.equal(p.cobro!.copia, true);
   assert.deepEqual(p.hojas.map((x) => x.operacion_id), ["h2"]);
-  const todo = armarImpresion(cobro.map((x) => ({ ...x, anulado: true })));
+  const todo = armarImpresion(cobro.map((x) => ({ ...x, anulado: true })), false);
   assert.deepEqual([todo.cobro!.anulado, todo.cobro!.total, todo.hojas.length], ["total", 0, 0]);
 });
 
@@ -114,7 +134,7 @@ test("armarImpresion: un solo recibo conserva su número; rangos, gestiones y mu
   const seis = armarImpresion([6, 5, 4, 3, 2, 1].map(niv)).cobro!;
   assert.deepEqual([seis.numero, seis.lineas.length, seis.total], ["NV-2026-000001 a 000006", 6, 6 * 9000]);
   // Fin de año: la semana 52 de 2026 y la 1 de 2027 en la misma línea.
-  const fin = armarImpresion([op({ numero: 8, semana: 1, gestion: 2027 }), op({ numero: 9, semana: 52, gestion_cobro: 2026 })].map((x) => ({ ...x, gestion_cobro: 2026 }))).cobro!;
+  const fin = armarImpresion([op({ numero: 8, semana: 1, gestion: 2027 }), op({ numero: 9, semana: 52, gestion_cobro: 2026 })].map((x) => ({ ...x, gestion_cobro: 2026 })), false).cobro!;
   assert.equal(fin.lineas[0].detalle, "SEMANA 52 DE 2026 · 1 DE 2027");
 });
 
@@ -125,7 +145,7 @@ test("armarImpresion: egreso, otros ingresos, ahorro suelto y material no cambia
 });
 
 test("rollo: el recibo de un cobro lleva todas sus líneas y la semana del cobro", () => {
-  const c = armarImpresion([{ ...r, semana_cobro: 45, gestion_cobro: 2026 }, { ...r, operacion_id: "y", numero: 18706, semana: 46, semana_cobro: 45, gestion_cobro: 2026 }]).cobro!;
+  const c = armarImpresion([{ ...r, semana_cobro: 45, gestion_cobro: 2026 }, { ...r, operacion_id: "y", numero: 18706, semana: 46, semana_cobro: 45, gestion_cobro: 2026 }], false).cobro!;
   const t = ticketDeCobro(c);
   assert.deepEqual(t.datos, [["Señor(es)", "Perez Quispe Juan"], ["Placa", "1234 ABC"], ["Línea", "120"], ["Semana", "45 · Gestión 2026"]]);
   assert.equal(t.total, 18000);
@@ -183,7 +203,7 @@ test("la hoja de ruta reimpresa no lleva COPIA; los demás recibos sí, y ANULAD
   for (const serie of ["AH", "EG", "IN", "NV"]) assert.equal(selloDe(otro(serie)), "COPIA", serie);
   assert.equal(selloDe(r), null);
   // El recibo del cobro que incluye esa hoja sí sale como copia.
-  const { cobro, hojas } = armarImpresion([{ ...r, copia: true }]);
+  const { cobro, hojas } = armarImpresion([{ ...r, copia: true }], false);
   assert.equal(ticketDeCobro(cobro!).sello, "COPIA");
   assert.equal(hojas.length, 1);
   assert.equal(selloDe(hojas[0]), null);

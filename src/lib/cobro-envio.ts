@@ -67,7 +67,8 @@ export function lineasDeEnvio(e: EnvioCobro, semanas: Semana[]): { t: string; v:
     case "hoja": {
       const atraso = e.atraso ? e.atraso.n * e.atraso.precio : 0;
       const hojas = e.lunes.length - (e.atraso?.n ?? 0);
-      const unidad = hojas ? Math.round((aCentavos(e.total) - atraso - (e.ahorro ? aCentavos(e.ahorro) : 0)) / hojas) : 0;
+      const ahorros = aCentavos(e.ahorro ?? 0) + aCentavos(e.ahorroNivelado ?? 0);
+      const unidad = hojas ? Math.round((aCentavos(e.total) - atraso - ahorros) / hojas) : 0;
       return lineasDeHojas(e.lunes, semanas, unidad, e.atraso);
     }
     case "frecuencia_semanal": return lineasDeFrecuencias(e.lunes, semanas, aCentavos(e.total), e.precio === undefined ? null : aCentavos(e.precio), e.derecho ? "Derecho al trabajo" : undefined);

@@ -10,7 +10,7 @@ import { aBs, aCentavos, formatearBs, formatearMonto, parsearMonto, totalCobro, 
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
 import { MesesCamioneta } from "./meses";
-import { gestionBase, alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
+import { gestionBase, alternar, conExigidas, estaPagada, intentoCobro, listaSemanas, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineasDeEnvio, lineasDeFrecuencias, lineasDeHojas, tituloNivelacion } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { anualElegida, cuantas, cuentaDeSemanas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
@@ -49,6 +49,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const [nivelando, setNivelando] = useState(false); // se cobra la nivelación aunque no bloquee
   const [enviado, setEnviado] = useState<EnvioCobro | null>(null); // lo que se mandó la primera vez: fuera de edición, el panel y los reintentos lo usan tal cual
   const [ahorroManual, setAhorroManual] = useState<string | null>(null); // lo escrito a mano para este cobro; null: se propone lo habitual
+  const [nivManual, setNivManual] = useState<string | null>(null); // lo mismo, para el ahorro de las semanas atrasadas
   const [precioEscrito, setPrecioEscrito] = useState<{ de: string; texto: string } | null>(null); // lo escrito en «Precio» y para qué cobro; vacío: la tarifa
   const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string }>({});
   const [guardandoHabitual, setGuardandoHabitual] = useState(false);
@@ -248,13 +249,28 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const ahorroCerrado = datos?.ahorroCerrado ?? false; // fuera de plazo no se ofrece: lo escrito antes de saberlo tampoco cuenta
   const ofreceAhorro = modo === "hoja" && conAhorro && !ahorroCerrado; // solo con hojas y con el campo a la vista
   const titularAhorro = datos?.habitual ?? null;
-  const semanasAhorro = titularAhorro ? semanasDeAhorro(lunesSel, titularAhorro) : 0;
-  const ahorroCampo = congelado && enviado?.modo === "hoja" ? (enviado.ahorro ? textoAhorro(Math.round(enviado.ahorro * 100)) : "") : campoAhorro(ofreceAhorro, ahorroManual, habitualPropuesto(titularAhorro), semanasAhorro);
-  const ahorroMonto = ahorroCampo.trim() === "" ? 0 : parsearMonto(ahorroCampo);
-  const ahorroValido = ahorroMonto !== null || modo !== "hoja";
+  // Con semanas atrasadas el ahorro va en dos campos: el nivelado (el de esas semanas) y el de la actual, con las adelantadas. Se registran aparte.
+  const enviadoHoja = congelado && enviado?.modo === "hoja" ? enviado : null;
+  const lunesCobro = enviadoHoja?.lunes ?? lunesSel;
+  const lunesAtr = modo !== "hoja" ? [] : enviadoHoja ? enviadoHoja.lunes.slice(0, enviadoHoja.atraso?.n ?? 0)
+    : semanas.filter((s) => s.atrasada && marcadas.has(s.lunes)).map((s) => s.lunes);
+  const lunesAct = lunesCobro.filter((l) => !lunesAtr.includes(l));
+  const ofreceNivelado = ofreceAhorro && lunesAtr.length > 0;
+  const ofreceActual = ofreceAhorro && (lunesAtr.length === 0 || lunesAct.length > 0);
+  const campo = (ofrece: boolean, manual: string | null, lunes: string[], mandado: number | null | undefined) =>
+    enviadoHoja ? (mandado ? textoAhorro(Math.round(mandado * 100)) : "")
+      : campoAhorro(ofrece, manual, habitualPropuesto(titularAhorro), titularAhorro ? semanasDeAhorro(lunes, titularAhorro) : 0);
+  const ahorroCampo = campo(ofreceActual, ahorroManual, lunesAct, enviadoHoja?.ahorro);
+  const nivCampo = campo(ofreceNivelado, nivManual, lunesAtr, enviadoHoja?.ahorroNivelado);
+  const monto = (t: string) => (t.trim() === "" ? 0 : parsearMonto(t));
+  const ahorroMonto = monto(ahorroCampo);
+  const nivMonto = monto(nivCampo);
+  const ahorroValido = (ahorroMonto !== null && nivMonto !== null) || modo !== "hoja";
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
-  // Lo que quedaría como habitual al guardar lo escrito; null si no hay nada distinto que guardar.
-  const nuevoHabitual = ofreceAhorro && titularAhorro && ahorro > 0 ? porSemana(ahorro, semanasAhorro || lunesSel.length) : null;
+  const nivelado = modo === "hoja" ? (nivMonto ?? 0) : 0;
+  // Lo que quedaría como habitual al guardar lo escrito (manda el de la semana actual); null si no hay nada distinto que guardar.
+  const [habMonto, habLunes] = ahorro > 0 ? [ahorro, lunesAct] : [nivelado, lunesAtr];
+  const nuevoHabitual = ofreceAhorro && titularAhorro && habMonto > 0 ? porSemana(habMonto, semanasDeAhorro(habLunes, titularAhorro) || habLunes.length) : null;
   // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
   const fijas = semanas.filter((s) => s.exigida && marcadas.has(s.lunes));
   const retorno = datos ? fraseRetorno(semanas, datos.cobra === "hoja" ? "hojas" : "semanas", !rejillaActiva) : null;
@@ -278,7 +294,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const atraso = nAtr > 0 ? { n: nAtr, precio: otroPrecio ?? precioAtr ?? 0 } : undefined;
   const sinAtrasadas = atraso ? (datos?.atrasadas?.motivo ?? null) : null;
   const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (otroPrecio !== null ? otroPrecio * aviso.faltante : (aviso.total ?? 0)) : 0) : modo === "frecuencia_anual" ? (precioCobro ?? 0)
-    : modo === "frecuencia_semanal" ? deFrecuencia.reduce((a, s) => a + (otroPrecio ?? s.precio ?? precio ?? 0), 0) : totalCobro(lunesSel.length - nAtr, precioCobro ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0);
+    : modo === "frecuencia_semanal" ? deFrecuencia.reduce((a, s) => a + (otroPrecio ?? s.precio ?? precio ?? 0), 0) : totalCobro(lunesSel.length - nAtr, precioCobro ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0) + nivelado;
   const efectivo = parsearMonto(efectivoTxt);
   const hayEfectivo = efectivoTxt.trim() !== "";
 
@@ -286,7 +302,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   function calculado(): EnvioCobro | null {
     if (!base || unidades === 0 || sinAtrasadas) return null;
     const otro = { ...(otroPrecio !== null && { precio: aBs(otroPrecio) }), ...(cajaSel && { caja: cajaSel }) };
-    if (modo === "hoja") return { ...otro, modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso, ...(ahorro > 0 && cajaAhorroSel && { cajaAhorro: cajaAhorroSel }) };
+    if (modo === "hoja") return { ...otro, modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, ...(nivelado > 0 && { ahorroNivelado: aBs(nivelado) }), total: aBs(total), atraso,
+      ...(ahorro + nivelado > 0 && cajaAhorroSel && { cajaAhorro: cajaAhorroSel }) };
     if (modo === "frecuencia_semanal") return { ...otro, modo, lunes: lunesSel, total: aBs(total), ...(deDerecho && { derecho: true }) };
     if (modo === "frecuencia_anual" && debeAnual) return { ...otro, modo, gestion: debeAnual.gestion, total: aBs(total) };
     if (modo === "nivelacion" && aviso?.tipo === "falta") return { ...otro, modo, gestion: aviso.gestion, total: aBs(total), cantidad: aviso.faltante, unidad: aviso.unidad };
@@ -454,6 +471,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     setCaja("");
     setCajaAhorro("");
     setAhorroManual(null);
+    setNivManual(null);
     setPrecioEscrito(null);
     setAvisoHabitual({});
     setEfectivoTxt("");
@@ -523,6 +541,11 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const faltan = hayEfectivo && efectivo !== null ? totalPanel - efectivo : 0;
   const conEfectivo = hayEfectivo && efectivo !== null && (mostrar !== null || (unidades > 0 && !sinAtrasadas));
   const ahorroPanel = mostrar ? (mostrar.modo === "hoja" && mostrar.ahorro ? Math.round(mostrar.ahorro * 100) : 0) : ahorro;
+  const nivPanel = mostrar ? (mostrar.modo === "hoja" && mostrar.ahorroNivelado ? Math.round(mostrar.ahorroNivelado * 100) : 0) : nivelado;
+  const deSemanas = (ls: string[]) => {
+    const ss = semanas.filter((s) => ls.includes(s.lunes));
+    return ss.length === ls.length && ss.length ? `${ss.length === 1 ? "Semana" : "Semanas"} ${listaSemanas(ss, gestion)}. ` : ""; // tras releer puede faltar alguna
+  };
   const nombre = deDerecho ? "Derecho al trabajo" : datos?.cobra === "frecuencia_semanal" ? "Frecuencia semanal" : datos?.cobra === "frecuencia_camioneta" ? "Frecuencia de camionetas" : "Semanas";
   const titulo = anual ? "Frecuencia anual" : gestion ? `${nombre} de ${gestion}` : nombre;
 
@@ -649,7 +672,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                       {r.anulado && <span className="tag-void">Anulado</span>}{r.parcial && <span className="tag-void">Anulado en parte</span>}</td>
                     <td className="col-rec num">{r.recibos.join(", ")}</td>
                     <td className="num">{formatearMonto(Math.round(r.total * 100))}</td>
-                    <td><button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir recibo ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "recibo")}>Recibo</button>
+                    <td>{r.con_rollo && <button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir recibo ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "recibo")}>Recibo</button>}
                       {conHoja && r.con_hoja && <> <button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir hoja de ruta ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "hoja")}>Hoja</button></>}
                       {puedeAnular && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.recibos.join(", ")}`} onClick={() => setAnular(r.grupo)}>Anular</button></>}</td>
                   </tr>
@@ -662,7 +685,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       <aside className="s-panel panel" aria-label="Cobro" onKeyDown={alTeclearPanel}>
         {fase === "hecho" && hecho ? (
           <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} siguienteAnual={debeAnual?.estado === "falta" && debeAnual.precio !== null && !debeAnual.motivo ? debeAnual.gestion : null} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConSemanas} imprimiendo={imprimiendo} error={errImp} conHoja={conHoja}
-            alImprimir={(papel) => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) }, papel)} />
+            alImprimir={(papel) => void imprimir(papel === "hoja" ? { operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) } : { grupo: hecho.cobro.grupo }, papel)} />
         ) : (
           <>
             <div className="panel-body">
@@ -684,7 +707,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     )}
                   </>
                 )}
-                {ahorroPanel > 0 && <Linea t="Ahorro" v={formatearBs(ahorroPanel)} />}
+                {nivPanel > 0 && <Linea t="Ahorro nivelado" v={formatearBs(nivPanel)} />}
+                {ahorroPanel > 0 && <Linea t={nivPanel > 0 ? "Ahorro, semana actual" : "Ahorro"} v={formatearBs(ahorroPanel)} />}
               </dl>
               {rol !== "VEN" && base && (
                 <div className="field">
@@ -703,15 +727,19 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 </div>
               )}
               {modo === "hoja" && conAhorro && ahorroCerrado && <p className="hint">La recepción de ahorros está cerrada: la hoja se cobra sin ahorro.</p>}
+              {ofreceNivelado && (
+                <CampoAhorro id="ahorro-niv" etiqueta="Ahorro nivelado (opcional, Bs)" refe={ofreceActual ? undefined : ahorroRef} valor={nivCampo} valido={nivMonto !== null} soloLectura={bloqueado}
+                  ayuda={deSemanas(lunesAtr) + ayudaAhorro(titularAhorro, nivManual, lunesAtr, "Vacío o 0: la nivelación va sin ahorro.")}
+                  alEscribir={(t) => { setNivManual(t); setAvisoHabitual({}); cambioDeCobro(); }} />
+              )}
+              {ofreceActual && (
+                <CampoAhorro id="ahorro" etiqueta={lunesAtr.length === 0 ? "Ahorro (opcional, Bs)" : lunesAct.length === 1 ? "Ahorro de la semana actual (opcional, Bs)" : "Ahorro de la actual y adelantadas (opcional, Bs)"}
+                  refe={ahorroRef} valor={ahorroCampo} valido={ahorroMonto !== null} soloLectura={bloqueado}
+                  ayuda={(lunesAtr.length ? deSemanas(lunesAct) : "") + ayudaAhorro(titularAhorro, ahorroManual, lunesAct)}
+                  alEscribir={(t) => { setAhorroManual(t); setAvisoHabitual({}); cambioDeCobro(); }} />
+              )}
               {ofreceAhorro && (
-                <div className="field">
-                  <label htmlFor="ahorro">Ahorro (opcional, Bs)</label>
-                  <input ref={ahorroRef} className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroCampo} readOnly={bloqueado}
-                    aria-describedby="ahorro-h" aria-invalid={!ahorroValido || undefined}
-                    onChange={(e) => { setAhorroManual(e.target.value); setAvisoHabitual({}); cambioDeCobro(); }} />
-                  <p className={ahorroValido ? "hint" : "err"} id="ahorro-h">
-                    {!ahorroValido ? "Escribe un monto como 10, 10,50 o 1.234,00." : ayudaAhorro(titularAhorro, ahorroManual, lunesSel)}
-                  </p>
+                <div>
                   {nuevoHabitual !== null && nuevoHabitual !== titularAhorro?.importe && fase === "edicion" && (
                     <button ref={guardarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>
                       {guardandoHabitual ? "Guardando…" : `Guardar como ahorro habitual (${formatearBs(nuevoHabitual)} por semana)`}
@@ -727,7 +755,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
             <div className="total"><span className="tl">Total a cobrar</span><span className="tv" aria-live="polite">{sinAtrasadas && !mostrar ? "—" : formatearBs(totalPanel)}</span></div>
             <div className="panel-body">
               {(base || mostrar) && <EntraA cajas={cajas} valor={mostrar ? (mostrar.caja ?? "") : cajaSel} fijo={bloqueado} onChange={(c) => { setCaja(c); cambioDeCobro(); }} />}
-              {(base || mostrar) && ahorroPanel > 0 && <EntraA cajas={cajas} tipo="ahorro" etiqueta="El ahorro entra a" valor={mostrar ? ((mostrar.modo === "hoja" && mostrar.cajaAhorro) || "") : cajaAhorroSel} fijo={bloqueado} onChange={(c) => { setCajaAhorro(c); cambioDeCobro(); }} />}
+              {(base || mostrar) && ahorroPanel + nivPanel > 0 && <EntraA cajas={cajas} tipo="ahorro" etiqueta="El ahorro entra a" valor={mostrar ? ((mostrar.modo === "hoja" && mostrar.cajaAhorro) || "") : cajaAhorroSel} fijo={bloqueado} onChange={(c) => { setCajaAhorro(c); cambioDeCobro(); }} />}
               <div className="field">
                 <label htmlFor="efectivo">Efectivo recibido (Bs)</label>
                 <input ref={efectivoRef} className="input cash num" id="efectivo" name="efectivo" inputMode="decimal" autoComplete="off" value={efectivoTxt}
@@ -773,8 +801,19 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
         )}
       </aside>
       {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={alAnular} />}
-      {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} />}
+      {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} conHoja={conHoja} />}
     </>
+  );
+}
+
+function CampoAhorro({ id, etiqueta, refe, valor, valido, soloLectura, ayuda, alEscribir }: { id: string; etiqueta: string; refe?: React.RefObject<HTMLInputElement | null>; valor: string; valido: boolean; soloLectura: boolean; ayuda: string; alEscribir: (texto: string) => void }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{etiqueta}</label>
+      <input ref={refe} className="input num" id={id} name={id} inputMode="decimal" autoComplete="off" value={valor} readOnly={soloLectura}
+        aria-describedby={`${id}-h`} aria-invalid={!valido || undefined} onChange={(e) => alEscribir(e.target.value)} />
+      <p className={valido ? "hint" : "err"} id={`${id}-h`}>{valido ? ayuda : "Escribe un monto como 10, 10,50 o 1.234,00."}</p>
+    </div>
   );
 }
 
@@ -817,6 +856,7 @@ function Linea({ t, v }: { t: string; v: string }) {
 function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo, alSeguir, imprimiendo, error, conHoja, alImprimir }: { cobro: Cobro; efectivo: number; modo: Modo; siguienteAnual: number | null; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; alSeguir: () => void; imprimiendo: Papel | null; error: string; conHoja: boolean; alImprimir: (papel: Papel) => void }) {
   const total = Math.round(cobro.total * 100);
   const hojas = conHoja ? cobro.recibos.filter((r) => r.uso === "hoja" && !r.anulado).length : 0;
+  const rollo = !conHoja || cobro.recibos.some((r) => r.uso !== "hoja"); // la hoja ya lleva su precio: sola, no hay recibo en rollo
   const estado = estadoCobro(cobro.recibos);
   // La siguiente anual solo se ofrece si es otra (antes de releer el vehículo, la primera que «debe» es la recién cobrada).
   const seguir = estado === "vigente" && (modo === "nivelacion" || (modo === "frecuencia_anual" && siguienteAnual !== null && siguienteAnual !== cobro.recibos[0]?.gestion));
@@ -845,9 +885,9 @@ function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo
           </dl>
           <div className="dlg-vuelto"><span>Vuelto</span><b>{formatearBs(efectivo - total)}</b></div>
         </>}
-        <button type="button" className="btn btn-primary" disabled={!!imprimiendo} onClick={() => alImprimir("recibo")}>
-          {imprimiendo === "recibo" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
-        {hojas > 0 && <button type="button" className="btn btn-secundario" disabled={!!imprimiendo} onClick={() => alImprimir("hoja")}>
+        {rollo && <button type="button" className="btn btn-primary" disabled={!!imprimiendo} onClick={() => alImprimir("recibo")}>
+          {imprimiendo === "recibo" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>}
+        {hojas > 0 && <button type="button" className={rollo ? "btn btn-secundario" : "btn btn-primary"} disabled={!!imprimiendo} onClick={() => alImprimir("hoja")}>
           {imprimiendo === "hoja" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : hojas > 1 ? `Imprimir ${hojas} hojas de ruta` : "Imprimir hoja de ruta"}</button>}
         <p className="err" role="alert">{error}</p>
         {/* Tras la nivelación, o si la volqueta debe otra gestión, lo siguiente es el mismo vehículo: el foco va ahí, y «Nuevo cobro» queda aparte. */}

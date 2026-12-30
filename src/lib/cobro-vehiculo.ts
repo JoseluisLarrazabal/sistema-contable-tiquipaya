@@ -198,7 +198,7 @@ export function fraseRetorno(semanas: Semana[], unidad: Unidad, despues: boolean
   return `${causa}: ${despues ? "después de nivelar, " : ""}para volver paga también ${cuales}, ya ${e.length === 1 ? "transcurrida" : "transcurridas"}.`;
 }
 
-type ReciboCobro = { uso: string; gestion: number | null; semana: number | null; cantidad: number; semanas?: SemanaRef[] | null; unidad?: Unidad };
+type ReciboCobro = { uso: string; gestion: number | null; semana: number | null; cantidad: number; semanas?: SemanaRef[] | null; unidad?: Unidad; nivelado?: SemanaRef[] };
 // Qué pagó cada recibo, en una línea: las semanas o la gestión que el socio reclama.
 export function detalleDeRecibo(r: ReciboCobro): string {
   const de = (s: string) => `${s} semana ${r.semana} de ${r.gestion}`;
@@ -213,6 +213,6 @@ export function detalleDeRecibo(r: ReciboCobro): string {
     }
     case "frecuencia_anual": return `Frecuencia anual ${r.gestion}`;
     case "nivelacion": return `Nivelación ${r.gestion}: ${cuantas(r.cantidad, r.unidad ?? "hojas")}`;
-    default: return "Ahorro";
+    default: return r.nivelado ? `Ahorro nivelado: ${r.nivelado.length === 1 ? "semana" : "semanas"} ${listaSemanas(r.nivelado)}` : "Ahorro";
   }
 }

@@ -50,6 +50,7 @@ export type ReciboImpreso = {
   semanas?: SemanaRef[];
   semana_cobro?: number | null; // la semana y gestión operativas del día de la operación
   gestion_cobro?: number | null;
+  nivelado?: SemanaRef[]; // solo en el ahorro nivelado: las semanas atrasadas que cubre
 };
 
 // Lo que va bajo la descripción del recibo de frecuencia: «SEMANA 49, 50, 51 Y 52» (el año solo si no es el del cobro).
@@ -132,6 +133,8 @@ export const selloDe = (r: ReciboImpreso): "ANULADO" | "COPIA" | null => (r.anul
 export const periodoDe = (r: Pick<ReciboImpreso, "semana" | "gestion">) =>
   r.gestion === null ? null : r.semana === null ? `Gestión ${r.gestion}` : `Semana ${r.semana} · Gestión ${r.gestion}`;
 
+const AHORRO_NIVELADO = "Ahorro nivelado";
+
 // ---------------------------------------------------------------- un recibo por cobro (AUX-08)
 // Precio e importe en centavos. recibos: los números que cubre la línea; null si el cobro tiene un solo recibo (ya está en la cabecera).
 export type LineaRecibo = { codigo: string; nombre: string; detalle: string; recibos: string | null; cantidad: number; precio: number; importe: number; anulada: boolean };
@@ -163,14 +166,17 @@ function numerosDe(rs: ReciboImpreso[]): string {
   }).join(" · ");
 }
 
-// Lo que se imprime de los recibos de un cobro: el RECIBO-COBRO (hojas, atrasadas, nivelación, frecuencias y el ahorro cobrado con ellas: CTO, 29-dic),
-// lo que lleva recibo propio (el ahorro por separado y lo que no es cobro de ventanilla) y las hojas de ruta vigentes. Qué semana lleva hoja ya lo decidió el servidor al cobrar.
-export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro | null; aparte: ReciboImpreso[]; hojas: ReciboImpreso[] } {
-  const cobradas = recibos.filter((r) => r.frecuencia || esHoja(r));
-  const ahorros = cobradas.length ? recibos.filter((r) => formatoDe(r) === "ah" && r.moneda !== "USD") : [];
-  const delCobro = [...cobradas, ...ahorros];
-  const aparte = recibos.filter((r) => !delCobro.includes(r));
-  const hojas = delCobro.filter((r) => esHoja(r) && !r.anulado);
+const detalleSemanas = (s: SemanaRef[], gestion_cobro: number | null | undefined) => `SEMANA ${listaSemanas(s, gestion_cobro ?? undefined)}`.toUpperCase();
+
+// Lo que se imprime de los recibos de un cobro (CTO, 30-dic): en rollo, el RECIBO-COBRO de lo que no lleva formulario (atrasadas, nivelación,
+// frecuencias y derecho al trabajo, con el ahorro nivelado) y, aparte, el ahorro de la semana actual y lo que no es cobro de ventanilla.
+// La hoja de ruta ya lleva su precio en el formulario y no se repite en rollo, salvo con su impresión apagada (conHoja = false).
+export function armarImpresion(recibos: ReciboImpreso[], conHoja = true): { cobro: ReciboCobro | null; aparte: ReciboImpreso[]; hojas: ReciboImpreso[] } {
+  const cobradas = recibos.filter((r) => r.frecuencia || (!conHoja && esHoja(r)));
+  const nivelados = cobradas.length ? recibos.filter((r) => r.nivelado) : [];
+  const delCobro = [...cobradas, ...nivelados];
+  const aparte = recibos.filter((r) => !delCobro.includes(r) && !esHoja(r));
+  const hojas = recibos.filter((r) => esHoja(r) && !r.anulado);
   if (!delCobro.length) return { cobro: null, aparte, hojas };
 
   const cita = (rs: ReciboImpreso[]) => (delCobro.length > 1 ? numerosDe(rs) : null);
@@ -186,14 +192,14 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
   }
   const lineas = [
     ...cobradas.filter((r) => !esHoja(r)).sort(porNumero).map((r) => linea([r], detalleFrecuencia(r))),
-    ...[...grupos.values()].map((rs) => linea(rs, `SEMANA ${listaSemanas(rs.map((r) => ({ gestion: r.gestion!, semana: r.semana! })), rs[0].gestion_cobro ?? undefined)}`.toUpperCase())),
-    ...ahorros.sort(porNumero).map((r) => linea([r], "")),
+    ...[...grupos.values()].map((rs) => linea(rs, detalleSemanas(rs.map((r) => ({ gestion: r.gestion!, semana: r.semana! })), rs[0].gestion_cobro))),
+    ...nivelados.sort(porNumero).map((r) => ({ ...linea([r], detalleSemanas(r.nivelado!, r.gestion_cobro)), nombre: AHORRO_NIVELADO })),
   ];
   const anuladas = lineas.filter((l) => l.anulada).length;
   return {
     cobro: {
       cabecera: delCobro[0], lineas,
-      numero: delCobro.length > 1 ? [cobradas, ahorros].filter((l) => l.length).map(numerosDe).join(" · ") : comprobante(delCobro[0]),
+      numero: delCobro.length > 1 ? [cobradas, nivelados].filter((l) => l.length).map(numerosDe).join(" · ") : comprobante(delCobro[0]),
       total: lineas.reduce((n, l) => n + (l.anulada ? 0 : l.importe), 0),
       anulado: anuladas === 0 ? "no" : anuladas === lineas.length ? "total" : "parcial",
       copia: cobradas.some((r) => r.copia), // el ahorro puede haberse impreso antes solo, desde Ahorros
@@ -244,7 +250,8 @@ export function ticketDe(r: ReciboImpreso): Ticket {
   return {
     titulo: ahorro ? "Recibo de ahorro" : "Recibo de ingreso", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total), enDolares: r.moneda === "USD",
     sello: r.anulado ? "ANULADO" : r.copia ? "COPIA" : null,
-    lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: l.concepto_nombre, detalle: "", recibos: null, anulada: false,
+    lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: r.nivelado ? AHORRO_NIVELADO : l.concepto_nombre,
+      detalle: r.nivelado ? detalleSemanas(r.nivelado, r.gestion_cobro) : "", recibos: null, anulada: false,
       cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
     datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Línea", r.linea], ["Deuda", r.deuda_codigo], ["Periodo", periodoDe(r)],
       ["Caja", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],

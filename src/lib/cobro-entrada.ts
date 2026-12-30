@@ -21,7 +21,8 @@ export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperad
 // caja y cajaAhorro: el código de la caja donde entra; sin ellos la base usa la habitual de quien cobra.
 export type EnvioCobro = { precio?: number; caja?: string; cajaAhorro?: string } & (
   // atraso: las primeras n semanas de lunes ya pasaron (sin hoja, a otra tarifa en centavos). La base recibe n y rechaza si ya no coincide.
-  | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number; atraso?: { n: number; precio: number } }
+  // ahorro: el de la semana actual (y las adelantadas); ahorroNivelado: el de las atrasadas, que se registra aparte.
+  | { modo: "hoja"; lunes: string[]; ahorro: number | null; ahorroNivelado?: number; total: number; atraso?: { n: number; precio: number } }
   // derecho: las semanas son de derecho al trabajo (mismo orden y mismos precios por gestión; otra función de la base).
   | { modo: "frecuencia_semanal"; lunes: string[]; total: number; derecho?: boolean }
   | { modo: "frecuencia_anual"; gestion: number; total: number } // volqueta: un pago por gestión
@@ -41,7 +42,7 @@ export function envioCobroValido(e: unknown): e is EnvioCobro {
   if (!totalValido(x.total) || (x.precio !== undefined && !totalValido(x.precio))) return false;
   if (![x.caja, x.cajaAhorro].every((c) => c === undefined || (typeof c === "string" && c.length <= 40))) return false;
   switch (x.modo) {
-    case "hoja": return entradaCobroValida(x.lunes, x.ahorro ?? null, x.total) && atrasoValido(x.atraso);
+    case "hoja": return entradaCobroValida(x.lunes, x.ahorro ?? null, x.total) && atrasoValido(x.atraso) && (x.ahorroNivelado === undefined || totalValido(x.ahorroNivelado));
     case "frecuencia_semanal": return entradaCobroValida(x.lunes, null, x.total, 530); // quien debe varias gestiones las paga juntas
     case "frecuencia_anual":
     case "nivelacion": return gestionValida(x.gestion);
@@ -53,7 +54,7 @@ export function envioCobroValido(e: unknown): e is EnvioCobro {
 export function llamadaDeCobro(clave: string, vehiculo: string, e: EnvioCobro): [string, Record<string, unknown>] {
   const base = { p_clave: clave, p_vehiculo: vehiculo, p_total_esperado: e.total, ...(e.precio !== undefined && { p_precio: e.precio }), ...(e.caja && { p_caja: e.caja }) };
   switch (e.modo) {
-    case "hoja": return ["cobrar_hojas", { ...base, p_lunes: e.lunes, p_ahorro: e.ahorro, p_atrasadas: e.atraso?.n ?? 0, ...(e.cajaAhorro && { p_caja_ahorro: e.cajaAhorro }) }];
+    case "hoja": return ["cobrar_hojas", { ...base, p_lunes: e.lunes, p_ahorro: e.ahorro, p_atrasadas: e.atraso?.n ?? 0, ...(e.ahorroNivelado && { p_ahorro_nivelado: e.ahorroNivelado }), ...(e.cajaAhorro && { p_caja_ahorro: e.cajaAhorro }) }];
     case "frecuencia_semanal": return [e.derecho ? "cobrar_derecho" : "cobrar_frecuencias", { ...base, p_lunes: e.lunes }];
     case "frecuencia_anual": return ["cobrar_frecuencia_anual", { ...base, p_gestion: e.gestion }];
     case "nivelacion": return ["nivelar_hojas", { ...base, p_gestion: e.gestion }];
