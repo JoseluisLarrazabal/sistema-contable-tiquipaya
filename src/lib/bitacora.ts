@@ -129,8 +129,10 @@ export function cambioParaArchivo(c: Cambio): Cambio {
     : /^(Teléfono|Celular|Direcci[oó]n|Fecha de nacimiento)$/.test(c.campo) ? () => "no se incluye" : null;
   return tapar ? { ...c, antes: c.antes && tapar(c.antes), despues: c.despues && tapar(c.despues) } : c;
 }
-// Buscar por carnet deja el número escrito en el encabezado: un texto que es un número (con o sin extensión) va enmascarado.
-export const busquedaParaArchivo = (q: string) => (/^[\d .-]{5,}[a-z]{0,2}$/i.test(q) ? enmascarar(q) : q);
+// Lo buscado queda escrito en el encabezado: con 5 o más dígitos puede ser un carnet o un teléfono y va enmascarado, salvo un número
+// de recibo con su año («CI 1234567» se parece a uno sin año).
+export const busquedaParaArchivo = (q: string) =>
+  (q.replace(/\D/g, "").length >= 5 && !/^[a-z]{2,6}[ -]*2\d{3}-\d{1,12}$/i.test(q) ? enmascarar(q) : q);
 
 // Lo que se lee de un campo: en una modificación, el antes y el después; al crear o eliminar, el valor que tenía.
 export function textoCambio(accion: string, c: Cambio): string {

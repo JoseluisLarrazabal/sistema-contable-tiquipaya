@@ -102,7 +102,7 @@ async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchPa
           <p className="hint" role="status">{CUENTAS.filter(([k]) => resumen.tipos[k] > 0).map(([k, uno, varios]) => `${resumen.tipos[k].toLocaleString("es-BO")} ${resumen.tipos[k] === 1 ? uno : varios}`).join(" · ")}</p>
           {resumen.otra_fecha > 0 && (
             <p className="lib-aviso"><Icono nombre="triangle-alert" />
-              <span>{resumen.otra_fecha === 1 ? "Un movimiento de dinero lleva" : `${resumen.otra_fecha} movimientos de dinero llevan`} otra fecha contable (está escrita en su fila). Por eso estos totales pueden no coincidir con «Cajas y arqueo».</span>
+              <span>{resumen.otra_fecha === 1 ? "Un movimiento de dinero lleva otra fecha contable (escrita en su fila) o se anuló" : `${resumen.otra_fecha} movimientos de dinero llevan otra fecha contable (escrita en su fila) o se anularon`} después con fecha de este período. Por eso estos totales pueden no coincidir con «Cajas y arqueo».</span>
             </p>
           )}
         </>

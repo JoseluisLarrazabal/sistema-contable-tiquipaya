@@ -2,7 +2,7 @@
 -- aquí se prueba cada fuente, cada filtro, los roles, otra organización, el día de Bolivia, la paginación con la misma hora, que lo oculto no salga
 -- ni por la búsqueda ni por el resumen, y que los totales sean los de «Cajas y arqueo».
 begin;
-select plan(115);
+select plan(122);
 
 -- ============================================================ fixture
 create temp table quien (rol text primary key, id uuid);
@@ -354,15 +354,49 @@ select pg_temp.como('FIS');
 select is(pg_temp.impresiones(), '3|3|3|1|true', 'FIS también las ve');
 select pg_temp.como('CON');
 
+-- ============================================================ el nombre de las cuentas en impresiones y cambios de datos: solo ADM; los demás, el correo
+reset role;
+insert into app.audit_log (org_id, tabla, registro_id, accion, actor, rol, despues, autorizado_por, created_at)
+select 'aaaaaaaa-0000-0000-0000-000000000001', 'descarga', 'd1', 'INSERT', id, 'CON', '{"archivo": "x.xlsx"}', id, '2024-04-04 12:00:00+00' from quien where rol = 'CON';
+insert into app.impresion (org_id, operacion_id, impreso_por, created_at)
+select 'aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('con'), id, '2024-04-04 12:00:00+00' from quien where rol = 'CON';
+create function pg_temp.nombres() returns text language sql as $$
+  select string_agg(concat_ws('/', f ->> 'tipo', f ->> 'usuario', f ->> 'autorizado_por'), ' ' order by f ->> 'tipo')
+  from jsonb_array_elements(public.actividad('2024-04-04', '2024-04-04') -> 'filas') f $$;
+grant execute on function pg_temp.nombres() to authenticated;
+set local role authenticated;
+select pg_temp.como('ADM');
+select is(pg_temp.nombres(), 'cambio/Contadora Ficticia/Contadora Ficticia impresion/Contadora Ficticia', 'ADM ve el nombre');
+select pg_temp.como('CON');
+select is(pg_temp.nombres(), 'cambio/con@test.local/con@test.local impresion/con@test.local', 'CON, el correo');
+select pg_temp.como('FIS');
+select is(pg_temp.nombres(), 'cambio/con@test.local/con@test.local impresion/con@test.local', 'FIS, el correo');
+select pg_temp.como('VEN');
+select is(pg_temp.nombres(), 'cambio/con@test.local/con@test.local', 'VEN, el correo');
+select pg_temp.como('CON');
+
 -- ============================================================ saldos de apertura: no son dinero que entró
 reset role;
 select pg_temp.como('ADM');
 insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, activo) values ('aaaaaaaa-0000-0000-0000-000000000001', 'AP-SALDO', 'Saldo de apertura', 'ingreso_libre', 'AP', false);
-select pg_temp.ins('apertura', pg_temp.hoy(), 500, 'AP-SALDO', 'AP', p_origen => 'apertura', p_numero => 1);
+select pg_temp.ins('apertura', pg_temp.hoy(), 500, 'AP-SALDO', 'AP', p_origen => 'apertura', p_numero => 901);
 select pg_temp.como('CON');
 set local role authenticated;
 select is(pg_temp.total('apertura'), 500.00, 'el saldo de apertura va en su propio total');
 select is(pg_temp.total('entro'), 115.00, 'y no en «Entró»');
+-- Un saldo de apertura anulado no es dinero que entró ni salió: se ve en su fila y no suma en ningún total.
+reset role;
+select pg_temp.como('ADM');
+select pg_temp.ins('apertura2', pg_temp.hoy(), 900, 'AP-SALDO', 'AP', p_origen => 'apertura', p_numero => 902);
+select pg_temp.como('CON');
+-- Una apertura solo se anula con su carga completa; aquí basta la anulación del movimiento.
+alter table app.operacion disable trigger apertura_guardia;
+select public.anular_recibos(array[pg_temp.v('apertura2')], 'Saldo mal cargado');
+select pg_temp.flush();
+alter table app.operacion enable trigger apertura_guardia;
+set local role authenticated;
+select is(public.actividad_resumen(pg_temp.hoy(), pg_temp.hoy(), null, null, 'AP 902') -> 'tipos' ->> 'anulaciones', '1', 'la apertura anulada se ve');
+select is(public.actividad_resumen(pg_temp.hoy(), pg_temp.hoy(), null, null, 'AP 902') -> 'monedas', '[]'::jsonb, 'apertura 0, anulado 0, entró 0');
 
 -- ============================================================ anulado días después con la fecha original: aquel día lo sigue contando
 reset role;
@@ -382,6 +416,8 @@ update app.operacion set created_at = now() - interval '3 days' where id = pg_te
 alter table app.operacion enable trigger user;
 select is(pg_temp.total('entro', p_dias => 3), 7.00, 'aquel día el movimiento estaba vigente: se cuenta');
 select is(pg_temp.total('anulado', p_dias => 3), 0.00, 'y no figura anulado');
+select is((public.actividad_resumen(pg_temp.hoy() - 3, pg_temp.hoy() - 3) ->> 'otra_fecha')::int, 1,
+  'pero avisa: la anulación lleva fecha de aquel día y «Cajas y arqueo» ya la resta');
 select is(pg_temp.total('anulado'), 47.00, 'lo anulado figura el día que se anuló');
 
 -- ============================================================ un pase con la fecha cambiada se cuenta una vez

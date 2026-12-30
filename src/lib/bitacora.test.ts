@@ -62,7 +62,8 @@ test("el archivo no lleva datos personales completos", () => {
   assert.equal(cambioParaArchivo({ campo: "Nombre", antes: null, despues: "Ana" }).despues, "Ana");
   assert.equal(busquedaParaArchivo("1234567"), "****567");
   assert.equal(busquedaParaArchivo("1234567 CB"), "******* CB");
-  for (const q of ["4821 KTR", "HR 000123", "Mamani"]) assert.equal(busquedaParaArchivo(q), q);
+  for (const q of ["E1234567", "1234567 CBBA", "1234567-1A CB", "+59170712345", "CI 1234567"]) assert.equal(busquedaParaArchivo(q), "*".repeat(q.length - 3) + q.slice(-3));
+  for (const q of ["4821 KTR", "1234ABC", "HR 123", "IN-2026-000009", "Mamani"]) assert.equal(busquedaParaArchivo(q), q);
 });
 
 test("el asiento hecho después de cobrar se lee como contabilización", () => {

@@ -66,14 +66,15 @@ begin
 end $$;
 
 -- ================================================================ ayudas
--- Como en «Cajas y arqueo»: el nombre para firmar y, si no hay, el correo.
-create function app.actividad_persona(p_org uuid, p_user uuid) returns text
+-- Como en «Cajas y arqueo»: el nombre para firmar y, si no hay, el correo. p_nombre false: solo el correo (impresiones y cambios de datos para quien
+-- no es ADM, como en public.bitacora: ahí aparecen cuentas cuyo nombre ese rol no ve).
+create function app.actividad_persona(p_org uuid, p_user uuid, p_nombre boolean default true) returns text
 language sql stable set search_path = ''
 as $$
   select case when p_user is null then 'El sistema'
-    else coalesce(app.nombre_de(p_org, p_user), (select u.email::text from auth.users u where u.id = p_user), 'Usuario eliminado') end
+    else coalesce(case when p_nombre then app.nombre_de(p_org, p_user) end, (select u.email::text from auth.users u where u.id = p_user), 'Usuario eliminado') end
 $$;
-revoke execute on function app.actividad_persona(uuid, uuid) from public, anon, authenticated;
+revoke execute on function app.actividad_persona(uuid, uuid, boolean) from public, anon, authenticated;
 
 -- El instante en que termina el período: la medianoche local que sigue a p_hasta. Lo usan la lista y el resumen.
 create function app.actividad_fin(p_tz text, p_hasta date) returns timestamptz
@@ -261,14 +262,15 @@ declare
   v_quien uuid;
   v_cuando timestamptz;
   v_res jsonb;
+  v_adm constant boolean := app.rol_actual() = 'ADM';
   v_uuid constant text := '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$';
 begin
   if p_fuente = 6 then
     select * into v_l from app.audit_log l where l.org_id = p_org and l.id = p_n;
     v_res := app.bitacora_fila(p_org, p_tz, p_cat, v_l);
     return v_res || jsonb_build_object(
-      'clave', '6:' || p_n, 'tipo', 'cambio', 'usuario', app.actividad_persona(p_org, v_l.actor),
-      'autorizado_por', case when v_l.autorizado_por is not null then app.actividad_persona(p_org, v_l.autorizado_por) end,
+      'clave', '6:' || p_n, 'tipo', 'cambio', 'usuario', app.actividad_persona(p_org, v_l.actor, v_adm),
+      'autorizado_por', case when v_l.autorizado_por is not null then app.actividad_persona(p_org, v_l.autorizado_por, v_adm) end,
       -- Para enlazar la ficha (una persona o un vehículo eliminados no la tienen).
       'vehiculo_id', substring(case when v_l.tabla = 'vehiculo' then case when v_l.accion <> 'DELETE' then v_l.registro_id end
                                     else coalesce(v_l.despues ->> 'vehiculo_id', v_l.antes ->> 'vehiculo_id') end from v_uuid),
@@ -349,7 +351,7 @@ begin
     'clave', p_fuente || ':' || p_id,
     'fecha', (v_cuando at time zone p_tz)::date,
     'hora', to_char(v_cuando at time zone p_tz, 'HH24:MI:SS'),
-    'usuario', app.actividad_persona(p_org, v_quien));
+    'usuario', app.actividad_persona(p_org, v_quien, p_fuente <> 5 or v_adm));
 end $$;
 revoke execute on function app.actividad_fila(uuid, text, jsonb, int, uuid, bigint) from public, anon, authenticated;
 
@@ -400,7 +402,8 @@ end $$;
 -- Totales con los mismos filtros. {monedas [{moneda, entro, salio, anulado, traspasado, apertura}], tipos {dinero, anulaciones, asientos, impresiones, cambios}, total, otra_fecha}
 -- Los importes salen de app.caja_movimiento (la fuente de «Cajas y arqueo»). Una operación anulada antes de terminar el período (por cuándo se anuló,
 -- como la lista) no cuenta como entrada ni salida. «anulado»: cada operación anulada que asoma, por ella o por su anulación, una sola vez.
--- Un traspaso entre cajas no es entrada ni salida del sindicato, y un saldo de apertura tampoco (el reporte de ingresos también lo aparta).
+-- Un traspaso entre cajas no es entrada ni salida del sindicato, y un saldo de apertura tampoco (el reporte de ingresos también lo aparta):
+-- anulados, tampoco suman en «anulado».
 create function public.actividad_resumen(p_desde date default null, p_hasta date default null, p_usuario uuid default null, p_tipo text default null,
                                          p_texto text default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -432,7 +435,8 @@ begin
     from ops o join app.caja_movimiento m on m.org_id = v_org and m.operacion_id = o.id
     where o.vigente and (o.caja_destino_id is null or m.base < 0) -- de un traspaso, solo el lado que sale
     union all
-    select o.moneda, 'anulado', o.total from anuladas a join app.operacion o on o.org_id = v_org and o.id = a.id where o.caja_destino_id is null),
+    select o.moneda, 'anulado', o.total from anuladas a join app.operacion o on o.org_id = v_org and o.id = a.id
+    where o.caja_destino_id is null and o.origen is distinct from 'apertura'),
   monedas as (
     select p.moneda,
            coalesce(sum(p.importe) filter (where p.que = 'entro'), 0) as entro,
@@ -448,7 +452,9 @@ begin
                        'asientos', count(*) filter (where c.fuente = 4), 'impresiones', count(*) filter (where c.fuente = 5),
                        'cambios', count(*) filter (where c.fuente = 6)) from c),
            'total', (select count(*) from c),
-           'otra_fecha', (select count(*) from ops o where o.otra))
+           -- También lo vigente cuya anulación se registró después del período con fecha de él: «Cajas y arqueo» ya la resta.
+           'otra_fecha', (select count(*) from ops o where o.otra or (o.vigente and exists (
+                            select 1 from app.operacion r where r.org_id = v_org and r.revierte_a = o.id and r.fecha <= p_hasta))))
     into v_res;
   return v_res;
 end $$;
