@@ -4,7 +4,7 @@
 |---|---|
 | Pedido | CTO, 29-dic-2026: «implementar la pantalla de la bitácora para el auditor, externo o nosotros que necesitemos del sistema». Retoma [SIS-233], pedida el 28-dic y en espera hasta esta autorización |
 | Rama | `feat/bitacora-auditor` |
-| Estado | Construido, revisado y corregido en local (29-dic); falta publicar |
+| Estado | **En producción** (#209, 30-dic, 00:10) |
 
 ## Objetivo
 
