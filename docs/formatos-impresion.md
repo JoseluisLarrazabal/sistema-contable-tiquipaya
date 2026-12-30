@@ -65,7 +65,7 @@ Un solo RECIBO-COBRO por cobro de ventanilla (hojas, semanas atrasadas, nivelaci
 
 - **De dónde sale:** de la foto de un RECIBO-COBRO del sindicato (21-dic), impreso en una tira de 1/3 de carta: emblema a la izquierda, título al centro, número en recuadro a la derecha, recuadro de lugar, fecha y señor, tabla de código, descripción, cantidad, precio e importe, «Son» y total. **No hay un egreso del sindicato como modelo:** si el suyo es distinto, se ajusta.
 - **Papel:** no declara tamaño. Con la tira cortada, elegir en la impresora un papel personalizado de 216 × 93 mm: sale un comprobante por tira. Con carta entera salen hasta tres por hoja, para cortar.
-- **Textos largos:** la letra baja de 8 a 7 pt. Con nombre, glosa y respaldo al máximo que admite el sistema, entra en una tira.
+- **Textos largos:** la letra baja de 8 a 7 pt cuando los renglones no entran. Medido con 14 casos (glosa de varias líneas, placa, retención y todo al máximo): siempre una tira. La glosa se imprime seguida, sin sus saltos de línea.
 
 El recibo de ahorro, el de cobro y la venta de materiales en carta se quitaron el 29-dic: esos documentos salen solo en rollo.
 

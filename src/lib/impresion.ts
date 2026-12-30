@@ -213,7 +213,7 @@ export type Ticket = {
 
 // En un recibo en dólares, la tasa con la que entró a los libros.
 export const tasaRecibo = (r: Pick<ReciboImpreso, "tc">) => (r.tc ? `Bs ${tasaTexto(r.tc)} por dólar` : null);
-const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+export const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
 const sinVacios = (d: [string, string | null | undefined][]) => d.filter((x): x is [string, string] => !!x[1]);
 
 export function ticketDeCobro(c: ReciboCobro): Ticket {

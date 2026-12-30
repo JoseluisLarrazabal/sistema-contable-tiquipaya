@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { armarImpresion, camposHR, comprobante, formatoDe, papelDe, partesFecha, selloDe, tasaRecibo, ticketDe, ticketDeCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
+import { armarImpresion, camposHR, comprobante, formatoDe, papelDe, partesFecha, placaTexto, selloDe, tasaRecibo, ticketDe, ticketDeCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -17,10 +17,7 @@ export function RecibosImpresos({ recibos, hoja }: { recibos: ReciboImpreso[]; h
       {!hoja && aparte.filter((r) => papelDe(r) === "tercio").map((r) => <Tercio key={r.operacion_id} r={r} />)}
       {hoja && hojas.map((r) => (
         <section className="pag pag-hr" key={r.operacion_id}>
-          <div className="cal">
-            <HojaRuta r={r} />
-            {r.anulado && <div className="sello sello-hr">ANULADO</div>}
-          </div>
+          <div className="cal"><HojaRuta r={r} /></div>
         </section>
       ))}
     </div>,
@@ -101,9 +98,14 @@ function Tercio({ r }: { r: ReciboImpreso }) {
   const sello = selloDe(r);
   const datos = ([["Glosa", r.glosa || r.concepto_nombre], ["Respaldo", r.respaldo], [sale ? "Sale de" : "Entra a", r.caja_nombre], ["Cuenta por pagar", r.deuda_codigo],
     ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`], ["Tipo de cambio", tasaRecibo(r)]] as [string, string | null | undefined][]).filter(([, v]) => v);
-  const largo = datos.reduce((n, [, v]) => n + v!.length, 0) + (r.retenido_por?.length ?? 0) + (interesado?.length ?? 0);
+  const placa = r.placa && `${placaTexto(r.placa)}${r.movil ? ` · Móvil ${r.movil}` : ""}${r.linea ? ` · Línea ${r.linea}` : ""}`;
+  const son = letras(r.total, r.moneda === "USD");
+  // En letra normal la tira admite un renglón más de lo mínimo (cinco); con más, letra chica. Las medidas son letras por renglón, por lo bajo.
+  const filas = (texto: string | null | undefined, porFila: number) => Math.max(1, Math.ceil((texto?.length ?? 0) / porFila));
+  const renglones = filas(datos.map(([k, v]) => `${k}: ${v}`).join(" · "), 115) + Math.max(filas(interesado, 50), filas(placa, 26)) + filas(r.concepto_nombre, 45) + filas(son, 65)
+    + (r.retenido ? filas(`Retenido: ${r.retenido_por}`, 60) : 0);
   return (
-    <article className={largo > 420 ? "tc tc-denso" : "tc"}>
+    <article className={renglones > 5 ? "tc tc-denso" : "tc"}>
       <header className="tc-cab">
         <Emblema className="tc-logo" />
         <h1>{sale ? "COMPROBANTE DE EGRESO" : "RECIBO DE INGRESO"}</h1>
@@ -113,7 +115,7 @@ function Tercio({ r }: { r: ReciboImpreso }) {
         <div><dt>Lugar y Fecha :</dt><dd>{LUGAR}, {f.larga} · {r.hora}</dd></div>
         <div><dt>C.I./NIT :</dt><dd>{r.documento}</dd></div>
         <div><dt>Señor(es) :</dt><dd><b>{interesado}</b></dd></div>
-        {r.placa && <div><dt>Placa :</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.movil ? ` · Móvil ${r.movil}` : ""}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></div>}
+        {r.placa && <div><dt>Placa :</dt><dd>{placa}</dd></div>}
       </dl>
       <table className="tc-tabla">
         <thead><tr><th>Código</th><th>Descripción</th><th className="num">Canti</th><th className="num">P.Unit</th><th className="num">Importe {moneda}</th></tr></thead>
@@ -124,7 +126,7 @@ function Tercio({ r }: { r: ReciboImpreso }) {
         </tbody>
       </table>
       <p className="tc-detalle">{datos.map(([k, v]) => <span key={k}><b>{k}:</b> {v}</span>)}</p>
-      <p className="tc-total"><span><b>Son:</b> {letras(r.total, r.moneda === "USD")}</span><b>TOTAL {moneda}</b><b className="num">{formatearMonto(aCentavos(r.total))}</b></p>
+      <p className="tc-total"><span><b>Son:</b> {son}</span><b>TOTAL {moneda}</b><b className="num">{formatearMonto(aCentavos(r.total))}</b></p>
       <div className="tc-firmas">
         <div><b>Firma Interesado</b><small>Nombre: {interesado}</small><small>C.I./NIT: {r.documento}</small></div>
         <div><b>Autorizado</b></div>
