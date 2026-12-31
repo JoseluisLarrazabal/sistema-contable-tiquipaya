@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Pedido | CTO y CEO, 31-dic. El CEO contesta punto por punto; el CTO avisa cuando estén los diez |
-| Estado | **Sin empezar.** Contestados del 1 al 9; en el 7 se espera la captura del CEO. Falta el 10. Empezar solo cuando llegue (CTO) |
+| Estado | **Sin empezar.** Contestados del 1 al 9. Falta el 10. Empezar solo cuando llegue (CTO) |
 | Fuera | Quitar radiomóviles y volquetas de las categorías (CTO, 31-dic) |
 
 ## Contestados
@@ -17,7 +17,7 @@
    - Correlación (CEO): subcuenta propia del activo, cuenta de gasto de su categoría y subcuenta propia de depreciación acumulada, con el mismo número en las dos subcuentas.
    - Falta el fondo que paga la depreciación de cada categoría: lo elige la contadora en Configuración.
 6. **Ajuste desde el arqueo** (CEO: correcto). Motivo, respaldo y «Registrar el ajuste» al cerrar con diferencia. Solo Contabilidad y Administración.
-7. **Arqueo con el día anterior sin cerrar.** El CEO describe algo distinto del diagnóstico anterior: el arqueo salía como reconteo de ayer y no dejaba pasar a hoy. En el código hay dos causas: `arqueo_datos` ofrece como pendiente el conteo sin cerrar de otro día, y con un precierre abierto `registrar_conteo` anota todo conteo en esa fecha y pide motivo. Sin ver la captura no se sabe cuál fue: se corrigen las dos.
+7. **Arqueo con el día anterior sin cerrar (corrección aprobada, 31-dic).** El CEO describe algo distinto del diagnóstico anterior: el arqueo salía como reconteo de ayer y no dejaba pasar a hoy. En el código hay dos causas: `arqueo_datos` ofrece como pendiente el conteo sin cerrar de otro día, y con un precierre abierto `registrar_conteo` anota todo conteo en esa fecha y pide motivo. Sin ver la captura no se sabe cuál fue: se corrigen las dos.
    - El arqueo abre en el día de hoy, sin motivo. Lo pendiente de ayer sale en un aviso con su botón. Son dos arqueos y ninguno reemplaza al otro.
    - Lo cobrado en días anteriores sin cerrar va en su propia línea.
    - El cierre sigue en orden: un precierre de ayer se termina o se reabre antes de cerrar hoy.
