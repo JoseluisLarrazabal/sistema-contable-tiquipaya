@@ -640,6 +640,9 @@ div.caja-card:hover { background: var(--color-surface); } /* solo se mira: no pa
 /* La hoja de ruta va en oficio: sin tamaño declarado usa el papel elegido en la impresora, y los datos se miden desde el borde de arriba. */
 @page hoja-ruta { size: auto; margin: 0; }
 @page tercio { size: auto; margin: 0; }
+/* Arqueo, constancias y boletas: en carta. El tamaño va aquí y no en el @page general: ahí Firefox daba por vertical todo el trabajo y encogía al 43 %
+   el egreso impreso en su tira de 216 × 93 mm. */
+@page media-carta { size: letter; margin: 0; }
 .tk { --mm: 1.25cqw; --pt: 0.441cqw; page: rollo; container-type: inline-size; break-after: page; }
 .tk-cuerpo { padding: 0 calc(5 * var(--mm)); color: #000; background: #fff; -webkit-text-stroke: calc(0.2 * var(--pt)) #000; font: calc(10 * var(--pt))/1.3 Helvetica, Arial, "Liberation Sans", sans-serif; overflow-wrap: anywhere; }
 .tk:last-child { break-after: auto; }
@@ -661,9 +664,14 @@ div.caja-card:hover { background: var(--color-surface); } /* solo se mira: no pa
 .tk .tk-total { margin: calc(1.5 * var(--mm)) 0; font-size: calc(14 * var(--pt)); font-weight: 700; }
 .bol-enc { white-space: pre-line; }
 .tk .tk-firma { margin-top: calc(16 * var(--mm)); border-top: calc(1 * var(--pt)) solid #000; text-align: center; }
+/* Con carta, A4 u oficio elegidos, o un recibo más largo que el rollo, se reduce lo justo para salir en un solo papel (--tk-alto, alto por ancho: lo mide
+   imprimirComo). No baja del 50 % (108 mm en carta; 5 pt si el controlador pasa la carta al rollo): de ahí sigue en otro papel, sin partir una línea, el total con su «Son» ni las firmas. */
+@media print { .tk { width: clamp(50%, calc(100vh / var(--tk-alto, 0.01)), 100%); margin-inline: auto; } }
+.tk-junto { display: flow-root; break-inside: avoid; }
+.print-root.mide { display: block; position: absolute; visibility: hidden; width: 80mm; } /* para medirlo al ancho del rollo, sin que se vea */
 .dlg-botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media print {
-  @page { size: letter; margin: 0; }
+  @page { margin: 0; }
   html, body { background: #fff !important; margin: 0; padding: 0; height: auto !important; overflow: visible !important; }
   html[data-imprime="documento"] body > *:not(.print-root) { display: none !important; }
   html[data-imprime="documento"] .print-root { display: block; color: #000; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
@@ -796,7 +804,7 @@ h3.arq-cap { padding-inline: 0; }
 @media (max-width: 560px) { .cajas-arq { grid-template-columns: minmax(0, 1fr); } }
 @media print {
   /* Arqueo compacto: media hoja carta, en negro sobre blanco, con dos firmas. Varios seguidos: ninguno se parte entre hojas. */
-  .arq-doc { box-sizing: border-box; width: 612pt; padding: 36pt 40pt; font-size: 9.5pt; line-height: 1.3; display: flex; flex-direction: column; gap: 10pt; break-inside: avoid; }
+  .arq-doc { page: media-carta; box-sizing: border-box; width: 612pt; padding: 36pt 40pt; font-size: 9.5pt; line-height: 1.3; display: flex; flex-direction: column; gap: 10pt; break-inside: avoid; }
   .arq-doc + .arq-doc { border-top: 0.5pt dashed #000; } /* por aquí se cortan */
   .arq-cab { display: flex; justify-content: space-between; gap: 16pt; border-bottom: 1.5pt solid #000; padding-bottom: 6pt; }
   .arq-cab h1 { font-size: 15pt; margin: 0; line-height: 1.1; }

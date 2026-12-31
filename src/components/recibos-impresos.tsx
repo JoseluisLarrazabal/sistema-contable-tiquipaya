@@ -56,16 +56,18 @@ function TicketRollo({ t }: { t: Ticket }) {
           </li>
         ))}
       </ul>}
-      <p className="tk-total"><span>TOTAL {t.enDolares ? "USD" : "Bs"}</span><span>{formatearMonto(t.total)}</span></p>
-      {t.total > 0 && <p>Son: {letras(t.total / 100, t.enDolares)}</p>}
-      {t.firmas && <>
+      <div className="tk-junto">
+        <p className="tk-total"><span>TOTAL {t.enDolares ? "USD" : "Bs"}</span><span>{formatearMonto(t.total)}</span></p>
+        {t.total > 0 && <p>Son: {letras(t.total / 100, t.enDolares)}</p>}
+      </div>
+      {t.firmas && <div className="tk-junto">
         <p className="tk-firma">Firma Interesado</p>
         <p>Nombre: {t.firmas.interesado}</p>
         <p>C.I./NIT: {t.firmas.documento}</p>
         <p className="tk-firma">Autorizado</p>
         <p className="tk-firma">Responsable</p>
         <p className="tk-centro">{t.firmas.responsable}</p>
-      </>}
+      </div>}
     </>
   );
 }
