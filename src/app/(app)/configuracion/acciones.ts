@@ -89,7 +89,7 @@ export const cerrarFondo = accion(async (f, rpc) => {
 
 export const guardarLinea = accion(async (f, rpc) => {
   await rpc("guardar_linea", { p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true) });
-  return { ok: "Línea guardada." };
+  return { ok: "Categoría guardada." };
 });
 
 // Una cuenta de banco es una caja aparte (guardar_cuenta_bancaria): el tipo y la moneda no se cambian, y el banco nunca se arquea.

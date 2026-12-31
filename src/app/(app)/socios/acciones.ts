@@ -3,7 +3,7 @@
 import { crearAccion, pregunta } from "@/lib/accion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aBs, parsearMonto } from "@/lib/dinero";
-import { entero, fecha, Invalida, maxDesdeDerecho, modalidad, nombreRaro, numeroMovil, placa, placaRara, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
+import { CATEGORIA_DE_MODALIDAD, entero, fecha, Invalida, maxDesdeDerecho, modalidad, nombreRaro, numeroMovil, placa, placaRara, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
@@ -75,7 +75,7 @@ const anio = (f: FormData) => (f.get("anio") ? entero(f, "anio", "Año", 1950, 2
 
 export const registrarVehiculo = accion(async (f, rpc) => {
   const datos = {
-    p_codigo: texto(f, "codigo", "Código", 20), p_modalidad: modalidad(f, "modalidad"), p_linea_id: uuidOpcional(f, "linea"),
+    p_codigo: texto(f, "codigo", "Código", 20), p_modalidad: modalidad(f, "modalidad"), p_linea_id: modalidad(f, "modalidad") === "hoja_ruta" ? uuidOpcional(f, "linea") : null,
     p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"),
     p_es_doble: f.get("es_doble") === "true", p_nro_movil: numeroMovil(f),
     p_anio: anio(f), p_modelo: texto(f, "modelo", "Modelo", 60),
@@ -90,11 +90,20 @@ export const registrarVehiculo = accion(async (f, rpc) => {
     : null;
   const p = preguntaPlaca(f, datos.p_placa);
   if (p) return p;
-  // Con la casilla, el alta y la marca van en la misma transacción.
-  const id = derecho ? await rpc("registrar_vehiculo_derecho", { ...datos, ...derecho }) : await rpc("registrar_vehiculo", datos);
   // Lo que viene después del alta no la deshace: si falla, se avisa.
   const fallos: string[] = [];
-  if (f.get("afiliar") === "on" && datos.p_linea_id) {
+  let afiliar = f.get("afiliar") === "on";
+  if (datos.p_modalidad !== "hoja_ruta") {
+    const codigo = CATEGORIA_DE_MODALIDAD[datos.p_modalidad];
+    const r = await (await crearCliente()).from("v_lineas").select("id").eq("codigo", codigo).maybeSingle();
+    if (r.error) throw r.error;
+    datos.p_linea_id = (r.data?.id as string | undefined) ?? null;
+    afiliar = true; // sin afiliación abierta no cuenta como socio
+    if (!datos.p_linea_id) fallos.push(`quedó sin categoría y el titular sin afiliar: falta la categoría ${codigo} en Configuración, Categorías`);
+  }
+  // Con la casilla, el alta y la marca van en la misma transacción.
+  const id = derecho ? await rpc("registrar_vehiculo_derecho", { ...datos, ...derecho }) : await rpc("registrar_vehiculo", datos);
+  if (afiliar && datos.p_linea_id) {
     try {
       const sb = await crearCliente();
       const ya = await sb.from("v_afiliaciones").select("id").eq("persona_id", datos.p_titular_id).eq("linea_id", datos.p_linea_id).is("vigente_hasta", null).limit(1);

@@ -11,7 +11,7 @@ export function ElegirPersona({ nombre, etiqueta, inicial }: { nombre: string; e
     <div className="picker">
       <input type="hidden" name={nombre} value={persona?.id ?? ""} />
       <CajaBusqueda
-        etiqueta={etiqueta} placeholder="Nombre, documento o código" unaPorPersona sinRotulo
+        etiqueta={etiqueta} placeholder="Nombre, documento o código" unaPorPersona
         alElegir={(f: Fila) => setPersona({ id: f.persona_id, texto: `${f.nombre} (${f.persona_codigo})` })}
         alEditar={() => setPersona(null)}
       />
@@ -25,7 +25,7 @@ export function BuscarSocio() {
   const ir = useRouter();
   return (
     <CajaBusqueda
-      etiqueta="Placa, nombre, documento o código" placeholder="Ejemplo: 4821 KTR" autoFocus sinRotulo
+      etiqueta="Placa, nombre, documento o código" placeholder="Ejemplo: 4821 KTR" autoFocus
       alElegir={(f) => ir.push(f.vehiculo_id ? `/socios/vehiculo/${f.vehiculo_id}` : `/socios/persona/${f.persona_id}`)}
     />
   );

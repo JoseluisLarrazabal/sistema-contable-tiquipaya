@@ -13,6 +13,8 @@ export class Invalida extends Error {
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MODALIDADES = ["hoja_ruta", "camioneta", "radio_movil", "volqueta"] as const;
 export const ETIQUETA_MODALIDAD: Record<string, string> = { hoja_ruta: "Hoja de ruta", camioneta: "Camioneta", radio_movil: "Radio móvil", volqueta: "Volqueta" };
+// Fuera de la hoja de ruta la categoría no se pregunta: la da la modalidad (código en Configuración, Categorías).
+export const CATEGORIA_DE_MODALIDAD: Record<string, string> = { camioneta: "CAMIONETAS", radio_movil: "RADIOMOVIL", volqueta: "VOLQUETAS" };
 
 const crudo = (f: FormData, k: string) => {
   const v = f.get(k);

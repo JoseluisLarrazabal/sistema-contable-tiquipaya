@@ -79,7 +79,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
   return (
     <article className="rep-hoja rep-v kdx-carta" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
       <Cabecera c={c} titulo={`Kardex de ${que} · gestión ${k.gestion}`} lineas={[
-        `Vehículo ${v.codigo} · ${conMovil(placa(v.placa), v.movil)} · ${modalidad(v.modalidad)}${v.linea ? ` · Línea ${v.linea}` : ""}`,
+        `Vehículo ${v.codigo} · ${conMovil(placa(v.placa), v.movil)} · ${modalidad(v.modalidad)}${v.linea ? ` · Categoría: ${v.linea}` : ""}`,
         `${v.baja_fecha ? "Último titular" : "Titular"}: ${v.titular ?? "—"}${v.alta ? ` · En el sindicato desde el ${formatearFecha(v.alta)}` : ""}${v.baja_fecha ? ` · De baja desde el ${formatearFecha(v.baja_fecha)}` : ""}`,
       ]} />
       {k.cobra === "frecuencia_anual" && k.nivelacion && <div className="kdx-niv"><p><b>{fraseNivelacion(k, dinero)}</b></p></div>}
@@ -187,7 +187,7 @@ export function HojaSemanas({ d, c, filtros }: { d: ListaSemanas; c: Cab; filtro
       ]} />
       {d.vehiculos.length === 0 ? <p className="rep-vacio">Ningún vehículo tiene semanas sin comprar con estos filtros.</p> : (
         <table className="rep-tbl">
-          <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Línea</th><th scope="col">Modalidad</th>
+          <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Categoría</th><th scope="col">Modalidad</th>
             <th scope="col" className="num">Compradas</th><th scope="col" className="num">Sistema anterior</th><th scope="col" className="num">Niveladas</th><th scope="col" className="num">Condonadas</th><th scope="col" className="num">Sin comprar</th><th scope="col">Semanas</th></tr></thead>
           <tbody>
             {d.vehiculos.map((v) => (
@@ -277,7 +277,7 @@ export function HojaCanaston({ d, c, filtros, edita }: { d: Canaston; c: Cab; fi
       {d.vehiculos.length === 0 ? <p className="rep-vacio">No hay vehículos de hoja de ruta, camionetas, radiomóviles ni volquetas con estos filtros.</p> : (
         <table className="rep-tbl">
           <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Resultado</th><th scope="col">Qué falta</th><th scope="col">Entrega</th>
-            <th scope="col">Línea</th><th scope="col">Modalidad</th>
+            <th scope="col">Categoría</th><th scope="col">Modalidad</th>
             <th scope="col" className="num">Compradas</th><th scope="col" className="num">Sistema anterior</th><th scope="col" className="num">Niveladas</th><th scope="col" className="num">Mínimo</th>
             <th scope="col" className="num">Faltan</th><th scope="col" className="num">Bs</th><th scope="col">Observación</th></tr></thead>
           <tbody>

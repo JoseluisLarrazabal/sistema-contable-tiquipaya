@@ -162,7 +162,7 @@ select is((select count(*)::int from pg_temp.filas() f where f ->> 'tipo' = 'cam
 select is(pg_temp.n(), 5 + 2 + 2 + 2 + (select count(*)::int from pg_temp.filas() f where f ->> 'tipo' = 'cambio'), 'sin filtro, las cinco fuentes juntas');
 
 -- ============================================================ cada filtro
-select results_eq($$select f ->> 'accion', f ->> 'objeto' from pg_temp.filas('eliminados') f$$, $$values ('Eliminó', 'Línea de transporte')$$, 'eliminados');
+select results_eq($$select f ->> 'accion', f ->> 'objeto' from pg_temp.filas('eliminados') f$$, $$values ('Eliminó', 'Categoría de transporte')$$, 'eliminados');
 select is_empty($$select 1 from pg_temp.filas('m:Socios y vehículos') f where f ->> 'modulo' is distinct from 'Socios y vehículos'$$, 'un módulo: solo sus cambios');
 select ok(pg_temp.n('m:Socios y vehículos') > 3, 'y los tiene');
 select matches(pg_temp.err($$select public.actividad(p_tipo => 'm:Inventado')$$), '^P0001: tipo de actividad desconocido', 'módulo desconocido');

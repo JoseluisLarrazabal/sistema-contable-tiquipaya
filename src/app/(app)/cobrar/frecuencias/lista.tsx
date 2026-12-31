@@ -76,7 +76,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sin
         <p className="kdx-resumen">{resumen}</p>
         <table className="rep-tbl">
           <thead><tr>
-            <th scope="col">Placa</th>{hojas ? <th scope="col" className="c-opc">Línea</th> : <th scope="col" className="c-opc">Código</th>}<th scope="col">Titular</th>
+            <th scope="col">Placa</th>{hojas ? <th scope="col" className="c-opc">Categoría</th> : <th scope="col" className="c-opc">Código</th>}<th scope="col">Titular</th>
             {ve.debe && <><th scope="col" className="num">Debe</th><th scope="col">Semanas que debe</th></>}
             {ve.pago && <th scope="col">Pagadas: semanas · recibo · cobrado el</th>}
             {cobrar && <th scope="col" className="rep-ui"><span className="sr-only">Cobrar</span></th>}

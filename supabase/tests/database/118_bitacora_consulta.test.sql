@@ -87,7 +87,7 @@ select matches(pg_temp.err($$select public.bitacora_opciones()$$), '^42501: ', '
 select pg_temp.sinrol();
 select matches(pg_temp.err($$select public.bitacora()$$), '^42501: ', 'sin rol, tampoco');
 select pg_temp.admb();
-select is((select count(*)::int from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' = 'Línea de transporte'), 1, 'el ADM de la otra organización ve su única línea');
+select is((select count(*)::int from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' = 'Categoría de transporte'), 1, 'el ADM de la otra organización ve su única línea');
 select is_empty($$select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'usuario' like '%-a@test.local'$$, 'y nada de la organización A');
 select pg_temp.adm();
 
@@ -192,9 +192,9 @@ select is(public.bitacora(null, null, null, null, 1, 50) -> 'filas', '[]'::jsonb
 -- ============================================================ lo que se muestra, en palabras
 select pg_temp.adm();
 create temp table fx as select pg_temp.ids_de(public.bitacora(null, null, null, null, null, 200)) ids, public.bitacora(null, null, null, null, null, 200) j;
-select is((select f ->> 'accion' from jsonb_array_elements((select j -> 'filas' from fx)) f where f ->> 'objeto' = 'Línea de transporte' and f ->> 'accion' = 'Creó' and f ->> 'registro' = 'L1 · Línea uno'), 'Creó', 'una línea creada: acción en palabras y el registro por su código y nombre');
+select is((select f ->> 'accion' from jsonb_array_elements((select j -> 'filas' from fx)) f where f ->> 'objeto' = 'Categoría de transporte' and f ->> 'accion' = 'Creó' and f ->> 'registro' = 'L1 · Línea uno'), 'Creó', 'una línea creada: acción en palabras y el registro por su código y nombre');
 select is((select string_agg(c ->> 'campo' || ': ' || coalesce(c ->> 'antes', '—') || ' → ' || coalesce(c ->> 'despues', '—'), '; ' order by c ->> 'campo')
-  from jsonb_array_elements((select f -> 'cambios' from jsonb_array_elements((select j -> 'filas' from fx)) f where f ->> 'objeto' = 'Línea de transporte' and f ->> 'accion' = 'Modificó' and f ->> 'registro' like 'L1%' limit 1)) c),
+  from jsonb_array_elements((select f -> 'cambios' from jsonb_array_elements((select j -> 'filas' from fx)) f where f ->> 'objeto' = 'Categoría de transporte' and f ->> 'accion' = 'Modificó' and f ->> 'registro' like 'L1%' limit 1)) c),
   'Nombre: Línea uno → Línea uno (renombrada)', 'una modificación lista solo el campo que cambió, con antes y después');
 select is_empty($$select 1 from fx, jsonb_array_elements(fx.j -> 'filas') f, jsonb_array_elements(f -> 'cambios') c
   where c ->> 'campo' in ('Id', 'Org', 'Created at', 'Updated at', 'Creado por', 'Actualizado por', 'Activado por', 'Org id')
@@ -210,9 +210,9 @@ select is((select f -> 'cambios' from jsonb_array_elements((select j -> 'filas' 
 select ok(exists (select 1 from fx, jsonb_array_elements(fx.j -> 'filas') f where f ->> 'accion' like 'Intentó restablecer la contraseña%'), 'el intento fallido se distingue');
 select is((select f ->> 'usuario' from jsonb_array_elements((select j -> 'filas' from fx)) f where (f ->> 'id')::bigint = :noche), 'con-a@test.local', 'el usuario sale con su correo');
 select is((select f ->> 'rol' from jsonb_array_elements((select j -> 'filas' from fx)) f where (f ->> 'id')::bigint = :noche), 'CON', 'y su rol');
-select is((select f ->> 'objeto' || '|' || (f ->> 'modulo') from jsonb_array_elements((select j -> 'filas' from fx)) f where (f ->> 'id')::bigint = :noche), 'Línea de transporte|Socios y vehículos', 'el objeto y su módulo');
+select is((select f ->> 'objeto' || '|' || (f ->> 'modulo') from jsonb_array_elements((select j -> 'filas' from fx)) f where (f ->> 'id')::bigint = :noche), 'Categoría de transporte|Socios y vehículos', 'el objeto y su módulo');
 select is((select f -> 'cambios' -> 0 from jsonb_array_elements((select j -> 'filas' from fx)) f where (f ->> 'id')::bigint = :noche), '{"campo": "Nombre", "antes": "Antes de la noche", "despues": "Después de la noche"}'::jsonb, 'el cambio nocturno, en palabras');
-select is((select string_agg(distinct f ->> 'accion', ',' order by f ->> 'accion') from jsonb_array_elements((select j -> 'filas' from fx)) f where f ->> 'objeto' = 'Línea de transporte'), 'Creó,Modificó', 'las acciones de una línea');
+select is((select string_agg(distinct f ->> 'accion', ',' order by f ->> 'accion') from jsonb_array_elements((select j -> 'filas' from fx)) f where f ->> 'objeto' = 'Categoría de transporte'), 'Creó,Modificó', 'las acciones de una línea');
 select ok((select bool_and(f ->> 'modulo' <> 'Otros') from jsonb_array_elements((select j -> 'filas' from fx)) f), 'toda fila tiene su módulo');
 
 -- ============================================================ solo lectura

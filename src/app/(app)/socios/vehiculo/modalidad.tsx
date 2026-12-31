@@ -6,7 +6,7 @@ import { Fecha, SelectLinea, type Linea } from "../campos";
 import { ETIQUETA_MODALIDAD, maxDesdeDerecho, minDesdeDerecho, MODALIDADES } from "@/lib/socios-entrada";
 
 // Modalidad, número de móvil (solo radio móvil, ID-05) y herramienta. `pre` distingue los ids cuando el formulario edita.
-// `alta` (hoy y las categorías, solo al registrar) pone la categoría y la fecha de entrada: lo que piden depende de la modalidad.
+// `alta` (hoy y las categorías, solo al registrar) pone la fecha de entrada y, en hoja de ruta, la categoría; en las demás la pone el servidor.
 export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean; alta?: { hoy: string; lineas: Linea[] } }) {
   const [elegida, setElegida] = useState(modalidad ?? "hoja_ruta");
   const [derecho, setDerecho] = useState(false);
@@ -15,7 +15,7 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta }: 
     <>
       <div className="field">
         <label htmlFor={`${pre}modalidad`}>Modalidad</label>
-        <select id={`${pre}modalidad`} name="modalidad" className="input" value={elegida} onChange={(e) => setElegida(e.target.value)}>
+        <select id={`${pre}modalidad`} name="modalidad" className="input" value={elegida} onChange={(e) => { setElegida(e.target.value); setLinea(""); }}>
           {MODALIDADES.map((m) => <option key={m} value={m}>{ETIQUETA_MODALIDAD[m]}</option>)}
         </select>
       </div>
@@ -27,17 +27,13 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta }: 
           <option value="true">Doble (chofer)</option>
         </select>
       </div>
-      {alta && (
+      {alta && elegida === "hoja_ruta" && (
         <>
-          <SelectLinea id={`${pre}linea`} lineas={alta.lineas} etiqueta={elegida === "hoja_ruta" ? "Categoría" : "Categoría (opcional)"} vacio={elegida === "hoja_ruta" ? "Elige la categoría" : "Sin categoría"} alElegir={setLinea} />
+          <SelectLinea id={`${pre}linea`} lineas={alta.lineas} etiqueta="Categoría" vacio="Elige la categoría" alElegir={setLinea} />
           {linea && <label className="chk">
             <input type="checkbox" name="afiliar" defaultChecked />
             <span>Afiliar al titular a esta categoría</span>
           </label>}
-        </>
-      )}
-      {alta && elegida === "hoja_ruta" && (
-        <>
           <label className="chk">
             <input type="checkbox" name="derecho" checked={derecho} onChange={(e) => setDerecho(e.target.checked)} />
             <span>Derecho al trabajo: paga cada semana a Bolsa Común en lugar de comprar hoja de ruta</span>

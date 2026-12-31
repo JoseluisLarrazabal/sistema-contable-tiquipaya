@@ -38,7 +38,7 @@ select lives_ok($$insert into ids select 'l1b', public.guardar_linea('L1', 'Lín
 select is((select v from ids where k = 'l1b'), (select v from ids where k = 'l1'), 'mismo id de línea');
 select is((select nombre from public.v_lineas where codigo = 'L1'), 'Línea Uno', 'guardar_linea actualiza el nombre');
 select lives_ok($$insert into ids select 'l2', public.guardar_linea('L2', 'Línea 2')$$, 'segunda línea');
-select throws_ok($$select public.guardar_linea('', 'x')$$, 'P0001', 'código y nombre de la línea son obligatorios', 'línea sin código');
+select throws_ok($$select public.guardar_linea('', 'x')$$, 'P0001', 'código y nombre de la categoría son obligatorios', 'línea sin código');
 
 select lives_ok($$insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural', '70011122')$$, 'CON crea persona con código del legado');
 select results_eq($$select codigo, documento, tipo, telefono from public.v_personas where id = (select v from ids where k = 'juan')$$,
