@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEVOLUCION_VACIA, estadoDelVehiculo, filtrarSocios, vehiculoDelAhorro, vehiculoElegido, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarDevolucion, validarTraspaso, type CajaTraspaso } from "./tesoreria-entrada.ts";
+import { DEVOLUCION_VACIA, estadoDelVehiculo, filtrarSocios, vehiculoDelAhorro, vehiculoElegido, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarDevolucion, validarTraspaso, destinos, modoDe, origenes, type CajaTraspaso } from "./tesoreria-entrada.ts";
 import { Invalida } from "./socios-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
@@ -149,4 +149,23 @@ test("solo ahorra la fila de un vehículo de hoja de ruta en servicio", () => {
   assert.deepEqual([{ anterior: true, baja: true }, { anterior: false, baja: true }, { anterior: false, baja: false }].map(estadoDelVehiculo), ["titular anterior", "dado de baja", ""]);
   assert.equal(vehiculoDelAhorro({ vehiculo_id: null, placa: null }), "Sin vehículo");
   assert.deepEqual(filtrarSocios([{ persona: "Ana", persona_codigo: "S-1", placa: "1234ABC" }, { persona: "Beto", persona_codigo: "S-2", placa: "99XYZ" }], "1234 abc").map((x) => x.persona), ["Ana"]);
+});
+
+test("traspaso: entre caja y banco, o entre cajas; banco a banco no se ofrece", () => {
+  const caja = (c: string) => cajas.find((x) => x.codigo === c);
+  const codigos = (l: CajaTraspaso[]) => l.map((c) => c.codigo);
+  assert.deepEqual(codigos(origenes(cajas, "banco")), codigos(cajas));
+  assert.deepEqual(codigos(origenes(cajas, "cajas")), ["ING", "ING-USD", "AHO"]);
+  assert.deepEqual(codigos(destinos(cajas, "banco", caja("ING"))), ["BN1", "BN2"]);
+  assert.deepEqual(codigos(destinos(cajas, "banco", caja("BN1"))), ["ING", "ING-USD"]);
+  assert.deepEqual(codigos(destinos(cajas, "banco", caja("BNA"))), ["AHO"]);
+  assert.deepEqual(codigos(destinos(cajas, "cajas", caja("ING"))), ["ING", "ING-USD"]);
+  assert.deepEqual(codigos(destinos(cajas, "cajas", undefined)), ["ING", "ING-USD", "AHO"]);
+});
+
+test("traspaso: a qué pantalla pertenece uno ya armado", () => {
+  assert.equal(modoDe({ origen: "ING", destino: "ING-USD" }, cajas), "cajas");
+  assert.equal(modoDe({ origen: "BN1", destino: "ING" }, cajas), "banco");
+  assert.equal(modoDe({ origen: "BN1", destino: "BN2" }, cajas), "banco"); // lo registrado antes
+  assert.equal(modoDe({ origen: "ING", destino: "OTRA" }, cajas), null);
 });

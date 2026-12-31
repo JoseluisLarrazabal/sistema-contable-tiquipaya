@@ -73,6 +73,22 @@ export type EntradaTraspaso = { origen: string; destino: string; importe: string
 export const TRASPASO_VACIO: EntradaTraspaso = { origen: "", destino: "", importe: "", recibido: "", referencia: "", glosa: "" };
 export type TraspasoValido = { ok: true; datos: Record<string, unknown>; importe: number; recibido: number | null } | ReturnType<typeof mal>;
 
+// Dos entradas a la misma pantalla: «Traspaso» va entre una caja y un banco; «Entre cajas», solo entre cajas (entrega de efectivo entre
+// responsables y cambio de dólares). Banco a banco no se ofrece en ninguna. Es regla de pantalla: la base sigue aceptando lo ya registrado.
+export type ModoTraspaso = "banco" | "cajas";
+export const rutaTraspasos = (modo: ModoTraspaso) => (modo === "cajas" ? "/caja/traspasos?modo=cajas" : "/caja/traspasos");
+
+export function destinos<T extends CajaTraspaso>(cajas: T[], modo: ModoTraspaso, origen: CajaTraspaso | undefined): T[] {
+  return cajas.filter((c) => (modo === "cajas" ? c.tipo !== "banco" : !origen || (c.tipo === "banco") !== (origen.tipo === "banco")) && (!origen || c.lado === origen.lado));
+}
+export const origenes = <T extends CajaTraspaso>(cajas: T[], modo: ModoTraspaso): T[] => (modo === "cajas" ? cajas.filter((c) => c.tipo !== "banco") : cajas);
+
+// En cuál de las dos va un traspaso ya armado (la lista de hoy y un envío pendiente). null: no se conocen sus cajas.
+export function modoDe(t: { origen: string; destino: string }, cajas: CajaTraspaso[]): ModoTraspaso | null {
+  const [o, d] = [t.origen, t.destino].map((x) => cajas.find((c) => c.codigo === x));
+  return o && d ? (o.tipo !== "banco" && d.tipo !== "banco" ? "cajas" : "banco") : null;
+}
+
 // `cajas` trae las que se ofrecen en la pantalla; la base repite la regla de los lados.
 export function validarTraspaso(e: EntradaTraspaso, cajas: CajaTraspaso[]): TraspasoValido {
   const o = cajas.find((c) => c.codigo === s(e.origen).trim());

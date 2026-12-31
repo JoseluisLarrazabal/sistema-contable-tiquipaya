@@ -2,7 +2,8 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { unstable_rethrow } from "next/navigation";
+import Link from "next/link";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { TraspasoImpreso } from "@/components/traspaso-impreso";
@@ -11,7 +12,7 @@ import { salir } from "@/lib/acciones-sesion";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
-import { MONEDA_TEXTO, TRASPASO_VACIO, tasaReal, tasaTexto, tasaDe, validarTraspaso, type EntradaTraspaso, type Moneda } from "@/lib/tesoreria-entrada";
+import { MONEDA_TEXTO, TRASPASO_VACIO, destinos, modoDe, origenes, rutaTraspasos, type ModoTraspaso, tasaReal, tasaTexto, tasaDe, validarTraspaso, type EntradaTraspaso, type Moneda } from "@/lib/tesoreria-entrada";
 import { consultarTraspaso, leerTraspasos, registrarTraspaso, type Traspaso } from "./acciones";
 import type { CajaSaldo, Fila, Tasa } from "./datos";
 
@@ -25,7 +26,8 @@ const monto = (v: number | string, moneda: Moneda) => `${MONEDA_TEXTO[moneda]} $
 type Datos = { cajas: CajaSaldo[]; lista: Fila[]; tasa: Tasa };
 type Confirmar = { tc: number; tc_real: number; desvio: number };
 
-export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string; usuario: string; soloLectura: boolean; inicial: Datos | null }) {
+export function Traspasos({ modo, org, usuario, soloLectura, inicial }: { modo: ModoTraspaso; org: string; usuario: string; soloLectura: boolean; inicial: Datos | null }) {
+  const ir = useRouter();
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { cajas: [], lista: [], tasa: { fecha: "", valor: null, ultima: null } });
   const { cajas, lista, tasa } = datos;
@@ -45,7 +47,10 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
   const editable = est.fase === "edicion";
   const [paraImprimir, setParaImprimir] = useState<Fila | null>(null);
   // Solo una entrega de efectivo lleva constancia firmada: con un banco, el respaldo es su boleta.
-  const conConstancia = (r: Fila) => !r.anulado && [r.origen, r.destino].every((c) => cajas.some((k) => k.codigo === c && k.tipo !== "banco"));
+  const conConstancia = (r: Fila) => !r.anulado && modoDe(r, cajas) === "cajas";
+  // Cada pantalla lista lo suyo; lo que no se puede clasificar (y el banco a banco de antes) queda en «Traspaso».
+  const suyas = lista.filter((r) => (modoDe(r, cajas) ?? "banco") === modo);
+  const otras = lista.length - suyas.length;
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
   async function imprimir(r: Fila) {
@@ -227,6 +232,8 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
     if (clave.current) return; // un envío en curso o un traspaso ya hecho en esta pantalla
     const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, TRASPASO_VACIO);
     if (!p) return;
+    const suyo = modoDe(p.entrada, cajas);
+    if (suyo && suyo !== modo) { ir.replace(rutaTraspasos(suyo)); return; } // se recupera en la pantalla que le toca
     clave.current = p.clave;
     aceptado.current = p.aceptado;
     setF(p.entrada);
@@ -240,16 +247,16 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
   const err = (campo: string) => falla?.campo === campo || undefined;
   const desc = (campo: string, ayuda?: string) => [ayuda, err(campo) && "tr-err"].filter(Boolean).join(" ") || undefined;
   const opcion = (c: CajaSaldo) => <option key={c.codigo} value={c.codigo}>{c.nombre} · {monto(c.saldo, c.moneda)}</option>;
-  // El destino solo ofrece cajas del mismo lado que el origen.
-  const delLado = (id: "origen" | "destino", tipoBanco: boolean) => cajas.filter((c) => (c.tipo === "banco") === tipoBanco && (id === "origen" || !origen || c.lado === origen.lado));
   const selector = (id: "origen" | "destino", etiqueta: string) => {
-    const efectivo = delLado(id, false), bancos = delLado(id, true);
+    const ofrecidas = id === "origen" ? origenes(cajas, modo) : destinos(cajas, modo, origen);
+    const efectivo = ofrecidas.filter((c) => c.tipo !== "banco"), bancos = ofrecidas.filter((c) => c.tipo === "banco");
+    // Al cambiar el origen, el destino que ya no se ofrece se suelta.
+    const cambiar = (v: string) => poner(id === "origen" && destino && !destinos(cajas, modo, cajas.find((c) => c.codigo === v)).includes(destino) ? { origen: v, destino: "" } : { [id]: v });
     return (
     <div className="field">
       <label htmlFor={`tr-${id}`}>{etiqueta}</label>
-      <select id={`tr-${id}`} name={id} className="input" value={f[id]} disabled={!editable} aria-invalid={err(id)} aria-describedby={desc(id)}
-        onChange={(e) => poner(id === "origen" && destino && cajas.find((c) => c.codigo === e.target.value)?.lado !== destino.lado ? { origen: e.target.value, destino: "" } : { [id]: e.target.value })}>
-        <option value="">Elige la caja</option>
+      <select id={`tr-${id}`} name={id} className="input" value={f[id]} disabled={!editable} aria-invalid={err(id)} aria-describedby={desc(id)} onChange={(e) => cambiar(e.target.value)}>
+        <option value="">{modo === "cajas" || (ofrecidas.length > 0 && bancos.length === 0) ? "Elige la caja" : efectivo.length === 0 && ofrecidas.length > 0 ? "Elige el banco" : "Elige la caja o el banco"}</option>
         {efectivo.length > 0 && <optgroup label="Efectivo">{efectivo.map(opcion)}</optgroup>}
         {bancos.length > 0 && <optgroup label="Bancos">{bancos.map(opcion)}</optgroup>}
       </select>
@@ -258,11 +265,16 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
   };
 
   return (
+    <>
+    <nav className="rep-tabs" aria-label="Tipo de traspaso">
+      {([["banco", "Caja y banco"], ["cajas", "Entre cajas"]] as const).map(([m, texto]) => <Link key={m} href={rutaTraspasos(m)} aria-current={m === modo ? "page" : undefined}>{texto}</Link>)}
+    </nav>
     <div className={soloLectura ? "eg eg-lectura" : "eg eg-ancha"}>
       {!soloLectura && (
         <>
           <form id="tr-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
-            <p className="hint">Mueve dinero entre las cajas de efectivo y las cuentas de banco, o cambia bolivianos por dólares. El ahorro es dinero de los socios: solo va entre cajas de ahorro y el banco de ahorros.</p>
+            <p className="hint">{modo === "cajas" ? "Entrega efectivo de una caja a otra, o cambia bolivianos por dólares entre cajas. El ahorro es dinero de los socios: solo va entre cajas de ahorro."
+              : "Depositar de una caja al banco o sacar del banco a una caja. El ahorro es dinero de los socios: solo va entre cajas de ahorro y el banco de ahorros."}</p>
             <div className="frm-campos eg-fila4">
               {selector("origen", "Sale de")}
               {selector("destino", "Llega a")}
@@ -375,7 +387,8 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
       )}
 
       <div className="eg-lista">
-        <div className="sec-head"><h2 id="tr-hoy" className="sec">Traspasos de hoy</h2></div>
+        <div className="sec-head"><h2 id="tr-hoy" className="sec">{modo === "cajas" ? "Entre cajas, hoy" : "Traspasos de hoy"}</h2>
+          {otras > 0 && <Link href={rutaTraspasos(modo === "cajas" ? "banco" : "cajas")} className="enlace">{otras === 1 ? "Hay 1 más" : `Hay ${otras} más`} en «{modo === "cajas" ? "Caja y banco" : "Entre cajas"}»</Link>}</div>
         {errImp && <p className="err" role="alert"><Icono nombre="circle-alert" />{errImp}</p>}
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: los saldos y los traspasos de hoy pueden estar desfasados.{" "}
@@ -385,8 +398,8 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
           <table className="tbl tbl-fija apilada" aria-labelledby="tr-hoy">
             <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">De → a</th><th scope="col" className="col-rec">Referencia</th><th scope="col" className="num">Sale</th><th scope="col" className="num">Llega</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
             <tbody>
-              {lista.length === 0 ? <tr><td colSpan={7} className="vacio">Todavía no se registró ningún traspaso hoy.</td></tr>
-                : lista.map((r) => (
+              {suyas.length === 0 ? <tr><td colSpan={7} className="vacio">{modo === "cajas" ? "Hoy no hay traspasos entre cajas." : "Hoy no hay traspasos entre caja y banco."}</td></tr>
+                : suyas.map((r) => (
                   <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
                     <td className="num" data-rotulo="Hora">{hora(r.created_at)}</td>
                     <td className="num" data-rotulo="N.º">{r.serie} {numero(r.numero)}</td>
@@ -409,5 +422,6 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
       {paraImprimir && <TraspasoImpreso org={org} t={paraImprimir} />}
       <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />
     </div>
+    </>
   );
 }
