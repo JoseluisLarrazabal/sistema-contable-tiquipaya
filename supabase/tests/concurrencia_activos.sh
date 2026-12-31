@@ -5,6 +5,8 @@
 #  (b) anular el recibo de la venta mientras se da de baja el activo con él: espera y se rechaza
 #  (c) dar de baja con un recibo mientras se anula: espera y se rechaza
 #  (d) dos personas deterioran el mismo activo con el mismo valor en pantalla: pasa una
+#  (e) la misma compra enviada dos veces a la vez: un solo activo y un solo egreso
+#  (f) anular una compra mientras se registra otra: espera y pasan las dos
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=acacacac-0000-0000-0000-0000000000d1
@@ -19,9 +21,10 @@ limpiar() {
   local T="asiento_linea asiento operacion_detalle operacion_linea operacion" B="depreciacion_linea depreciacion activo_movimiento activo_fijo"
   q -c "begin;
     $(for t in $T; do echo "alter table app.$t disable trigger inmutable;"; done)
+    delete from app.asiento_linea where org_id = '$ORG';
     $(for t in $B; do echo "alter table app.$t disable trigger no_borrar; delete from app.$t where org_id = '$ORG'; alter table app.$t enable trigger no_borrar;"; done)
     delete from app.activo_categoria where org_id = '$ORG';
-    delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG'; delete from app.operacion_motivo where org_id = '$ORG';
+    delete from app.asiento where org_id = '$ORG'; delete from app.operacion_motivo where org_id = '$ORG';
     delete from app.operacion_detalle where org_id = '$ORG'; delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
     $(for t in $T; do echo "alter table app.$t enable always trigger inmutable;"; done)
     delete from app.regla_linea where org_id = '$ORG'; delete from app.regla_contable where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG';
@@ -125,6 +128,27 @@ wait
 comprobar "(d) pasa uno solo" "ok fail" "$(res d)"
 grep -q 'El activo cambió' "$OUT/d2.err" && ok "(d) con su motivo" || fallo "(d) otro error: $(cat "$OUT/d2.err")"
 comprobar "(d) un solo deterioro" 1 "$(q -c "select count(*) from app.activo_movimiento where org_id='$ORG'")"
+
+# ---------------------------------------------------------------- (e) doble envío de una compra
+compra() { echo "public.comprar_activo('$1', '{\"categoria\":\"EQ\",\"nombre\":\"$1\",\"fecha_compra\":\"$HOY\",\"costo\":10,\"caja\":\"CAJ\",\"beneficiario\":\"Proveedor\",\"glosa\":\"$1\",\"respaldo\":\"1\"}') ->> 'operacion_id'"; }
+sesion e1 "$(como $CON "$(compra e-uno)" 3)"
+esperar_sleep "e-uno"
+sesion e2 "$(como $CON "$(compra e-uno), 'e-dos'")"
+esperar_bloqueo "e-dos" && ok "(e) el segundo envío espera" || fallo "(e) el segundo envío no esperó"
+wait
+comprobar "(e) los dos responden" "ok ok" "$(res e)"
+comprobar "(e) un solo activo" 1 "$(q -c "select count(*) from app.activo_fijo where org_id='$ORG' and compra_operacion_id is not null")"
+comprobar "(e) un solo egreso" 1 "$(q -c "select count(*) from app.operacion where org_id='$ORG' and serie='EG'")"
+
+# ---------------------------------------------------------------- (f) anular una compra mientras entra otra
+OP=$(q -c "select compra_operacion_id from app.activo_fijo where org_id='$ORG' and compra_operacion_id is not null")
+sesion f1 "$(como $CON "public.anular_recibos(array['$OP']::uuid[], 'f-uno')" 3)"
+esperar_sleep "f-uno"
+sesion f2 "$(como $CON "$(compra f-dos)")"
+esperar_bloqueo "f-dos" && ok "(f) la segunda compra espera" || fallo "(f) la segunda compra no esperó"
+wait
+comprobar "(f) pasan las dos" "ok ok" "$(res f)"
+comprobar "(f) queda una compra vigente y una anulada" "baja en_uso" "$(q -c "select string_agg(estado, ' ' order by codigo) from app.activo_fijo where org_id='$ORG' and compra_operacion_id is not null")"
 
 if grep -qiE 'deadlock|40P01' "$OUT"/*.err; then fallo "hubo deadlock"; else ok "sin deadlock"; fi
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

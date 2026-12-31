@@ -618,6 +618,10 @@ where o.nombre = 'SMTT (desarrollo)'
       'dep_inicial', 1200, 'dep_inicial_hasta', make_date(v_anio - 1, 12, 31), 'ubicacion', 'Oficina'));
     perform public.registrar_asiento_manual('demo-activo-0001', jsonb_build_object('fecha', make_date(v_anio, 1, 1), 'glosa', 'Equipos al empezar a usar el sistema', 'respaldo', 'Inventario ficticio',
       'lineas', '[{"cuenta":"108","debe":4800},{"cuenta":"109","haber":1200},{"cuenta":"31","haber":3600}]'::jsonb));
+    -- Una compra pagada desde «Nuevo activo»: queda con su comprobante y su subcuenta.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    perform public.comprar_activo('demo-compra-0001', jsonb_build_object('categoria', 'EQUIPOS', 'nombre', 'Impresora de caja (ficticia)', 'fecha_compra', v_hoy, 'costo', 120,
+      'caja', 'ING', 'beneficiario', 'Proveedor ficticio', 'glosa', 'Impresora para la caja', 'respaldo', 'Factura 0001'));
     reset role;
   end if;
 

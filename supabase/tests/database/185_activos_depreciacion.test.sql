@@ -191,7 +191,7 @@ select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('b'), '{"fe
 select is(pg_temp.dep('2028-02-29'), '266.67', 'febrero');
 select is(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('b'), '{"fecha":"2028-03-15","motivo":"Se quemó"}')$$), 'ok', 'y se da de baja');
 select results_eq($$select x.* from app.activo_fijo f, pg_temp.asiento_de(f.baja_asiento_id) x where f.id = pg_temp.v('b')$$,
-  $$values ('13', 3800.00, 0.00, null), ('52', 1000.00, 0.00, 'F1'), ('12', 0.00, 4800.00, null)$$, 'lo que valía es pérdida');
+  $$values ('13', 1400.00, 0.00, null), ('13', 2400.00, 0.00, null), ('52', 1000.00, 0.00, 'F1'), ('12', 0.00, 4800.00, null)$$, 'lo que valía es pérdida (la acumulada: lo de su subcuenta y lo anterior)');
 select is((select count(*)::int from pg_temp.cuadre() where registro <> libros), 0, 'el registro y los libros cuadran al final');
 select is(pg_temp.previa('2028-03-31'), 166.67, 'lo dado de baja ya no se deprecia');
 

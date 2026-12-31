@@ -37,7 +37,7 @@ insert into catalogo values
   ('cambio', 'ADM CON', 'abrir_finiquito abrir_planilla anular_finiquito anular_planilla aprobar_finiquito aprobar_planilla guardar_finiquito guardar_aguinaldo_linea guardar_boleta_encabezado guardar_planilla_cuenta guardar_planilla_linea'),
   ('cambio', 'ADM CON', 'guardar_equivalencias_plan traspasar_saldos_plan'),
   ('cambio', 'ADM CON', 'anular_ajuste_cambio anular_baja_activo anular_depreciacion guardar_cuentas_activos guardar_cuentas_cambio registrar_ajuste_cambio registrar_depreciacion'),
-  ('cambio', 'ADM CON', 'anular_movimiento_activo reclasificar_activo registrar_deterioro registrar_mejora'),
+  ('cambio', 'ADM CON', 'anular_movimiento_activo comprar_activo reclasificar_activo registrar_deterioro registrar_mejora'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
   ('cambio', 'ADM CON AUX', 'vender'),
   ('cambio', 'ADM CON', 'ajustar_existencia anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto cerrar_conciliacion_banco clasificar_partida_banco comprar_articulos deshacer_relacion_banco relacionar_banco relacionar_banco_auto'),
