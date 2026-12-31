@@ -2,7 +2,7 @@
 // En una línea anulada las columnas de cifras van vacías (quien sume la columna no la cuenta): el importe va escrito en Observación.
 import type { Row } from "write-excel-file/node";
 import { formatearFecha } from "./buscar.ts";
-import { nombreDe, TIPOS, type Filtros, type Movimientos, type Tipo, type Ventas } from "./informes.ts";
+import { FORMAS, nombreDe, TIPOS, type Compras, type Filtros, type Movimientos, type Tipo, type Ventas } from "./informes.ts";
 import { fecha, FORMATO_BS, num, texto } from "./reportes-excel.ts";
 import { dinero } from "./reportes.ts";
 
@@ -57,4 +57,22 @@ export function hojaVentas(d: Ventas, f: Filtros): Hoja {
   }
   filas.push([texto("Total general", true), texto(""), texto(""), texto(""), cantidad(d.cantidad, true), fuerte(d.bs), fuerte(d.usd), fuerte(d.costo), fuerte(d.diferencia), texto("")]);
   return { nombre: "Ventas de materiales", filas, anchos: [12, 14, 34, 30, 10, 14, 14, 14, 14, 30] };
+}
+
+export function hojaCompras(d: Compras, f: Filtros): Hoja {
+  const filas: Row[] = cabecera("Compras de materiales por periodo", f, [f.codigo ? `Artículo: ${nombreDe(d.articulos, f.codigo)}` : undefined]);
+  filas.push(titulos(["Fecha", "N.º", "Proveedor", "Artículo", "Respaldo", "Pago", "Cantidad", "Costo unitario Bs", "Costo total Bs", "Observación"]));
+  let grupo = "";
+  for (const x of d.filas) {
+    if (x.articulo !== grupo) {
+      grupo = x.articulo;
+      const g = d.grupos.find((y) => y.codigo === grupo)!;
+      filas.push([texto(g.nombre, true), texto(""), texto(""), texto(""), texto(""), texto(""), cantidad(g.cantidad, true), texto(""), fuerte(g.bs), texto("Total del artículo")]);
+    }
+    const suma = (n: number) => num(x.anulado ? null : n);
+    filas.push([fecha(x.fecha), texto(x.recibo), texto(x.persona), texto(nombreDe(d.articulos, x.articulo)), texto(x.respaldo), texto(FORMAS[x.forma]),
+      x.anulado ? texto("") : cantidad(x.cantidad), suma(x.unitario), suma(x.costo), observacion({ ...x, moneda: "BOB" }, x.costo)]);
+  }
+  filas.push([texto("Total general", true), texto(""), texto(""), texto(""), texto(""), texto(""), cantidad(d.cantidad, true), texto(""), fuerte(d.bs), texto("")]);
+  return { nombre: "Compras de materiales", filas, anchos: [12, 14, 34, 30, 30, 11, 10, 16, 15, 30] };
 }
