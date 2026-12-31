@@ -18,7 +18,7 @@ const totales = (l: Lista, columna: number): Row[] => l.totales.map((t) => [
 export function hojaCuentas(l: Lista, org: string, tipo: Tipo, hoy: string, estado?: string, periodo?: string, cuenta?: string, planes?: boolean): HojaExcel {
   const cuotas = <T>(x: T[]) => (planes ? x : []);
   const filas: Row[] = [[texto(planes ? "Planes de pago" : `Cuentas ${TIPOS[tipo].titulo.toLowerCase()}`, true)], [texto(org)], [texto(`Al ${formatearFecha(hoy)}${nacidas(periodo)}${deCuenta(cuenta)}${filtro(estado)}`)], [],
-    encabezado(["Código", "Fecha", "Persona", "Vehículo", "Descripción", ...cuotas(["Cuotas pagadas", "Cuotas"]), "Vence", "Estado", "Importe", "Aplicado", "Saldo", "Moneda"])];
+    encabezado(["Código", "Fecha", "Persona", "Vehículo", "Descripción", ...cuotas(["Cuotas pagadas", "Cuotas"]), planes ? "Próximo vencimiento" : "Vence", "Estado", "Importe", "Aplicado", "Saldo", "Moneda"])];
   const fila = (f: FilaDeuda): Row => [texto(f.codigo), fecha(f.fecha), texto(f.persona), texto(f.vehiculo), texto(f.descripcion), ...cuotas([f.cuotas_pagadas, f.cuotas].map((n) => texto(String(n)))), f.vence ? fecha(f.vence) : texto(""),
     texto(ESTADOS[f.estado]), num(Number(f.importe)), num(Number(f.aplicado)), num(Number(f.saldo)), texto(MONEDA[f.moneda])];
   filas.push(...l.filas.map(fila), [], ...totales(l, planes ? 11 : 9));

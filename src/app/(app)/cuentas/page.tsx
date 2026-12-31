@@ -140,7 +140,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         <div className="recent" role="region" aria-label={`Deudas ${TIPOS[q.tipo].titulo.toLowerCase()}`} tabIndex={0}>
           <table className="tbl cta-tabla">
             <thead>
-              <tr><th scope="col">Código</th><th scope="col">Persona</th><th scope="col" className="col-rec">Descripción</th>{q.planes ? <><th scope="col">Cuotas pagadas</th><th scope="col">Próximo vence</th></> : <><th scope="col" className="col-rec">Desde</th><th scope="col" className="col-rec">Vence</th></>}<th scope="col" className="num col-rec">Importe</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr>
+              <tr><th scope="col">Código</th><th scope="col">Persona</th><th scope="col" className="col-rec">Descripción</th>{q.planes ? <><th scope="col">Cuotas pagadas</th><th scope="col">Próximo vencimiento</th></> : <><th scope="col" className="col-rec">Desde</th><th scope="col" className="col-rec">Vence</th></>}<th scope="col" className="num col-rec">Importe</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr>
             </thead>
             <tbody>
               {filas.map((f) => (
@@ -172,7 +172,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
       {papel.length > 0 && (
         <HojaImpresa org={ctx.orgNombre} titulo={q.planes ? "Planes de pago" : `Cuentas ${TIPOS[q.tipo].titulo.toLowerCase()}`} detalle={detalle} usuario={ctx.nombre}>
           <table className="rep-tbl">
-            <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Descripción</th>{q.planes && <th scope="col">Cuotas</th>}<th scope="col">{q.planes ? "Próximo vence" : "Vence"}</th><th scope="col">Estado</th><th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th></tr></thead>
+            <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Descripción</th>{q.planes && <th scope="col">Cuotas</th>}<th scope="col">{q.planes ? "Próximo vencimiento" : "Vence"}</th><th scope="col">Estado</th><th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th></tr></thead>
             <tbody>
               {papel.map((f) => (
                 <tr key={f.id} className={f.estado === "anulada" ? "void" : undefined}>

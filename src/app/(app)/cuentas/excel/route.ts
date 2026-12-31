@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
   if (q.errores.length) return respuestaTexto(q.errores[0], 400);
 
   const supabase = await crearCliente();
+  if (q.persona) q.planes = undefined; // el estado de cuenta de una persona va completo, también con «Planes de pago» puesto
   const r = await supabase.rpc("lista_obligaciones", { p_filtros: filtrosRpc(q) });
   const lista = r.data as Lista;
   const vigentes = r.error || !q.persona ? [] : lista.filas.filter((f) => f.estado !== "anulada");
