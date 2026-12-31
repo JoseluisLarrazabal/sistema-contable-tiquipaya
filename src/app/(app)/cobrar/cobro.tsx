@@ -55,7 +55,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
   const [nivManual, setNivManual] = useState<string | null>(null); // lo mismo, para el ahorro de las semanas atrasadas
   const [precioEscrito, setPrecioEscrito] = useState<{ de: string; texto: string } | null>(null); // lo escrito en «Precio» y para qué cobro; vacío: la tarifa
   const [fijo, setFijo] = useState<{ de: string; actual: string; niv: string } | null>(null); // lo que se veía al guardar el habitual, para esas semanas
-  const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string }>({});
+  const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string; quitado?: boolean }>({});
   const [guardandoHabitual, setGuardandoHabitual] = useState(false);
   const precioRef = useRef<HTMLInputElement>(null);
   const ahorroRef = useRef<HTMLInputElement>(null);
@@ -511,7 +511,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
     else f.set("importe", textoAhorro(porSem));
     try {
       const r = await guardarHabitual(f);
-      setAvisoHabitual(r);
+      setAvisoHabitual({ ...r, quitado: porSem === null && !!r.ok });
       if (r.ok) {
         // Solo cambia el habitual: lo que se ve sigue siendo lo que se cobra ahora. El foco no se pierde con el botón que desaparece,
         // ni se le quita a quien ya pasó a otro campo.
@@ -765,7 +765,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
                   {!!titularAhorro?.importe && fase === "edicion" && (
                     <button ref={quitarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void cambiarHabitual(null)}>Quitar el ahorro habitual</button>
                   )}
-                  <p className={avisoHabitual.error ? "err" : "hint"} role="status">{avisoHabitual.error ?? avisoHabitual.ok}</p>
+                  <p className={avisoHabitual.error ? "err" : "hint"} role="status">
+                    {avisoHabitual.error ?? avisoHabitual.ok}
+                    {avisoHabitual.quitado && ahorro + nivelado > 0 && ` Este cobro todavía lleva ${formatearBs(ahorro + nivelado)} de ahorro: bórralo si tampoco va.`}
+                  </p>
                 </div>
               )}
               {modo === "nivelacion" && fase === "edicion" && nivelando && aviso?.tipo === "falta" && vista.hayVendibles && (

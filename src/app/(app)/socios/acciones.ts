@@ -168,7 +168,19 @@ export const guardarVehiculo = accion(async (f, rpc) => {
   const mod = modalidad(f, "modalidad");
   // El campo del móvil solo existe en radio móvil: ahí '' lo borra; en las demás no se manda y la base lo quita.
   const movil = mod === "radio_movil" ? (numeroMovil(f) ?? "") : null;
-  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: null, p_modalidad: mod, p_anio: anio(f) ?? 0, p_modelo: texto(f, "modelo", "Modelo", 60) ?? "", p_nota: texto(f, "nota", "Notas", 500) ?? "", p_es_doble: f.get("es_doble") === "true", p_nro_movil: movil });
+  const id = uuid(f, "vehiculo");
+  await rpc("guardar_vehiculo", { p_id: id, p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: null, p_modalidad: mod, p_anio: anio(f) ?? 0, p_modelo: texto(f, "modelo", "Modelo", 60) ?? "", p_nota: texto(f, "nota", "Notas", 500) ?? "", p_es_doble: f.get("es_doble") === "true", p_nro_movil: movil });
+  // La base recupera la categoría de hoja de ruta que tuvo; si nunca tuvo, queda la de la modalidad anterior y hay que elegirla.
+  if (mod === "hoja_ruta") {
+    const sb = await crearCliente();
+    const [v, deOtras] = await Promise.all([
+      sb.from("v_vehiculos").select("linea_id").eq("id", id).maybeSingle(),
+      sb.from("v_lineas").select("id").in("codigo", Object.values(CATEGORIA_DE_MODALIDAD)),
+    ]);
+    const linea = v.data?.linea_id;
+    if (v.data && (!linea || deOtras.data?.some((l) => l.id === linea)))
+      return { ok: "Datos guardados.", detalle: ["Elige la categoría en «Cambiar de categoría»."], alerta: true };
+  }
   return { ok: "Datos guardados." };
 });
 

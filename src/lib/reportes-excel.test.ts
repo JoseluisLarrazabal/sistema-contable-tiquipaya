@@ -127,3 +127,15 @@ test("REP-04 con varias cajas: lo depositado y lo cambiado de moneda tienen su r
   assert.deepEqual([dep[1], dep[4]], ["Bs", 100]);
   assert.equal(fila("Recibido de otra caja, fuera del total")![3], 70);
 });
+
+test("REP-04 con una sola caja en dólares: el total sale como en pantalla, sin lo cambiado de moneda", () => {
+  const de = (codigo: string, x: Partial<CajaReporte["cajas"][number]>) => ({ ...caja.cajas[0], codigo, nombre: codigo, moneda: "BOB" as const, saldo_inicial: 0, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 0, entregas_recibidas: 0, entregas_hechas: 0, entregas: [], ...x });
+  const filas = hojaCaja("caja-ingresos", { ...caja, movimientos: [], cajas: [
+    de("ING", { ingresos: 696, entregas_recibidas: 696, entregas: [{ caja: "USD", recibidas: 696, hechas: 0 }] }),
+    de("DOS", { ingresos: 1 }),
+    de("USD", { moneda: "USD", egresos: 100, entregas_hechas: 100, entregas: [{ caja: "ING", recibidas: 0, hechas: 100 }] }),
+    de("BN", { banco: true })] }).filas.map((f) => f.map((x) => (x as { value: unknown }).value));
+  const total = filas.find((f) => f[0] === "Total (sin las entregas entre cajas)" && f[1] === "$us")!;
+  assert.equal(total[4], 0); // egresos, como en pantalla
+  assert.equal(filas.find((f) => f[0] === "Entregado a otra caja, fuera del total" && f[1] === "$us")![4], 100);
+});

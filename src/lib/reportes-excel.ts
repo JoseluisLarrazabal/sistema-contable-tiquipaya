@@ -5,7 +5,7 @@ import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { ETIQUETA_ESTADO, moneda as simbolo } from "./arqueo.ts";
-import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, conElBanco, textoFiltro, textoSemanas, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
+import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, conElBanco, destinoEntregas, textoFiltro, textoSemanas, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -89,24 +89,28 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte,
   for (const c of deCaja) {
     filas.push([texto(c.nombre), texto(c.moneda === "USD" ? "$us" : "Bs"), num(c.saldo_inicial), num(c.ingresos), num(c.egresos), num(c.anulaciones_previas), num(c.neto), num(c.saldo_final, FORMATO_BS, true)]);
   }
+  // La misma condición que la pantalla: con varias cajas en una moneda, el total de cada moneda va sin lo que pasó entre cajas, aunque de la
+  // otra haya una sola; lo entregado y recibido va en sus renglones.
+  const variasEfectivo = variasCajas(efectivo);
+  const otra = destinoEntregas(d);
   for (const m of ["BOB", "USD"] as const) {
     const de = deCaja.filter((c) => c.moneda === m);
-    if (de.length < 2) continue;
-    const t = sumarCajas(de)!;
-    filas.push([texto("Total (sin las entregas entre cajas)", true), texto(m === "USD" ? "$us" : "Bs"), ...[t.saldo_inicial, t.ingresos, t.egresos, t.anulaciones_previas, t.neto, t.saldo_final].map((v) => num(v, FORMATO_BS, true))]);
-    // Cambiar de moneda entre cajas: lo que entra no sale en la misma moneda y el total de arriba no cuadra sin esto.
-    if (Number(t.entregas_recibidas) !== Number(t.entregas_hechas))
-    {
-      filas.push([texto("Recibido de otra caja, fuera del total"), texto(m === "USD" ? "$us" : "Bs"), texto(""), num(t.entregas_recibidas)]);
-      filas.push([texto("Entregado a otra caja, fuera del total"), texto(m === "USD" ? "$us" : "Bs"), texto(""), texto(""), num(t.entregas_hechas)]);
+    const t = sumarCajas(de, variasEfectivo);
+    if (!t) continue;
+    const mon = texto(m === "USD" ? "$us" : "Bs");
+    const renglon = (etq: string, ingreso: number | null, egreso: number | null) =>
+      filas.push([texto(etq), mon, texto(""), ingreso === null ? texto("") : num(ingreso), egreso === null ? texto("") : num(egreso)]);
+    if (variasEfectivo) {
+      filas.push([texto("Total (sin las entregas entre cajas)", true), mon, ...[t.saldo_inicial, t.ingresos, t.egresos, t.anulaciones_previas, t.neto, t.saldo_final].map((v) => num(v, FORMATO_BS, true))]);
+      // Lo llevado al banco queda dentro de ingresos y egresos: se dice cuánto.
+      const { retirado, depositado } = conElBanco(d, m);
+      if (retirado !== 0) renglon("De los ingresos, retirado de bancos", retirado, null);
+      if (depositado !== 0) renglon("De los egresos, depositado en bancos", null, depositado);
     }
-  }
-  // Con varias cajas, lo llevado al banco queda dentro de ingresos y egresos: se dice cuánto.
-  for (const m of ["BOB", "USD"] as const) {
-    if (deCaja.filter((c) => c.moneda === m).length < 2) continue;
-    const { retirado, depositado } = conElBanco(d, m);
-    if (retirado !== 0) filas.push([texto("De los ingresos, retirado de bancos"), texto(m === "USD" ? "$us" : "Bs"), texto(""), num(retirado)]);
-    if (depositado !== 0) filas.push([texto("De los egresos, depositado en bancos"), texto(m === "USD" ? "$us" : "Bs"), texto(""), texto(""), num(depositado)]);
+    const [recibido, entregado] = variasEfectivo ? ["Recibido de otra caja, fuera del total", "Entregado a otra caja, fuera del total"]
+      : [`De los ingresos, recibido de ${otra}`, `De los egresos, entregado a ${otra}`];
+    if (Number(t.entregas_recibidas) !== 0) renglon(recibido, Number(t.entregas_recibidas), null);
+    if (Number(t.entregas_hechas) !== 0) renglon(entregado, null, Number(t.entregas_hechas));
   }
   if (bancos.length) {
     filas.push([], ["Banco", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Traspasos", "Saldo final"].map((h) => ({ ...texto(h, true), wrap: true })));

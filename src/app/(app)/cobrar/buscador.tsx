@@ -119,7 +119,9 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
             <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
           </div>
         </div>
-        <div className="veh" aria-live="polite" aria-atomic="true">
+        <div className="veh">
+          {/* La lista de vehículos queda fuera: con la región atómica se volvería a leer entera en cada aviso. */}
+          <div aria-live="polite" aria-atomic="true">
           {llegada && <p className="err" role="alert"><Icono nombre="circle-alert" />{llegada}</p>}
           {elegida ? <Ficha f={elegida} filas={filas} suyos={suyos} alCambiar={cambiarA} ocupado={ocupado} deTalonario={!!papel} /> : <Vacia />}
           {elegida && porConfirmar?.de === elegida.vehiculo_id && !ocupado && (
@@ -130,6 +132,8 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
               </>}><b>Lo escrito para {placaDe(elegida)} no se registró y se borra al cambiar.</b></Aviso>
             </div>
           )}
+          </div>
+          {elegida && <VehiculosDelTitular f={elegida} suyos={suyos} alCambiar={cambiarA} ocupado={ocupado} />}
         </div>
       </div>
       <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} conAhorro={conAhorro} elegida={elegida} alNuevo={nuevoDeLaCajera} alOcupado={alOcupado} alEscrito={alEscrito} alSuyos={setSuyos} />
@@ -148,7 +152,7 @@ function Vacia() {
 
 function Ficha({ f, filas, suyos, alCambiar, ocupado, deTalonario }: { f: Fila; filas: Fila[]; suyos: Suyos | null; alCambiar: (s: Suyo) => void; ocupado: boolean; deTalonario: boolean }) {
   const homonimos = homonimosDe(f, filas);
-  const { lista, titulares } = delTitular(f, suyos);
+  const { titulares } = delTitular(f, suyos);
   const anterior = f.placa_historica && f.placa_coincidente ? formatearPlaca(f.placa_coincidente) : null;
   return (
     <>
@@ -173,22 +177,6 @@ function Ficha({ f, filas, suyos, alCambiar, ocupado, deTalonario }: { f: Fila; 
         <div className="veh-main" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
           <Titular f={f} />
           <p>Esta persona no tiene ningún vehículo registrado.</p>
-        </div>
-      )}
-      {lista.length > 0 && (
-        <div className="veh-suyos">
-          <span className="k" id="suyos-t">Vehículos de {f.nombre}</span>
-          <ul aria-labelledby="suyos-t">
-            {lista.map((s) => (
-              <li key={s.vehiculo_id}>
-                <button type="button" aria-current={s.vehiculo_id === f.vehiculo_id ? "true" : undefined} disabled={ocupado && s.vehiculo_id !== f.vehiculo_id} onClick={() => alCambiar(s)}>
-                  <b className="num">{placaDe(s)}</b>
-                  <span>{ETIQUETA_MODALIDAD[s.modalidad as keyof typeof ETIQUETA_MODALIDAD] ?? s.modalidad}{s.nro_movil && ` · móvil ${s.nro_movil}`}</span>
-                  <span className={s.es_doble ? "etq etq-aviso" : "etq"}>{s.es_doble ? "Doble herramienta" : "Titular"}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
       {(f.baja_fecha || anterior || homonimos.length > 0) && (
@@ -237,6 +225,27 @@ function Aviso({ children, otros }: { children: React.ReactNode; otros?: React.R
       <Icono nombre="triangle-alert" />
       <span>{children}</span>
       {otros}
+    </div>
+  );
+}
+
+// Todos los vehículos del titular, para pasar de uno a otro.
+function VehiculosDelTitular({ f, suyos, alCambiar, ocupado }: { f: Fila; suyos: Suyos | null; alCambiar: (s: Suyo) => void; ocupado: boolean }) {
+  const { lista } = delTitular(f, suyos);
+  return lista.length > 0 && (
+    <div className="veh-suyos">
+      <span className="k" id="suyos-t">Vehículos de {f.nombre}</span>
+      <ul aria-labelledby="suyos-t">
+        {lista.map((s) => (
+          <li key={s.vehiculo_id}>
+            <button type="button" aria-current={s.vehiculo_id === f.vehiculo_id ? "true" : undefined} disabled={ocupado && s.vehiculo_id !== f.vehiculo_id} onClick={() => alCambiar(s)}>
+              <b className="num">{placaDe(s)}</b>
+              <span>{ETIQUETA_MODALIDAD[s.modalidad as keyof typeof ETIQUETA_MODALIDAD] ?? s.modalidad}{s.nro_movil && ` · móvil ${s.nro_movil}`}</span>
+              <span className={s.es_doble ? "etq etq-aviso" : "etq"}>{s.es_doble ? "Doble herramienta" : "Titular"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

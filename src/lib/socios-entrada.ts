@@ -86,7 +86,7 @@ export function tipoPersona(f: FormData, k: string): "natural" | "juridica" {
 // ID-05: «00», números sin ceros delante (777, 0777 y «Móvil 777» no son tres móviles) y los que empiezan con S («S-11» y «s 11» son S11).
 // La base lo exige y normaliza igual (app.nro_movil).
 export function numeroMovil(f: FormData): string | null {
-  const n = texto(f, "nro_movil", "Número de móvil", 20)?.toUpperCase().replace(/^S[\s-]*/, "S") ?? null;
+  const n = texto(f, "nro_movil", "N.º de radiomóvil", 20)?.toUpperCase().replace(/^S[\s-]*/, "S") ?? null;
   if (n !== null && !/^(00|S?[1-9]\d{0,5})$/.test(n)) throw new Invalida("Escribe el número de móvil en números y sin ceros delante; también 00, o S y el número (S11).", "nro_movil");
   return n;
 }

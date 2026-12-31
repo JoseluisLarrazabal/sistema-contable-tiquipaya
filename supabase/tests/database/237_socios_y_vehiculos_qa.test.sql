@@ -1,7 +1,7 @@
 -- QA del 28-dic, «Socios y vehículos»: la baja no borra la placa, dar de baja a un socio, modelo y año, cambio de categoría y la categoría
 -- de un recibo ya emitido. Hoy, en la prueba: 10-jun-2027.
 begin;
-select plan(43);
+select plan(47);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-10' $$;
 
@@ -170,6 +170,19 @@ select public.guardar_vehiculo(pg_temp.v('m'), null, null, 'radio_movil');
 select is((select linea_id from public.v_vehiculos where id = pg_temp.v('m')), pg_temp.v('radio'), 'al cambiar de modalidad el sistema pone su categoría');
 select results_eq($$select anterior_nombre, motivo from public.v_categorias_vehiculo where vehiculo_id = pg_temp.v('m')$$,
   $$values ('Línea 120'::text, 'Cambio de modalidad'::text)$$, 'queda en el historial, una sola vez');
+-- ida y vuelta: a hoja de ruta recupera la que tenía
+select public.guardar_vehiculo(pg_temp.v('m'), null, null, 'hoja_ruta');
+select is((select linea_id from public.v_vehiculos where id = pg_temp.v('m')), pg_temp.v('l120'), 'al volver a hoja de ruta recupera su categoría');
+select set_eq($$select anterior_nombre, linea_nombre from public.v_categorias_vehiculo where vehiculo_id = pg_temp.v('m')$$,
+  $$values ('Línea 120'::text, 'Radiomóviles'::text), ('Radiomóviles', 'Línea 120')$$, 'la vuelta también queda en el historial');
+-- radiomóvil de alta que pasa por primera vez a hoja de ruta: no hay qué recuperar
+insert into ids select 'r', public.registrar_vehiculo('R', 'radio_movil', pg_temp.v('radio'), '1010AAA', pg_temp.v('beto'), '2026-01-01');
+select public.guardar_vehiculo(pg_temp.v('r'), null, null, 'hoja_ruta');
+select is((select concat_ws('|', linea_id::text, (select count(*) from public.v_categorias_vehiculo h where h.vehiculo_id = v.id)::text) from public.v_vehiculos v where v.id = pg_temp.v('r')),
+  pg_temp.v('radio')::text || '|0', 'sin categoría de hoja de ruta en su historial queda como está');
+select public.dar_baja_vehiculo(pg_temp.v('m'), null, 'x');
+select public.guardar_vehiculo(pg_temp.v('m'), null, null, 'radio_movil');
+select is((select linea_id from public.v_vehiculos where id = pg_temp.v('m')), pg_temp.v('l120'), 'a un vehículo de baja no se le cambia la categoría');
 
 select * from finish();
 rollback;

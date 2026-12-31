@@ -102,8 +102,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
             <div className="kv"><span className="k">Código</span><span className="v num">{v.codigo}</span></div>
             <div className="kv"><span className="k">Modalidad</span><span className="v">{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</span></div>
-            {v.nro_movil && <div className="kv"><span className="k">Número de móvil</span><span className="v num">{v.nro_movil}</span></div>}
-            {v.es_doble && <div className="kv"><span className="k">Herramienta</span><span className="v">Doble (chofer)</span></div>}
+            {(v.modalidad === "radio_movil" || v.nro_movil) && <div className="kv"><span className="k">N.º de radiomóvil</span><span className="v num">{v.nro_movil || "Sin número"}</span></div>}
+            {v.es_doble && <div className="kv"><span className="k">Herramienta</span><span className="v">Doble herramienta</span></div>}
             {v.anio && <div className="kv"><span className="k">Año</span><span className="v num">{v.anio}</span></div>}
             {v.modelo && <div className="kv"><span className="k">Modelo</span><span className="v">{v.modelo}</span></div>}
           </div>
