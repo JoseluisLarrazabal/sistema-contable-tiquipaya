@@ -5,7 +5,7 @@ import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { ETIQUETA_ESTADO, moneda as simbolo } from "./arqueo.ts";
-import { conTraspasos, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, textoFiltro, textoSemanas, totalesMovimientos, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
+import { conTraspasos, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, textoFiltro, textoSemanas, totalesMovimientos, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -77,6 +77,7 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte,
   if (filtro) {
     filas.push([], [texto("Total de lo filtrado", true)], ["", "Moneda", "Ingresos", "Egresos", "Anulaciones de días anteriores"].map((h) => ({ ...texto(h, true), wrap: true })));
     for (const t of totalesMovimientos(movimientos)) filas.push([texto(""), texto(t.moneda === "USD" ? "$us" : "Bs"), num(t.ingresos, FORMATO_BS, true), num(t.egresos, FORMATO_BS, true), num(t.anteriores, FORMATO_BS, true)]);
+    if (mezclaConceptos(f, movimientos)) filas.push([texto(NOTA_MEZCLA)]);
     if (conTraspasos(d, movimientos)) filas.push([texto("Incluye traspasos entre cajas: cuentan en la que entrega y en la que recibe.")]);
   }
   filas.push([]);

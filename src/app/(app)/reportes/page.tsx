@@ -6,7 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { atajos, CLAVES, esClave, LARGO_BUSCAR, leerFiltro, MOSTRAR, parametrosFiltro, REPORTES, textoCajas, textoFiltro, validarPeriodo, type ClaveReporte } from "@/lib/reportes";
+import { atajos, CLAVES, esClave, LARGO_BUSCAR, leerFiltro, MOSTRAR, opcionesOperacion, parametrosFiltro, REPORTES, textoCajas, textoFiltro, validarPeriodo, type ClaveReporte } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
@@ -56,10 +56,9 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
   }
   const desde = p.ok ? p.desde : pedidoDesde ?? "";
   const hasta = p.ok ? p.hasta : pedidoHasta ?? "";
-  // Las operaciones que hay en el periodo (y la elegida, aunque en este periodo no esté).
-  const operaciones = lectura?.ok && (lectura.clave === "caja-ingresos" || lectura.clave === "caja-ahorro")
-    ? [...new Set([...lectura.datos.movimientos.map((m) => m.operacion), ...(filtro.operacion ? [filtro.operacion] : [])])].sort((a, b) => a.localeCompare(b, "es"))
-    : filtro.operacion ? [filtro.operacion] : [];
+  // Los conceptos que hay en el periodo (y el elegido, aunque en este periodo no esté).
+  const movimientos = lectura?.ok && (lectura.clave === "caja-ingresos" || lectura.clave === "caja-ahorro") ? lectura.datos.movimientos : [];
+  const operaciones = opcionesOperacion(movimientos, filtro.operacion);
   const nombreCaja = arqueo && elegidas[0] ? `Caja: ${elegidas[0].nombre} (${elegidas[0].codigo}), en ${elegidas[0].moneda === "USD" ? "dólares" : "bolivianos"}` : textoCajas(elegidas, cajas.length);
   const cab = p.ok
     ? { org: ctx.orgNombre, usuario: ctx.nombre, caja: nombreCaja, filtro: textoFiltro(filtro), desde: p.desde, hasta: p.hasta,

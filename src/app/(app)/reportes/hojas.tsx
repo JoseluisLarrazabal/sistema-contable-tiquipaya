@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { conTraspasos, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, totalesMovimientos, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
+import { conTraspasos, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, totalesMovimientos, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos } from "@/lib/dinero";
 import { ETIQUETA_ESTADO, moneda, textoDiferencia } from "@/lib/arqueo";
@@ -231,6 +231,7 @@ export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingr
               {totales.some((t) => t.anteriores !== 0) && <tr><th scope="row">Anulaciones de días anteriores</th>{totales.map((t) => <td key={t.moneda} className="num">{dinero(t.anteriores)}</td>)}</tr>}
             </tbody>
           </table>
+          {mezclaConceptos(f, movimientos) && <p className="hint rep-nota">{NOTA_MEZCLA}</p>}
           {conTraspasos(d, movimientos) && <p className="hint rep-nota">Incluye traspasos entre cajas: cuentan en la que entrega y en la que recibe.</p>}
         </>
       )}

@@ -1,5 +1,5 @@
 begin;
-select plan(96);
+select plan(99);
 
 -- ============================================================ fixture
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -222,6 +222,9 @@ select is((select m ->> 'ingreso' || '|' || (m ->> 'anula') from c4, jsonb_array
 select is(pg_temp.mv((select r from c4), 'ING', 'e1') ->> 'egreso', '20.00', 'egreso');
 select is(pg_temp.mv((select r from c4), 'ING', 'e1') ->> 'operacion', 'Egreso', 'operación = concepto');
 select is(pg_temp.mv((select r from c4), 'ING', 'e') ->> 'operacion', 'Hoja de ruta (+1)', 'varias líneas: la primera y cuántas más');
+select is(pg_temp.mv((select r from c4), 'ING', 'e') -> 'conceptos', '["Hoja de ruta", "Otro ingreso"]'::jsonb, 'varias líneas: todos sus conceptos');
+select is(pg_temp.mv((select r from c4), 'ING', 'e1') -> 'conceptos', '["Egreso"]'::jsonb, 'una línea: su concepto');
+select is((select m -> 'conceptos' from c4, jsonb_array_elements(r -> 'movimientos') m where m ->> 'anula' is not null), '["Hoja de ruta"]'::jsonb, 'la anulación lleva los conceptos de lo que anula');
 select is(pg_temp.mv((select r from c4), 'ING', 'e') ->> 'cliente', 'Persona 1', 'cliente');
 select is(pg_temp.mv((select r from c4), 'ING', 'tp') ->> 'detalle', 'Traspaso a IN2', 'traspaso: a qué caja');
 select is(pg_temp.mv((select r from c4), 'IN2', 'tp') ->> 'detalle', 'Traspaso desde ING', 'y desde cuál');

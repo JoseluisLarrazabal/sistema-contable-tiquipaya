@@ -1,7 +1,7 @@
 -- Arqueo en Reportes: public.arqueos_periodo. Quién la puede llamar, solo su organización, solo cajas de efectivo,
 -- el periodo, los nombres para las firmas y que no escribe nada.
 begin;
-select plan(19);
+select plan(22);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
   $$ select coalesce(nullif(current_setting('test.hoy', true), ''), '2027-03-20')::date $$;
@@ -43,6 +43,12 @@ select set_config('test.hoy', '2027-02-10', true);
 select public.registrar_conteo('c-feb', (select id from caja where codigo = 'ING'), '{}');
 select set_config('test.hoy', '2027-03-20', true);
 select public.registrar_conteo('c-mar', (select id from caja where codigo = 'ING'), '{"10": 1}');
+-- El día 25 se precierra y se cuenta recién el 26.
+select set_config('test.hoy', '2027-03-25', true);
+select public.precierre_dia('p-25', '2027-03-25');
+select set_config('test.hoy', '2027-03-26', true);
+select public.registrar_conteo('c-25', (select id from caja where codigo = 'ING'), '{"10": 2}', 'conteo del cierre');
+select set_config('test.hoy', '2027-03-20', true);
 
 create function pg_temp.r(p_caja text, p_desde date default null, p_hasta date default null) returns jsonb language sql as $$
   select public.arqueos_periodo((select id from caja where codigo = p_caja), p_desde, p_hasta) $$;
@@ -82,6 +88,12 @@ select matches(pg_temp.err($$select pg_temp.r('ING')$$), '^42501', 'sin rol, nad
 select pg_temp.como('ADM-B');
 select matches(pg_temp.err($$select pg_temp.r('ING')$$), '^P0002', 'otra organización no ve la caja');
 select matches(pg_temp.err($$select public.arqueos_periodo(null)$$), '^P0002', 'sin caja');
+
+select pg_temp.como('CON');
+select set_config('test.hoy', '2027-03-26', true);
+select is(pg_temp.fechas(pg_temp.r('ING', '2027-03-25', '2027-03-25')), '2027-03-26', 'el conteo del día siguiente sale en el día que se contó, con su fecha real');
+select is(pg_temp.r('ING', '2027-03-25', '2027-03-25') -> 'conteos' -> 0 ->> 'dia', '2027-03-25', 'y dice de qué día es');
+select is(pg_temp.fechas(pg_temp.r('ING', '2027-03-26', '2027-03-26')), '', 'no se repite en el día en que se hizo');
 
 select * from finish();
 rollback;
