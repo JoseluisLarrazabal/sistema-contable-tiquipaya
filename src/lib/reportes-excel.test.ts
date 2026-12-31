@@ -101,3 +101,15 @@ test("arqueo en Excel: saldos, detalle, conteos y lo dice si no se contó", () =
   assert.ok(textos(d).includes("No se contó esta caja en el periodo."));
   assert.ok(textos(d).some((t) => t.includes("Saldo final según el sistema")));
 });
+
+test("REP-04 con bancos: efectivo y bancos en tablas aparte, y lo depositado fuera de los ingresos del banco", () => {
+  const de = (codigo: string, x: Partial<CajaReporte["cajas"][number]>) => ({ ...caja.cajas[0], codigo, nombre: codigo, anulaciones_previas: 0, ...x });
+  const h = hojaCaja("caja-ingresos", { ...caja, movimientos: [], cajas: [
+    de("ING", { saldo_inicial: 0, ingresos: 500, egresos: 100, neto: 400, saldo_final: 400, entregas_hechas: 100, entregas: [{ caja: "BN", recibidas: 0, hechas: 100 }] }),
+    de("BN", { banco: true, saldo_inicial: 1000, ingresos: 105, egresos: 3, saldo_final: 1102, entregas_recibidas: 100, entregas: [{ caja: "ING", recibidas: 100, hechas: 0 }] })] });
+  const filas = h.filas.map((f) => f.map((x) => (x as { value: unknown }).value));
+  const i = filas.findIndex((f) => f[0] === "Banco");
+  assert.deepEqual(filas[i + 1], ["BN", "Bs", 1000, 5, 3, 0, 100, 1102]);
+  assert.deepEqual(filas[i + 2], ["Total bancos", "Bs", 1000, 5, 3, 0, 100, 1102]);
+  assert.deepEqual(filas.find((f) => f[0] === "ING" && f[1] === "Bs")!.slice(2), [0, 500, 100, 0, 400, 400]);
+});

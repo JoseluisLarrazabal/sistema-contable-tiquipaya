@@ -5,7 +5,7 @@ import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { ETIQUETA_ESTADO, moneda as simbolo } from "./arqueo.ts";
-import { conTraspasos, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, textoFiltro, textoSemanas, totalesMovimientos, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
+import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, textoFiltro, textoSemanas, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -62,11 +62,12 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte,
   const movimientos = filtro ? filtrarCaja(d, f) : d.movimientos;
   const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0, caja);
   if (filtro) filas.splice(2, 0, [texto(`Filtro: ${filtro}`, true)]);
+  const { efectivo, bancos } = partesCaja(d);
   const monedas = d.cajas.filter((c) => usd || c.moneda === "BOB");
   for (const c of monedas) filas.push([texto(`Saldo inicial ${c.nombre}${filtro ? " (toda la caja)" : ""}`, true), num(c.saldo_inicial, FORMATO_BS, true)]);
   filas.push([]);
   const col = (m: "BOB" | "USD", v: number | null) => (v == null ? null : m === "BOB" ? [num(v), texto("")] : [texto(""), num(v)]);
-  const enc = ["Fecha", "Hora", "Operación", "Cliente", "Detalle", "N.º recibo", "Ingreso Bs", ...(usd ? ["Ingreso $us"] : []), "Egreso Bs", ...(usd ? ["Egreso $us"] : []), "Observación", ...(varias ? ["Caja"] : [])];
+  const enc = ["Fecha", "Hora", "Operación", "Cliente", "Detalle", "N.º recibo", "Ingreso Bs", ...(usd ? ["Ingreso $us"] : []), "Egreso Bs", ...(usd ? ["Egreso $us"] : []), "Observación", ...(varias ? [bancos.length ? "Caja o banco" : "Caja"] : [])];
   filas.push(enc.map((h) => texto(h, true)));
   for (const m of movimientos) {
     const ing = col(m.moneda, m.ingreso) ?? [texto(""), texto("")];
@@ -76,21 +77,34 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte,
   }
   if (filtro) {
     filas.push([], [texto("Total de lo filtrado", true)], ["", "Moneda", "Ingresos", "Egresos", "Anulaciones de días anteriores"].map((h) => ({ ...texto(h, true), wrap: true })));
-    for (const t of totalesMovimientos(movimientos)) filas.push([texto(""), texto(t.moneda === "USD" ? "$us" : "Bs"), num(t.ingresos, FORMATO_BS, true), num(t.egresos, FORMATO_BS, true), num(t.anteriores, FORMATO_BS, true)]);
+    for (const t of totalesPorLugar(d, movimientos)) filas.push([texto(""), texto(bancos.length ? t.rotulo : t.moneda === "USD" ? "$us" : "Bs"), num(t.ingresos, FORMATO_BS, true), num(t.egresos, FORMATO_BS, true), num(t.anteriores, FORMATO_BS, true)]);
     if (mezclaConceptos(f, movimientos)) filas.push([texto(NOTA_MEZCLA)]);
-    if (conTraspasos(d, movimientos)) filas.push([texto("Incluye traspasos entre cajas: cuentan en la que entrega y en la que recibe.")]);
+    if (conTraspasos(d, movimientos)) filas.push([texto(notaTraspasos(d))]);
   }
   filas.push([]);
   if (filtro) filas.push([texto("Saldos y totales de toda la caja, sin el filtro", true)]);
   filas.push(["Caja", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Neto", "Saldo final"].map((h) => ({ ...texto(h, true), wrap: true })));
-  for (const c of monedas) {
+  const deCaja = efectivo.cajas.filter((c) => usd || c.moneda === "BOB");
+  if (bancos.length && !deCaja.length) filas.pop(); // solo un banco: no hay tabla de efectivo
+  for (const c of deCaja) {
     filas.push([texto(c.nombre), texto(c.moneda === "USD" ? "$us" : "Bs"), num(c.saldo_inicial), num(c.ingresos), num(c.egresos), num(c.anulaciones_previas), num(c.neto), num(c.saldo_final, FORMATO_BS, true)]);
   }
   for (const m of ["BOB", "USD"] as const) {
-    const de = monedas.filter((c) => c.moneda === m);
+    const de = deCaja.filter((c) => c.moneda === m);
     if (de.length < 2) continue;
     const t = sumarCajas(de)!;
     filas.push([texto("Total (sin las entregas entre cajas)", true), texto(m === "USD" ? "$us" : "Bs"), ...[t.saldo_inicial, t.ingresos, t.egresos, t.anulaciones_previas, t.neto, t.saldo_final].map((v) => num(v, FORMATO_BS, true))]);
+  }
+  if (bancos.length) {
+    filas.push([], ["Banco", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Traspasos", "Saldo final"].map((h) => ({ ...texto(h, true), wrap: true })));
+    const fila = (nombre: string, b: (typeof bancos)[number], fuerte = false) => filas.push([texto(nombre, fuerte), texto(b.moneda === "USD" ? "$us" : "Bs"),
+      ...[b.saldo_inicial, b.ingresos, b.egresos, b.anulaciones_previas, b.traspasos, b.saldo_final].map((v) => num(v, FORMATO_BS, fuerte))]);
+    for (const b of bancos) fila(b.nombre, b);
+    for (const m of ["BOB", "USD"] as const) {
+      const t = totalBancos(bancos, m);
+      if (t) fila("Total bancos", t, true);
+    }
+    filas.push([texto("Traspasos: lo que pasó entre caja y banco, o de un banco a otro. No es ingreso ni egreso.")]);
   }
   return { nombre: clave === "caja-ahorro" ? "Caja de ahorro" : "Ingresos y egresos", filas,
     anchos: [12, 8, 26, 26, 30, 14, 15, ...(usd ? [15] : []), 15, ...(usd ? [15] : []), 24, ...(varias ? [10] : [])], horizontal: true };

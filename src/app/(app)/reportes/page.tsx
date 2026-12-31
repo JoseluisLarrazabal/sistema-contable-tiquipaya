@@ -15,7 +15,7 @@ import { HojaArqueo, HojaCaja, HojaIngresosDocumento, HojaNivelaciones, HojaResu
 
 export const metadata = { title: "Reportes" };
 
-// «caja» va repetida en la URL; sin ninguna son todas.
+// Una caja o un banco, o sin «caja» todos.
 const parametros = (base: Record<string, string>, cajas: string[]) => new URLSearchParams([...Object.entries(base), ...cajas.map((c) => ["caja", c])]);
 const ruta = (r: ClaveReporte, desde?: string, hasta?: string, cajas: string[] = [], filtro: Record<string, string> = {}) => `/reportes?${parametros({ r, ...(desde && { desde }), ...(hasta && { hasta }), ...filtro }, cajas)}`;
 
@@ -43,8 +43,10 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
   const cajas = await cajasDelReporte(supabase, clave);
   const pedidas = [sp.caja ?? []].flat();
   const marcadas = cajas.filter((c) => pedidas.includes(c.codigo));
+  const una = marcadas.length === 1 ? marcadas : []; // una dirección vieja con varias: todas
   const arqueo = clave === "arqueo"; // una sola caja: la pedida o la primera
-  const elegidas = arqueo ? (marcadas.length > 0 ? marcadas : cajas).slice(0, 1) : marcadas;
+  const elegidas = arqueo ? (marcadas.length > 0 ? marcadas : cajas).slice(0, 1) : una;
+  const hayBancos = !arqueo && cajas.some((c) => c.tipo === "banco");
   const codigos = elegidas.map((c) => c.codigo);
   const conFiltro = clave === "caja-ingresos" || clave === "caja-ahorro";
   const filtro = conFiltro ? leerFiltro(uno(sp.mostrar), uno(sp.operacion), uno(sp.q)) : leerFiltro();
@@ -59,7 +61,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
   // Los conceptos que hay en el periodo (y el elegido, aunque en este periodo no esté).
   const movimientos = lectura?.ok && (lectura.clave === "caja-ingresos" || lectura.clave === "caja-ahorro") ? lectura.datos.movimientos : [];
   const operaciones = opcionesOperacion(movimientos, filtro.operacion);
-  const nombreCaja = arqueo && elegidas[0] ? `Caja: ${elegidas[0].nombre} (${elegidas[0].codigo}), en ${elegidas[0].moneda === "USD" ? "dólares" : "bolivianos"}` : textoCajas(elegidas, cajas.length);
+  const nombreCaja = arqueo && elegidas[0] ? `Caja: ${elegidas[0].nombre} (${elegidas[0].codigo}), en ${elegidas[0].moneda === "USD" ? "dólares" : "bolivianos"}` : textoCajas(elegidas, cajas.length, hayBancos);
   const cab = p.ok
     ? { org: ctx.orgNombre, usuario: ctx.nombre, caja: nombreCaja, filtro: textoFiltro(filtro), desde: p.desde, hasta: p.hasta,
         emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
@@ -92,10 +94,13 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
             </div>
           )}
           {!arqueo && cajas.length > 1 && (
-            <fieldset className="rep-cajas" key={`${clave}-${codigos.join()}`}>
-              <legend>Cajas <span className="hint">(sin marcar ninguna: todas)</span></legend>
-              {cajas.map((c) => <label key={c.codigo}><input type="checkbox" name="caja" value={c.codigo} defaultChecked={codigos.includes(c.codigo)} />{c.nombre}</label>)}
-            </fieldset>
+            <div className="rep-filtro" key={`${clave}-${codigos.join()}`}>
+              <label htmlFor="caja">{hayBancos ? "Caja o banco" : "Caja"}</label>
+              <select id="caja" name="caja" className="input rep-select" defaultValue={codigos[0] ?? ""}>
+                <option value="">{hayBancos ? "Todos" : "Todas"}</option>
+                {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+              </select>
+            </div>
           )}
           {conFiltro && (
             <div className="rep-filtro" key={`${clave}-${JSON.stringify(filtro)}`}>
