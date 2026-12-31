@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Pedido | CTO y CEO, 31-dic. El CEO contesta punto por punto; el CTO avisa cuando estén los diez |
-| Estado | **Sin empezar.** Contestados del 1 al 9. Falta el 10. Empezar solo cuando llegue (CTO) |
+| Estado | **En curso.** Los diez aprobados por el CEO y el CTO (31-dic) |
 | Fuera | Quitar radiomóviles y volquetas de las categorías (CTO, 31-dic) |
 
 ## Contestados
@@ -24,10 +24,7 @@
 8. **Traspasos** (CEO: correcto) solo entre banco y caja; lo de caja a caja (entrega de efectivo, cambio de dólares) en un botón aparte, «Entre cajas».
 9. **Bancos en reportes** (CEO: «okay»). Los bancos entran en «Ingresos y egresos», con su total separado del efectivo. En Reportes se elige **una caja o un banco, o todas** (CEO, 31-dic): una lista en lugar de las casillas, sin combinaciones. Reemplaza a marcar varias (#192).
    - **También en el Kardex** (CEO, 31-dic: «lo mismo se debería tener en kardex»). Se toma como Kardex de ahorros, el único con dinero por caja: una caja de ahorro o todas. Falta que el CEO confirme si también lo quiere en el Kardex de hojas, que no tiene caja.
-
-## Propuestos, sin respuesta
-
-10. Ahorro habitual completo en Cobrar, sin la pestaña de Ahorros. «Responsables y sus cajas» pasa a Configuración, Cajas.
+10. **Ahorro habitual en Cobrar** (CEO: correcto). Se propone, se guarda y se quita ahí; desaparece la pestaña de Ahorros y se sigue viendo en la ficha del vehículo. «Responsables y sus cajas» pasa a Configuración, Cajas.
 
 ## Después de los diez
 
