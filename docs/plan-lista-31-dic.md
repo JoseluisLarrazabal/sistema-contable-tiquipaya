@@ -9,7 +9,7 @@
 ## Contestados
 
 1. **Compra del activo.** «Nuevo activo» deja de pedir número y año del asiento. Pide concepto, moneda, caja o banco, proveedor, respaldo y glosa, y registra el activo, el egreso y su asiento. Lo comprado antes del sistema se marca con una casilla y no mueve dinero. Al guardar se crea la subcuenta de movimiento de ese activo (CEO).
-2. **Categoría solo en hoja de ruta.** En las otras modalidades el campo no sale y el sistema pone la categoría de esa modalidad, con la afiliación del titular. Configuración también dice «Categorías» y no «Líneas».
+2. **Categoría solo en hoja de ruta.** En las otras modalidades el campo no sale y el sistema pone la categoría de esa modalidad, con la afiliación del titular. Configuración y el filtro del Kardex también dicen «Categoría» y no «Línea».
 3. **Concepto nuevo:** «Monto fijo (opcional)» en «Otro…» y en Configuración. Vacío es monto libre.
 4. **Filtro por tipo de material** (CEO; reemplaza al botón de Excel), en Materiales, en su impresión y en Vender material. El tipo se guarda en cada artículo. Propuestos, sin confirmar: letrero grande, letrero pequeño, otros letreros, panter grande, panter pequeño, libreta y logo.
 5. **Activos.** Categorías en grupos: terrenos, edificaciones, obras complementarias y en curso, bienes de uso y otros, e intangibles.
@@ -23,6 +23,7 @@
    - El cierre sigue en orden: un precierre de ayer se termina o se reabre antes de cerrar hoy.
 8. **Traspasos** (CEO: correcto) solo entre banco y caja; lo de caja a caja (entrega de efectivo, cambio de dólares) en un botón aparte, «Entre cajas».
 9. **Bancos en reportes** (CEO: «okay»). Los bancos entran en «Ingresos y egresos», con su total separado del efectivo. En Reportes se elige **una caja o un banco, o todas** (CEO, 31-dic): una lista en lugar de las casillas, sin combinaciones. Reemplaza a marcar varias (#192).
+   - **También en el Kardex** (CEO, 31-dic: «lo mismo se debería tener en kardex»). Se toma como Kardex de ahorros, el único con dinero por caja: una caja de ahorro o todas. Falta que el CEO confirme si también lo quiere en el Kardex de hojas, que no tiene caja.
 
 ## Propuestos, sin respuesta
 
