@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { leerFiltros, type Movimientos, type Ventas } from "./informes.ts";
-import { hojaMovimientos, hojaVentas } from "./informes-hojas.ts";
+import { leerFiltros, type Compras, type Movimientos, type Ventas } from "./informes.ts";
+import { hojaCompras, hojaMovimientos, hojaVentas } from "./informes-hojas.ts";
 
 const q = (o: Record<string, string>) => (k: string) => o[k];
 const HOY = "2027-06-17";
@@ -46,4 +46,18 @@ test("Excel de ventas: la anulada no lleva cantidad, venta, costo ni diferencia"
   assert.deepEqual(v.find((f) => f[1] === "MV 000002")!.slice(4), ["", "", "", "", "", "Anulado, no suma: Bs 30,00"]);
   assert.deepEqual(v.find((f) => f[1] === "MV 000001")!.slice(4), [2, 60, "", 40, 20, ""]);
   assert.equal(v.find((f) => f[1] === "MV 000001")![2], "=2+2");
+});
+
+test("Excel de compras: la anulada no lleva cifras; sin proveedor ni respaldo la celda queda vacía", () => {
+  const base = { n: 1, fecha: "2027-06-11", persona: null, respaldo: null, articulo: "PANTER", anula: null, anulado: false, forma: "contado" as const };
+  const d: Compras = { lineas: 2, anuladas: 1, cantidad: 3, bs: 100, articulos: [{ codigo: "PANTER", nombre: "Panter" }],
+    grupos: [{ codigo: "PANTER", nombre: "Panter", cantidad: 3, bs: 100 }], filas: [
+      { ...base, id: "a", recibo: "EG 000001", cantidad: 3, unitario: 33.33, costo: 100 },
+      { ...base, id: "b", recibo: "DP-002", persona: "Ana", respaldo: "=2+2", forma: "credito", cantidad: 1, unitario: 50, costo: 50, anulado: true }] };
+  const h = hojaCompras(d, F);
+  const v = valores(h.filas);
+  assert.deepEqual(v.find((f) => f[1] === "EG 000001")!.slice(2), ["", "Panter", "", "Contado", 3, 33.33, 100, ""]);
+  assert.deepEqual(v.find((f) => f[1] === "DP-002")!.slice(4), ["=2+2", "Por pagar", "", "", "", "Anulado, no suma: Bs 50,00"]);
+  assert.deepEqual(v.at(-1)!.slice(6, 9), [3, "", 100], "el total sale de la base, no del unitario redondeado");
+  assert.ok(tipos(h.filas).every((t) => t !== "Formula"));
 });

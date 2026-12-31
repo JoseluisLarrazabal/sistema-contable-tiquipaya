@@ -75,6 +75,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
         <div className="sec-head inv-cab">
           <h1 id="titulo" className="h1-soc">{elegido ? elegido.nombre : "Materiales"}</h1>
           {!elegido && <Link href="/materiales/ventas" className="enlace">Ventas por periodo</Link>}
+          {!elegido && <Link href="/materiales/compras" className="enlace">Compras por periodo</Link>}
           {actua && !elegido && (
             <div className="soc-alta">
               {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}

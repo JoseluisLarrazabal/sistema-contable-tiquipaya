@@ -1,5 +1,5 @@
-// Informes por periodo (otros ingresos, egresos y ventas de materiales): lo que devuelve la base y cómo se leen los filtros de la dirección.
-// Las cifras vienen hechas de public.informe_movimientos e informe_ventas_materiales: aquí no se suma nada.
+// Informes por periodo (otros ingresos, egresos y ventas y compras de materiales): lo que devuelve la base y cómo se leen los filtros de la dirección.
+// Las cifras vienen hechas de public.informe_movimientos, informe_ventas_materiales e informe_compras_materiales: aquí no se suma nada.
 import { atajos, validarPeriodo } from "./reportes.ts";
 
 export const POR_PAGINA = 1000; // líneas por página en pantalla e impresión
@@ -13,6 +13,10 @@ export type Movimientos = { lineas: number; anuladas: number; bs: number; usd: n
 export type FilaVenta = Fila & { articulo: string; venta: number; costo: number; diferencia: number | null };
 export type GrupoVenta = Codigo & { cantidad: number; bs: number; usd: number; costo: number; diferencia: number };
 export type Ventas = { lineas: number; anuladas: number; cantidad: number; bs: number; usd: number; costo: number; diferencia: number; grupos: GrupoVenta[]; articulos: Codigo[]; filas: FilaVenta[] };
+export type FilaCompra = Omit<Fila, "moneda"> & { articulo: string; respaldo: string | null; forma: "contado" | "credito"; unitario: number; costo: number };
+export type GrupoCompra = Codigo & { cantidad: number; bs: number };
+export type Compras = { lineas: number; anuladas: number; cantidad: number; bs: number; grupos: GrupoCompra[]; articulos: Codigo[]; filas: FilaCompra[] };
+export const FORMAS = { contado: "Contado", credito: "Por pagar" } as const;
 
 export type Filtros = { desde: string; hasta: string; codigo?: string; medio?: string; pagina: number };
 export type Entrada = ({ ok: true } & Filtros) | { ok: false; mensaje: string; desde: string; hasta: string; codigo?: string; medio?: string };

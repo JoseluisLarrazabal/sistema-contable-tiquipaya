@@ -4,7 +4,7 @@ import writeExcelFile from "write-excel-file/node";
 import { entregarExcel, respuestaTexto } from "./descarga";
 import { hoyIso } from "./fechas";
 import { leerFiltros, MAX_LINEAS_EXCEL, TIPOS, type Filtros, type Movimientos, type Tipo } from "./informes";
-import { hojaMovimientos, hojaVentas, type Hoja } from "./informes-hojas";
+import { hojaCompras, hojaMovimientos, hojaVentas, type Hoja } from "./informes-hojas";
 import { LECTURA } from "./menu";
 import { obtenerContexto } from "./sesion";
 import { crearCliente } from "./supabase/server";
@@ -36,3 +36,7 @@ export const excelMovimientos = (request: NextRequest, tipo: Tipo) =>
 export const excelVentas = (request: NextRequest) =>
   descargar(request, "articulo", "ventas-materiales", "informe_ventas_materiales",
     (f) => ({ p_desde: f.desde, p_hasta: f.hasta, p_articulo: f.codigo ?? null }), hojaVentas);
+
+export const excelCompras = (request: NextRequest) =>
+  descargar(request, "articulo", "compras-materiales", "informe_compras_materiales",
+    (f) => ({ p_desde: f.desde, p_hasta: f.hasta, p_articulo: f.codigo ?? null }), hojaCompras);

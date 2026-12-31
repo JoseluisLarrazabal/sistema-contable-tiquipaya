@@ -922,6 +922,7 @@ h3.arq-cap { padding-inline: 0; }
 .rep-tbl .mono { white-space: nowrap; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .rep-tbl td.cut { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rep-mov td.cut { max-width: 150px; }
+.rep-tbl td.rep-partir { overflow-wrap: anywhere; min-width: 11ch; width: 22%; } /* texto libre: ni saca la tabla de la hoja ni se queda en una columna angosta */
 .rep-tbl td.vacio { color: var(--color-ink-mute); padding: 12px 8px; }
 .rep-tbl tr.void td { color: var(--color-ink-mute); }
 .rep-tbl tr.void td.num { text-decoration: line-through; }
@@ -1264,6 +1265,8 @@ h3.arq-cap { padding-inline: 0; }
 .plan-tbl .lib-rama, .plan-tbl .lib-suelta { min-height: 26px; }
 .lib-marco .rep-tbl tr.plan-panel > td { padding: 10px; background: var(--color-page); }
 .plan-panel :is(.acc, .plan-personas) { max-width: 720px; }
+.plan-panel .plan-cerrar { display: flex; margin-bottom: 8px; }
+.plan-panel .acc + .plan-cerrar { margin: 8px 0 0; }
 .plan-personas .lib-paginas { margin-top: 8px; }
 .plan-panel .cfg-txt .num { text-align: left; }
 .lib-plegar ~ .rep-acciones { margin-left: auto; }

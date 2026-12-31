@@ -12,7 +12,7 @@ create or replace function app.hoy(p_org uuid) returns date language sql stable 
 -- Los roles son los de su app.exigir_rol.
 create temp table catalogo (tipo text not null, roles text not null, fns text not null);
 insert into catalogo values
-  ('consulta', 'ADM CON VEN FIS', 'informe_movimientos informe_ventas_materiales'),
+  ('consulta', 'ADM CON VEN FIS', 'informe_compras_materiales informe_movimientos informe_ventas_materiales'),
   ('consulta', 'ADM CON VEN FIS', 'reporte_nivelaciones'),
   ('consulta', 'ADM CON VEN FIS', 'arqueos_periodo'),
   ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
