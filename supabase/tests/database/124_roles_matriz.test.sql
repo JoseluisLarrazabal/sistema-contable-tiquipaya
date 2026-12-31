@@ -103,6 +103,7 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
   ('cambio', 'ADM CON', 'fijar_requisito_concepto entregar_canaston anular_entrega_canaston marcar_requisito_previo anular_requisito_previo'),
   ('cambio', 'ADM CON', 'crear_concepto_rapido'),
+  ('cambio', 'CON', 'crear_concepto_con_precio'),
   ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
   ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),

@@ -58,6 +58,9 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
               </select>
               <ErrorCampo name="serie" />
             </div>
+            {!c && rol === "CON" ? (
+              <Campo id="precio" name="precio" className="input num" inputMode="decimal" etiqueta="Monto fijo (Bs, opcional)" ayuda="Con monto, se cobra siempre ese precio desde hoy. Vacío: el importe lo escribe quien cobra." />
+            ) : (
             <div className="field">
               <label htmlFor="cobro">Cómo se cobra</label>
               <select id="cobro" name="cobro" className="input" defaultValue={c?.importe_libre ? "libre" : "precio"}>
@@ -66,6 +69,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
               </select>
               <ErrorCampo name="cobro" />
             </div>
+            )}
             {c ? (
               <div className="field"><span className="etq-campo">Fondo habitual</span><input type="hidden" name="fondo" value={c.fondo ?? ""} />
                 <p className="cfg-codigo"><b>{c.fondo ?? "Ninguno"}</b></p><span className="hint">{c.uso === "activo_compra" ? "La compra de activos no lleva fondo." : <>Se cambia en <Link href="/configuracion/fondos/distribucion">Distribución por fondo</Link>.</>}</span></div>

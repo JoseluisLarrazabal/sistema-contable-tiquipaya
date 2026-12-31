@@ -586,7 +586,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
               </>
             )}
           </aside>
-          <ConceptoOtro tipo="ingreso" abierto={otro} cuentas={cuentas} fondos={fondos} alCerrar={() => setOtro(false)} alCrear={(c, x) => void creado(c, x)} />
+          <ConceptoOtro tipo="ingreso" conMonto={rol === "CON"} abierto={otro} cuentas={cuentas} fondos={fondos} alCerrar={() => setOtro(false)} alCrear={(c, x) => void creado(c, x)} />
         </>
       )}
 
