@@ -53,7 +53,7 @@ Al desplegar: con la web anterior publicada, Fiscalización ve el menú «Bitác
 
 ### Límites, sin construir
 
-- **Por decidir (CTO):** anular solo la hoja, o solo las semanas atrasadas, deja vivo su ahorro (regla anterior a este cambio; el ahorro nivelado sigue igual).
+- **Se queda así (CTO, 31-dic):** anular solo la hoja, o solo las semanas atrasadas, deja vivo su ahorro, porque la plata sigue en caja (regla anterior a este cambio; el ahorro nivelado sigue igual).
 - El ahorro suelto tampoco entra por el talonario: solo con su hoja en «Hojas y frecuencias».
 - `app.ahorro_nivelado` debe entrar en la limpieza de datos de prueba antes de arrancar.
 - Un concepto «hoja» con una serie distinta de HR solo se logra por la API; la impresión trata como hoja la serie HR.
