@@ -25,6 +25,7 @@ begin
   select user_id into strict v_adm from app.usuario_rol where org_id = v_org and rol = 'ADM' and activo; -- strict: exige una sola persona
   perform app.fijar_contexto_auditoria(v_motivo, v_adm);
 
+  perform app.bloquear_cierre(v_org); -- espera a que termine un cobro en curso, sin interbloqueo
   create temp table protecciones on commit drop as
     select c.relname, g.tgname, g.tgenabled from pg_trigger g join pg_class c on c.oid = g.tgrelid
     where c.relnamespace = 'app'::regnamespace and not g.tgisinternal
