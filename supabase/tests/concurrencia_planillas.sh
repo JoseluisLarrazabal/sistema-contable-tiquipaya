@@ -167,8 +167,8 @@ comprobar "(f) un asiento y una deuda" "1/1" "$(q -c "select (select count(*) fr
 # ---------------------------------------------------------------- (g) doble envío del alta de un trabajador nuevo
 ALTA="select public.registrar_trabajador_nuevo('Nuevo Inventado', '5550001', null, '2027-03-01', 'Portería', 3000);"
 dos k "$ALTA" "$ALTA"
-comprobar "(g) responden los dos" "ok ok" "$(res k)"
-grep -q '"existe"' "$OUT/k-2.out" && ok "(g) el segundo recibe que el C.I. ya existe" || fallo "(g) el segundo (respuesta: $(cat "$OUT/k-2.out"))"
+comprobar "(g) pasa uno" "ok fail" "$(res k)"
+contiene k-2 'ya está en Trabajadores' "(g) el otro recibe que ya está en Trabajadores"
 comprobar "(g) una persona y un trabajador" "1/1" "$(q -c "select count(distinct p.id) || '/' || count(t.id) from app.persona p left join app.trabajador t on t.org_id = p.org_id and t.persona_id = p.id where p.org_id = '$ORG' and p.documento = '5550001'")"
 
 grep -l 'deadlock' "$OUT"/*.err >/dev/null 2>&1 && fallo "hubo deadlock" || ok "sin deadlock"

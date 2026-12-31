@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { ACCION_TERMINADA } from "@/components/form-accion";
 
 // Formularios que arrancan cerrados y se vuelven a cerrar al guardar.
-export function Plegable({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+export function Plegable({ titulo, children }: { titulo: React.ReactNode; children: React.ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const d = ref.current!;

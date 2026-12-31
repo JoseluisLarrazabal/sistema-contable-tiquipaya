@@ -19,9 +19,9 @@ const crudo = (f: FormData, k: string) => {
   return typeof v === "string" ? v.trim() : "";
 };
 
-export function uuid(f: FormData, k: string, falta = "Falta un dato: recarga la página e intenta de nuevo."): string {
+export function uuid(f: FormData, k: string, falta = "Falta un dato: recarga la página e intenta de nuevo.", campo?: string): string {
   const v = crudo(f, k);
-  if (!UUID.test(v)) throw new Invalida(falta);
+  if (!UUID.test(v)) throw new Invalida(falta, campo);
   return v;
 }
 

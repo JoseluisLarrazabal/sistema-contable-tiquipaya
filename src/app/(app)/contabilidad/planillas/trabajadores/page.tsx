@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
-import { formatearFecha } from "@/lib/buscar";
+import { enmascarar, formatearFecha } from "@/lib/buscar";
 import { ESCRIBE } from "@/lib/menu";
 import { dinero } from "@/lib/reportes";
 import { exigirRol } from "@/lib/sesion";
@@ -41,7 +41,7 @@ async function Pantalla() {
         <details key={t.id} className="acc">
           <summary>{t.nombre}: {[t.cargo, t.haber !== null && `Bs ${dinero(t.haber)}`].filter(Boolean).join(", ")}{t.retiro && ` · retiro ${formatearFecha(t.retiro)}`}</summary>
           <dl className="cta-datos">
-            <dt>C.I.</dt><dd className="num">{t.documento ?? "—"}</dd>
+            <dt>C.I.</dt><dd className="num">{t.documento ? enmascarar(t.documento) : "—"}</dd>
             <dt>Teléfono</dt><dd className="num">{t.telefono ?? "—"}</dd>
             <dt>Fecha de ingreso</dt><dd className="num">{formatearFecha(t.ingreso)}</dd>
             {t.retiro && <><dt>Fecha de retiro</dt><dd className="num">{formatearFecha(t.retiro)}</dd></>}
@@ -55,16 +55,16 @@ async function Pantalla() {
               <tbody>{t.contratos.map((c) => <tr key={c.desde}><td>{formatearFecha(c.desde)}</td><td>{c.cargo ?? "—"}</td><td className="imp">{dinero(c.haber)}</td></tr>)}</tbody>
             </table>
           </div>
-          <Plegable key={JSON.stringify(t.contratos)} titulo="Cambiar cargo o haber">
+          <Plegable key={JSON.stringify(t.contratos)} titulo={<>Cambiar cargo o haber<span className="sr-only"> de {t.nombre}</span></>}>
             <p className="hint">Es para un aumento o un cambio de cargo.</p>
             <FormAccion accion={guardarContrato} boton="Guardar cargo y haber" aviso secundario>
               <input type="hidden" name="trabajador" value={t.id} />
               <Campo id={`desde-${t.id}`} name="desde" type="date" min={t.ingreso} max={t.retiro ?? undefined} etiqueta="Desde" required ayuda="Lo anterior se conserva. Con la misma fecha de un renglón, lo corrige." />
-              <Campo id={`cargo-${t.id}`} name="cargo" etiqueta="Cargo" maxLength={80} defaultValue={t.cargo ?? ""} />
-              <Campo id={`haber-${t.id}`} name="haber" className="input num" inputMode="decimal" etiqueta="Haber básico del mes (Bs)" required defaultValue={t.haber === null ? "" : dinero(t.haber)} />
+              <Campo id={`cargo-${t.id}`} name="cargo" etiqueta="Cargo (opcional)" maxLength={80} defaultValue={t.contratos[0]?.cargo ?? ""} />
+              <Campo id={`haber-${t.id}`} name="haber" className="input num" inputMode="decimal" etiqueta="Haber básico del mes (Bs)" required defaultValue={t.contratos[0] ? dinero(t.contratos[0].haber) : ""} />
             </FormAccion>
           </Plegable>
-          <Plegable key={`${t.ingreso}|${t.retiro}`} titulo="Corregir ingreso o poner retiro">
+          <Plegable key={`${t.ingreso}|${t.retiro}`} titulo={<>Corregir ingreso o poner retiro<span className="sr-only"> de {t.nombre}</span></>}>
             <FormAccion accion={guardarFechas} boton="Guardar fechas" aviso secundario>
               <input type="hidden" name="trabajador" value={t.id} />
               <Campo id={`ing-${t.id}`} name="ingreso" type="date" etiqueta="Fecha de ingreso" defaultValue={t.ingreso} />
