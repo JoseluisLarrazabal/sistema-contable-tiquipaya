@@ -37,7 +37,7 @@ La segunda lista del documento (barcos, aviones, agricultura, ganado, petróleo)
 - La migración llena solo lo vacío; no cambia una vida ya escrita.
 - El sistema ya calcula por meses sobre el saldo pendiente, sin redondear la tasa mensual, como pide el documento.
 - El ejemplo del documento (cuota anual de Bs 1.500 a 4 años) coincide con el cálculo: Bs 125 al mes.
-- **Falta el fondo** que paga el gasto de cada categoría: sin él la depreciación no se registra. Lo define la contadora.
+- El fondo que paga el gasto de cada categoría se puso el 31-dic (#226, elección delegada por el CTO). Sin fondo la depreciación no se registra; la contadora puede cambiarlo.
 - La tasa fiscal puede no ser la vida contable (NIC 16): la contadora puede cambiarla en «Configuración», «Activos fijos».
 
 ## Al crear una cuenta de bien en el plan (CEO, 28-dic)
