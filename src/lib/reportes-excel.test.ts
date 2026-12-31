@@ -113,3 +113,17 @@ test("REP-04 con bancos: efectivo y bancos en tablas aparte, y lo depositado fue
   assert.deepEqual(filas[i + 2], ["Total bancos", "Bs", 1000, 5, 3, 0, 100, 1102]);
   assert.deepEqual(filas.find((f) => f[0] === "ING" && f[1] === "Bs")!.slice(2), [0, 500, 100, 0, 400, 400]);
 });
+
+test("REP-04 con varias cajas: lo depositado y lo cambiado de moneda tienen su renglón", () => {
+  const de = (codigo: string, x: Partial<CajaReporte["cajas"][number]>) => ({ ...caja.cajas[0], codigo, nombre: codigo, moneda: "BOB" as const, anulaciones_previas: 0, ...x });
+  const h = hojaCaja("caja-ingresos", { ...caja, movimientos: [], cajas: [
+    de("ING", { egresos: 100, entregas_hechas: 100, entregas: [{ caja: "BN", recibidas: 0, hechas: 100 }] }),
+    de("DOS", { ingresos: 70, entregas_recibidas: 70, entregas: [{ caja: "USD", recibidas: 70, hechas: 0 }] }),
+    de("USD", { moneda: "USD", egresos: 10, entregas_hechas: 10, entregas: [{ caja: "DOS", recibidas: 0, hechas: 10 }] }),
+    de("BN", { banco: true, ingresos: 100, entregas_recibidas: 100, entregas: [{ caja: "ING", recibidas: 100, hechas: 0 }] })] });
+  const filas = h.filas.map((f) => f.map((x) => (x as { value: unknown }).value));
+  const fila = (etq: string) => filas.find((f) => f[0] === etq);
+  const dep = fila("De los egresos, depositado en bancos")!;
+  assert.deepEqual([dep[1], dep[4]], ["Bs", 100]);
+  assert.equal(fila("Recibido de otra caja, fuera del total")![3], 70);
+});

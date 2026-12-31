@@ -20,12 +20,16 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
   const [ocupado, setOcupado] = useState(false); // cobro en vuelo o por confirmar: no se puede cambiar de vehículo
   // Lo escribe Cobro al cambiar de fase y NO se limpia al ocultarse la pantalla (Activity): con un cobro por confirmar, la llegada desde otra pantalla no lo pisa.
   const ocupadoRef = useRef(false);
-  const alOcupado = useCallback((o: boolean) => { ocupadoRef.current = o; setOcupado(o); }, []);
+  const [porConfirmar, setPorConfirmar] = useState<{ de: string; a: Fila } | null>(null); // cambiar de vehículo borraría lo escrito
+  const alOcupado = useCallback((o: boolean) => {
+    ocupadoRef.current = o;
+    setOcupado(o);
+    if (o) setPorConfirmar(null); // ya se está cobrando lo escrito
+  }, []);
   // Lo escrito y sin registrar: pasar a otro vehículo del titular lo borra, y se pregunta antes.
   const escritoRef = useRef(false);
   const alEscrito = useCallback((e: boolean) => { escritoRef.current = e; }, []);
   const [suyos, setSuyos] = useState<Suyos | null>(null); // los vehículos del titular: llegan con los datos del cobro
-  const [porConfirmar, setPorConfirmar] = useState<{ de: string; a: Fila } | null>(null);
   const [llegada, setLlegada] = useState<string | null>(null); // por qué la llegada desde la lista no cambió el vehículo
   const manual = useRef(0); // cuenta lo que hace la cajera: toda búsqueda automática en curso queda cancelada
   const auto = useRef(false); // la elección en curso es la automática, no una de la cajera

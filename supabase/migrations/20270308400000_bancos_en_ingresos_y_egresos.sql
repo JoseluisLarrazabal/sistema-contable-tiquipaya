@@ -11,7 +11,9 @@ begin
       or p_tipo = ''ingresos_bancos'' and c.tipo = ''banco'' and c.uso = ''general'')),'),
     ('''tipo'', p_tipo,', '''tipo'', replace(p_tipo, ''_bancos'', ''''),'),
     ('''nombre'', k.nombre, ''moneda'', k.moneda,', '''nombre'', k.nombre, ''moneda'', k.moneda, ''banco'', k.tipo = ''banco'','),
-    ('order by k.moneda, k.codigo)', 'order by k.tipo = ''banco'', k.moneda, k.codigo)')
+    ('order by k.moneda, k.codigo)', 'order by k.tipo = ''banco'', k.moneda, k.codigo)'),
+    -- Cambiar de moneda (dólares de la caja al banco en bolivianos) también es traspaso: cada lado en la suya, no es ingreso ni gasto.
+    ('z.moneda = k.moneda and z.id', 'z.id')
   ) as t(antes, despues) loop
     if position(r.antes in v) = 0 then
       raise exception 'reporte_caja cambió: revisar «%»', r.antes;

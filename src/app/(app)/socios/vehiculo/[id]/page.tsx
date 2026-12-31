@@ -5,7 +5,7 @@ import { exigirRol } from "@/lib/sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { sumarDias } from "@/lib/reportes";
-import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
+import { CATEGORIA_DE_MODALIDAD, ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
 import { autorizarCompra, cambiarCategoria, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, deshacerBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
@@ -185,7 +185,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   <Motivo id="cp-motivo" />
                 </FormAccion>
               </details>
-              {porHojas && (
+              {/* Fuera de hoja de ruta la pone el sistema: solo se pide si quedó con otra (faltaba la de su modalidad). */}
+              {(porHojas || lineas.find((l) => l.id === v.linea_id)?.codigo !== CATEGORIA_DE_MODALIDAD[v.modalidad as keyof typeof CATEGORIA_DE_MODALIDAD]) && (
                 <details className="acc" name="acciones">
                   <summary>Cambiar de categoría</summary>
                   <p className="hint">La afiliación del titular se cambia aparte, en su ficha.</p>

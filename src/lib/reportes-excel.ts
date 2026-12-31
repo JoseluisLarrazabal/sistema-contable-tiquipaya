@@ -5,7 +5,7 @@ import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { ETIQUETA_ESTADO, moneda as simbolo } from "./arqueo.ts";
-import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, textoFiltro, textoSemanas, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
+import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, conElBanco, textoFiltro, textoSemanas, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -94,6 +94,19 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte,
     if (de.length < 2) continue;
     const t = sumarCajas(de)!;
     filas.push([texto("Total (sin las entregas entre cajas)", true), texto(m === "USD" ? "$us" : "Bs"), ...[t.saldo_inicial, t.ingresos, t.egresos, t.anulaciones_previas, t.neto, t.saldo_final].map((v) => num(v, FORMATO_BS, true))]);
+    // Cambiar de moneda entre cajas: lo que entra no sale en la misma moneda y el total de arriba no cuadra sin esto.
+    if (Number(t.entregas_recibidas) !== Number(t.entregas_hechas))
+    {
+      filas.push([texto("Recibido de otra caja, fuera del total"), texto(m === "USD" ? "$us" : "Bs"), texto(""), num(t.entregas_recibidas)]);
+      filas.push([texto("Entregado a otra caja, fuera del total"), texto(m === "USD" ? "$us" : "Bs"), texto(""), texto(""), num(t.entregas_hechas)]);
+    }
+  }
+  // Con varias cajas, lo llevado al banco queda dentro de ingresos y egresos: se dice cuánto.
+  for (const m of ["BOB", "USD"] as const) {
+    if (deCaja.filter((c) => c.moneda === m).length < 2) continue;
+    const { retirado, depositado } = conElBanco(d, m);
+    if (retirado !== 0) filas.push([texto("De los ingresos, retirado de bancos"), texto(m === "USD" ? "$us" : "Bs"), texto(""), num(retirado)]);
+    if (depositado !== 0) filas.push([texto("De los egresos, depositado en bancos"), texto(m === "USD" ? "$us" : "Bs"), texto(""), texto(""), num(depositado)]);
   }
   if (bancos.length) {
     filas.push([], ["Banco", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Traspasos", "Saldo final"].map((h) => ({ ...texto(h, true), wrap: true })));

@@ -465,8 +465,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
   }
 
   function descartar() {
-    cambioDeCobro();
-    tocado.current = false;
+    cambioDeCobro(); // las semanas, el ahorro y la caja siguen puestos: al cambiar de vehículo se pregunta
     setEnviado(null);
     setEfectivoTxt(""); // el efectivo puesto era del cobro descartado
     setPrecioEscrito(null);

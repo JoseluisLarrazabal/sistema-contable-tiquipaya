@@ -1,6 +1,6 @@
 -- CEO y CTO, 31-dic: la búsqueda y el cobro dicen si el vehículo es doble herramienta, y el cobro trae los vehículos de su titular.
 begin;
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, email) select ('a0000000-0000-0000-0000-00000000000' || k)::uuid, k || '@test.local' from unnest(array['a', 'b', 'c', 'd', 'e', 'f']) k;
 insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
@@ -21,6 +21,9 @@ select public.afiliar(v, (select v from ids where k = 'lin'), date '2025-01-01')
 insert into ids select k, public.registrar_vehiculo(c, 'hoja_ruta', (select v from ids where k = 'lin'), p, (select v from ids where k = t), date '2025-06-01', p_es_doble => e)
 from (values ('tit', 'V1', '1001ABC', 'dos', false), ('doble', 'V2', '1002ABC', 'dos', true), ('solo', 'V3', '1003ABC', 'sola', false), ('huerfano', 'V4', '1004ABC', 'sintit', true)) v (k, c, p, t, e);
 
+select public.registrar_vehiculo('V5', 'radio_movil', (select v from ids where k = 'lin'), '1005ABC',
+  public.guardar_persona(null, 'S-004', 'Elena Ficticia', '1000004', 'natural'), date '2025-06-01', p_es_doble => true, p_nro_movil => '7');
+
 create function pg_temp.v(p text) returns uuid language sql as $$ select v from ids where k = p $$;
 create function pg_temp.suyos(p text) returns text language sql as $$
   select coalesce(string_agg((s ->> 'vehiculo_codigo') || ':' || (s ->> 'es_doble') || ':' || (s ->> 'placa_actual'), ' ' order by n), '')
@@ -39,6 +42,7 @@ select is(pg_temp.suyos('solo'), 'V3:false:1003ABC', 'una persona con un solo ve
 select is(pg_temp.suyos('huerfano'), 'V4:true:1004ABC', 'doble sin vehículo titular: se muestra tal cual');
 select results_eq($$select vehiculo_codigo, es_doble from public.buscar_socios('Rosa Ficticia') order by 1$$, $$values ('V1', false), ('V2', true)$$, 'la búsqueda por nombre lo dice');
 select results_eq($$select es_doble from public.buscar_socios('1002ABC')$$, $$values (true)$$, 'y por placa');
+select results_eq($$select es_doble from public.buscar_socios('7')$$, $$values (true)$$, 'y por número de móvil');
 select pg_temp.como('e');
 select results_eq($$select es_doble from public.buscar_socios('1002ABC')$$, $$values (null::boolean)$$, 'SEC busca pero no recibe el dato: no cobra ni ve fichas');
 select matches(pg_temp.err($$select public.cobro_vehiculo(pg_temp.v('tit'))$$), '^42501', 'ni el cobro');

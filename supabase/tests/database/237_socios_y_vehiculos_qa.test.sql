@@ -1,7 +1,7 @@
 -- QA del 28-dic, «Socios y vehículos»: la baja no borra la placa, dar de baja a un socio, modelo y año, cambio de categoría y la categoría
 -- de un recibo ya emitido. Hoy, en la prueba: 10-jun-2027.
 begin;
-select plan(40);
+select plan(43);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-10' $$;
 
@@ -158,6 +158,18 @@ select is((select concat_ws(' ', placa_actual, placa_coincidente, placa_historic
   '2002BBB 1002AAA true', 'por una placa vieja sí lo dice');
 select ok(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), f || ': solo authenticated')
 from unnest(array['public.dar_baja_socio(uuid, date, text)', 'public.cambiar_categoria(uuid, uuid, date, text)']) f;
+
+-- ============================================================ cambiar de modalidad pone la categoría (CEO, 31-dic)
+select pg_temp.como('a');
+insert into ids select 'm', public.registrar_vehiculo('M', 'hoja_ruta', pg_temp.v('l120'), '1009AAA', pg_temp.v('beto'), '2026-01-01');
+select public.guardar_vehiculo(pg_temp.v('m'), null, null, 'camioneta');
+select is((select linea_id from public.v_vehiculos where id = pg_temp.v('m')), pg_temp.v('l120'), 'sin la categoría de la modalidad queda la que tenía');
+insert into ids select 'radio', public.guardar_linea('RADIOMOVIL', 'Radiomóviles');
+select public.guardar_vehiculo(pg_temp.v('m'), null, null, 'radio_movil');
+select public.guardar_vehiculo(pg_temp.v('m'), null, null, 'radio_movil');
+select is((select linea_id from public.v_vehiculos where id = pg_temp.v('m')), pg_temp.v('radio'), 'al cambiar de modalidad el sistema pone su categoría');
+select results_eq($$select anterior_nombre, motivo from public.v_categorias_vehiculo where vehiculo_id = pg_temp.v('m')$$,
+  $$values ('Línea 120'::text, 'Cambio de modalidad'::text)$$, 'queda en el historial, una sola vez');
 
 select * from finish();
 rollback;
