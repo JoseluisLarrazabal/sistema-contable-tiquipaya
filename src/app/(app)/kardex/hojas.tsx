@@ -39,18 +39,22 @@ const EncCobrado = ({ precio = "Precio Bs" }: { precio?: string }) => (
   <><th scope="col">Recibo</th><th scope="col">Cobrado el</th><th scope="col">Usuario</th><th scope="col" className="num">{precio}</th></>
 );
 
-// «Sin pagar / Condonada» de una semana de hoja de ruta. «Pagada» sale solo de un recibo: no se elige.
+// «Sin pagar» o «Por venir» / «Condonada» de una semana de hoja de ruta. «Pagada» sale solo de un recibo: no se elige.
 function Selector({ k, s }: { k: Kardex; s: Semana }) {
   const esta = s.estado === "condonada";
-  const otra = esta ? "Sin pagar" : "Condonada";
-  const actual = <span className="kdx-op" aria-current="true">{esta ? "Condonada" : "Sin pagar"}</span>;
+  const futura = s.lunes > k.hoy; // sin condonación, una semana que no empezó no se debe todavía
+  const libre = futura ? "Por venir" : "Sin pagar";
+  const otra = esta ? libre : "Condonada";
+  const actual = <span className="kdx-op" aria-current="true">{esta ? "Condonada" : libre}</span>;
   const cambiar = (
     <BotonDialogo key={otra} clase="kdx-op" etiqueta={otra} rotulo={`Marcar la semana ${s.semana} como ${otra}`}
-      titulo={esta ? `Volver la semana ${s.semana} a «Sin pagar»` : `Condonar la semana ${s.semana}`} confirmar={esta ? "Volver a «Sin pagar»" : "Condonar la semana"} accion={marcarCondonada}>
+      titulo={esta ? `Volver la semana ${s.semana} a «${libre}»` : `Condonar la semana ${s.semana}`} confirmar={esta ? `Volver a «${libre}»` : "Condonar la semana"} accion={marcarCondonada}>
       <input type="hidden" name="vehiculo" value={k.vehiculo.id} /><input type="hidden" name="gestion" value={k.gestion} />
-      <input type="hidden" name="semana" value={s.semana} /><input type="hidden" name="condonada" value={esta ? "no" : "si"} />
+      <input type="hidden" name="semana" value={s.semana} /><input type="hidden" name="condonada" value={esta ? "no" : "si"} /><input type="hidden" name="libre" value={libre} />
       <p className="frm-todo">Semana <b>{s.semana}</b> de {k.gestion} (lunes {formatearFecha(s.lunes)}), vehículo <b>{placa(k.vehiculo.placa)}</b>.</p>
-      <p className="hint frm-todo">{esta ? "Vuelve a deberse y se puede cobrar." : "Deja de deberse, no pasa por caja y no cuenta para el Canastón."}</p>
+      <p className="hint frm-todo">{esta ? (futura ? "Se podrá vender y se deberá cuando llegue." : "Vuelve a deberse y se puede cobrar.")
+        : futura ? "No se cobrará, ni por adelantado. Cuenta para el mínimo cuando llegue su semana; no pasa por caja ni cuenta para el Canastón."
+        : "Deja de deberse, no pasa por caja y no cuenta para el Canastón."}</p>
       <Texto id={`cnd-${s.semana}`} name="motivo" etiqueta="Motivo" requerido />
     </BotonDialogo>
   );
@@ -66,6 +70,8 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
   const r = k.resumen;
   const derecho = k.semanas.filter((s) => s.estado === "derecho" || s.estado === "derecho_debe").length;
   const perdonadas = gruposCondonados(k.semanas);
+  const porLlegar = k.semanas.filter((s) => s.estado === "condonada" && s.lunes > k.hoy).length; // el mínimo las suma recién cuando llegan
+  const empezada = k.semanas.some((s) => s.lunes <= k.hoy); // de una gestión que no empezó no se condona
   const anuladas = [
     ...k.nivelaciones.filter((x) => x.anulada).map((x) => ({ de: `la nivelación de ${x.cantidad} ${u}`, x })),
     ...k.semanas.flatMap((s) => s.anuladas.map((x) => ({ de: `la semana ${s.semana}`, x }))),
@@ -82,7 +88,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
           <p className="kdx-resumen">
             <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · {!!r.regularizadas && <><b>{r.regularizadas}</b> nivelada{r.regularizadas === 1 ? "" : "s"} · </>}<b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
             {!!r.cubiertas && <> · <b>{r.cubiertas}</b> que no se deben (del sistema anterior, niveladas o sobre el mínimo)</>}
-            {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}</>}
+            {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}{porLlegar > 0 && ` (${porLlegar} aún no ${porLlegar === 1 ? "llega" : "llegan"})`}</>}
             {derecho > 0 && <> · <b>{derecho}</b> con derecho al trabajo</>}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
@@ -134,7 +140,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
                   <th scope="row" className="num">{s.semana}</th>
                   <td className="mono">{formatearFecha(s.lunes)}</td>
                   <td className="kdx-estado">
-                    {condona && hoja && (s.estado === "sin_comprar" || s.estado === "condonada")
+                    {condona && hoja && (s.estado === "sin_comprar" || s.estado === "condonada" || (s.estado === "por_venir" && empezada))
                       ? <><Selector k={k} s={s} /><span className="kdx-papel">{estadoSemana(s.estado, k.cobra)}</span></>
                       : estadoSemana(s.estado, k.cobra)}
                   </td>

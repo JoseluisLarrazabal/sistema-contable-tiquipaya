@@ -1,5 +1,5 @@
 begin;
-select plan(260);
+select plan(263);
 
 -- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
 create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
@@ -579,6 +579,12 @@ select is((select string_agg((m ->> 'clase') || ':' || coalesce(m ->> 'serie', '
 select is((select count(*)::int from jsonb_array_elements(public.lista_obligaciones('{"estado":"anulada"}') -> 'filas')), 4, 'la lista filtra por estado');
 select is((select count(*)::int from jsonb_array_elements(public.lista_obligaciones(jsonb_build_object('persona_id', pg_temp.p('prov'))) -> 'filas')), 3, 'y por persona');
 select is((select count(*)::int from jsonb_array_elements(public.lista_obligaciones('{"tipo":"pagar"}') -> 'filas') f where f ->> 'tipo' <> 'pagar'), 0, 'y por tipo');
+-- Planes de pago (30-dic): solo por cobrar y en más de una cuota, con cuántas van pagadas.
+select is((select (f ->> 'cuotas_pagadas') || ' de ' || (f ->> 'cuotas') || ' · ' || (f ->> 'vence') from jsonb_array_elements(public.lista_obligaciones('{"planes":true}') -> 'filas') f
+  where (f ->> 'id')::uuid = pg_temp.oid('cu')), '2 de 3 · ' || (pg_temp.hoy() + 10)::text, 'el plan dice cuántas cuotas van y la próxima fecha');
+select is((select count(*)::int from jsonb_array_elements(public.lista_obligaciones('{"planes":true}') -> 'filas') f where f ->> 'tipo' <> 'cobrar' or (f ->> 'cuotas')::int < 2), 0,
+  'solo por cobrar y en varias cuotas');
+select ok(jsonb_array_length(public.lista_obligaciones('{"planes":true}') -> 'filas') < jsonb_array_length(public.lista_obligaciones('{"tipo":"cobrar"}') -> 'filas'), 'las de una sola cuota no salen');
 select is((select (t ->> 'saldo_bs')::numeric from jsonb_array_elements(public.lista_obligaciones('{}') -> 'totales') t where t ->> 'tipo' = 'cobrar' and t ->> 'moneda' = 'BOB'),
   pg_temp.mayor('14') + pg_temp.mayor('16'), 'el total por cobrar en Bs es el del mayor');
 select is((select count(*)::int from jsonb_array_elements(public.lista_obligaciones('{}') -> 'totales')), 4, 'los totales van por tipo y moneda, sin mezclar');

@@ -6,8 +6,8 @@ import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
 import type { RespuestaDoc } from "../cuentas/acciones";
 
-// Envío de un depósito o una devolución. No es un Server Action: solo lo llaman las acciones, con los datos ya validados.
-// Un recibo de ahorro (depósito o devolución) como lo usa el formulario con clave.
+// Envío de una devolución. No es un Server Action: solo lo llaman las acciones, con los datos ya validados.
+// Un recibo de ahorro como lo usa el formulario con clave.
 export type Recibo = { operacion_id: string; serie: string; numero: number; importe: number; moneda: "BOB" | "USD"; anulado: boolean };
 export type DeLaBase = Omit<Recibo, "importe"> & { total: number };
 export const recibo = ({ total, ...a }: DeLaBase): Recibo => ({ ...a, importe: Number(total) });

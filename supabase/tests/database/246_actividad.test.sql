@@ -2,7 +2,7 @@
 -- aquí se prueba cada fuente, cada filtro, los roles, otra organización, el día de Bolivia, la paginación con la misma hora, que lo oculto no salga
 -- ni por la búsqueda ni por el resumen, y que los totales sean los de «Cajas y arqueo».
 begin;
-select plan(122);
+select plan(115);
 
 -- ============================================================ fixture
 create temp table quien (rol text primary key, id uuid);
@@ -126,8 +126,8 @@ grant execute on all functions in schema pg_temp to authenticated;
 create function pg_temp.con_rol(p_rol text, p_sql text) returns text language plpgsql as $$
 begin perform pg_temp.como(p_rol); return pg_temp.err(p_sql); end $$;
 select matches(pg_temp.con_rol(r, q), '^42501: ', r || ' no consulta: ' || q)
-from unnest(array['AUX', 'SEC', 'nadie']) r cross join unnest(array['select public.actividad()', 'select public.actividad_resumen()', 'select public.actividad_opciones()']) q;
-select is(pg_temp.con_rol(r, 'select public.actividad(), public.actividad_resumen(), public.actividad_opciones()'), 'ok', r || ' consulta') from unnest(array['ADM', 'CON', 'VEN', 'FIS']) r;
+from unnest(array['AUX', 'SEC', 'FIS', 'nadie']) r cross join unnest(array['select public.actividad()', 'select public.actividad_resumen()', 'select public.actividad_opciones()']) q;
+select is(pg_temp.con_rol(r, 'select public.actividad(), public.actividad_resumen(), public.actividad_opciones()'), 'ok', r || ' consulta') from unnest(array['ADM', 'CON', 'VEN']) r;
 
 -- ============================================================ otra organización
 select pg_temp.como('ADM-B');
@@ -191,19 +191,15 @@ select matches(pg_temp.err($$select public.actividad_resumen(p_texto => repeat('
 -- ============================================================ lo oculto no se delata
 select is_empty($$select t from unnest(array['SecretoHuella', 'SecretoClave', 'SecretoAnidado']) t where pg_temp.n(p_texto => t) <> 0$$, 'ni ADM busca en lo que no se muestra');
 select is((select sum(pg_temp.n(p_texto => t))::int from unnest(array['SecretoRol', 'SecretoPlanilla', '1972-04-05']) t), 3, 'ADM sí encuentra roles, planillas y la fecha de nacimiento');
-select pg_temp.como('FIS');
+select pg_temp.como('VEN');
 select is_empty($$select t from unnest(array['SecretoRol', 'SecretoPlanilla', '1972-04-05', '1971-02-03']) t
   where pg_temp.n(p_texto => t) <> 0 or (public.actividad_resumen(p_texto => t) ->> 'total')::int <> 0 or (public.actividad(p_texto => t, p_limite => 1) ->> 'hay_mas')::boolean$$,
-  'FIS no los delata: ni filas, ni cuenta, ni «hay más»');
+  'VEN no los delata: ni filas, ni cuenta, ni «hay más»');
 select is((select f -> 'cambios' from pg_temp.filas('m:Socios y vehículos') f where f ->> 'accion' = 'Modificó' and f ->> 'objeto' = 'Persona' limit 1), '[]'::jsonb,
   'y la fecha de nacimiento sigue sin mostrarse');
-select is(public.actividad_opciones() -> 'oculto', '["cambios de trabajadores y planillas", "datos personales de los usuarios", "fechas de nacimiento"]'::jsonb,
-  'FIS sabe qué se le oculta');
--- El rol actual de cada persona: VEN no lo ve en ninguna consulta; FIS sí desde AUD-03.
+-- El rol actual de cada persona: VEN no lo ve en ninguna consulta.
 create function pg_temp.roles() returns text language sql as $$
   select string_agg(coalesce(p ->> 'rol', '-'), ',' order by p ->> 'correo') from jsonb_array_elements(public.actividad_opciones() -> 'personas') p $$;
-select is(pg_temp.roles(), 'ADM,CON', 'FIS: con su rol');
-select pg_temp.como('VEN');
 select is(pg_temp.roles(), '-,-', 'VEN: sin rol');
 select is(public.actividad_opciones() -> 'oculto', '["cambios de usuarios y roles", "cambios de trabajadores y planillas", "fechas de nacimiento", "impresiones de recibos"]'::jsonb,
   'VEN sabe además que no ve las impresiones');
@@ -221,7 +217,7 @@ select is((select jsonb_agg(p ->> 'correo' order by p ->> 'correo') from jsonb_a
   '["adm@test.local", "con@test.local"]'::jsonb, 'las personas que hicieron algo');
 select is(public.actividad_opciones() ->> 'primera', '2024-03-09', 'la fecha del primer registro, en hora de Bolivia');
 
--- ============================================================ AUD-03: FIS ve los cambios de usuarios y roles; CON y VEN, no
+-- ============================================================ cambios de usuarios y roles: solo ADM; Fiscalización ya no entra a la bitácora (CTO, 30-dic)
 reset role;
 insert into app.audit_log (org_id, tabla, registro_id, accion, actor, rol, antes, despues, created_at)
 select 'aaaaaaaa-0000-0000-0000-000000000001', 'usuario_rol', 'u1', 'UPDATE', (select id from quien where rol = 'ADM'), 'ADM',
@@ -236,20 +232,10 @@ create function pg_temp.mayo(p_tipo text default null, p_texto text default null
 grant execute on function pg_temp.mayo(text, text, text) to authenticated;
 set local role authenticated;
 select pg_temp.como('FIS');
-select is(pg_temp.mayo(), '1|1', 'FIS la ve por la fecha');
-select is(pg_temp.mayo(p_usuario => 'ADM'), '1|1', 'por quien lo hizo');
-select is(pg_temp.mayo('m:Sindicato y usuarios'), '1|1', 'por el módulo');
-select is(pg_temp.mayo(p_texto => 'AUX'), '1|1', 'y por un valor que ve');
-select is((select string_agg(c ->> 'campo' || '=' || coalesce(c ->> 'despues', ''), '; ' order by c ->> 'campo')
-           from jsonb_array_elements(public.actividad('2024-05-05', '2024-05-05') -> 'filas' -> 0 -> 'cambios') c),
-  'Activo=No; Desactivado el=05/05/2024 08:00; Rol=Auxiliar de ventanilla', 'de la cuenta solo se ve rol, estado y fecha');
-select is(public.actividad('2024-05-05', '2024-05-05') -> 'filas' -> 0 ->> 'registro', 'sec@test.local', 'y de quién es, por su correo');
-select is_empty($$select t from unnest(array['5550002', '70555002', 'Nombreoculto', 'Apellidotres', 'Apellidocuatro', 'SecretoHuellaU', 'SecretoClaveU']) t
-  where pg_temp.mayo(p_texto => t) <> '0|0'$$, 'ni se buscan el carnet, el celular, los nombres, claves o huellas');
-select is_empty($$select 1 from public.v_bitacora where tabla = 'usuario_rol' and coalesce(antes, '{}') || coalesce(despues, '{}') ?| array['ci', 'celular', 'nombre', 'primer_apellido', 'segundo_apellido']$$,
-  'ni salen en crudo por v_bitacora');
-select ok((select count(*) from public.v_bitacora where tabla = 'usuario_rol') > 0, 'que FIS sí lee');
-select is((select count(*)::int from app.usuario_rol), 0, 'pero la tabla de usuarios sigue cerrada para FIS');
+select is((select count(*)::int from public.v_bitacora), 0, 'FIS no lee nada por v_bitacora');
+select is((select count(*)::int from app.audit_log), 0, 'ni la tabla, directo');
+select matches(pg_temp.err($$select public.bitacora()$$), '^42501: ', 'ni la consulta que usa la web publicada');
+select matches(pg_temp.err($$select public.bitacora_opciones()$$), '^42501: ', 'ni sus opciones');
 select pg_temp.como('CON');
 select is(pg_temp.mayo() || ' ' || pg_temp.mayo(p_texto => 'AUX') || ' ' || pg_temp.mayo('m:Sindicato y usuarios'), '0|0 0|0 0|0', 'CON no la ve, ni la cuenta');
 select pg_temp.como('VEN');
@@ -335,7 +321,7 @@ select results_eq($$select f ->> 'usuario', (f ->> 'importe')::numeric, f ->> 'p
 select is((select count(*)::int from pg_temp.filas('asientos', 'IN 901') f where f ->> 'que' = 'contabilizacion'), 1, 'se encuentra por el recibo');
 select is((select count(*)::int from pg_temp.filas('asientos', p_usuario => (select id from quien where rol = 'CON')) f where f ->> 'que' = 'contabilizacion'), 1, 'y por quien lo contabilizó');
 
--- ============================================================ impresiones: ADM, CON y FIS (CTO, 29-dic); VEN no
+-- ============================================================ impresiones: ADM y CON; VEN no
 reset role;
 insert into app.impresion (org_id, operacion_id, impreso_por) values ('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('con'), (select id from quien where rol = 'SEC'));
 set local role authenticated;
@@ -351,7 +337,7 @@ select pg_temp.como('VEN');
 select is(pg_temp.impresiones(), '0|0|0|0|false', 'VEN no, en ninguna de las tres');
 select is((public.actividad_resumen(pg_temp.hoy(), pg_temp.hoy()) ->> 'total')::int, pg_temp.n(), 'ni se cuentan en el total');
 select pg_temp.como('FIS');
-select is(pg_temp.impresiones(), '3|3|3|1|true', 'FIS también las ve');
+select matches(pg_temp.err($$select pg_temp.impresiones()$$), '^42501: ', 'FIS ya no las ve por aquí');
 select pg_temp.como('CON');
 
 -- ============================================================ el nombre de las cuentas en impresiones y cambios de datos: solo ADM; los demás, el correo
@@ -369,8 +355,6 @@ select pg_temp.como('ADM');
 select is(pg_temp.nombres(), 'cambio/Contadora Ficticia/Contadora Ficticia impresion/Contadora Ficticia', 'ADM ve el nombre');
 select pg_temp.como('CON');
 select is(pg_temp.nombres(), 'cambio/con@test.local/con@test.local impresion/con@test.local', 'CON, el correo');
-select pg_temp.como('FIS');
-select is(pg_temp.nombres(), 'cambio/con@test.local/con@test.local impresion/con@test.local', 'FIS, el correo');
 select pg_temp.como('VEN');
 select is(pg_temp.nombres(), 'cambio/con@test.local/con@test.local', 'VEN, el correo');
 select pg_temp.como('CON');

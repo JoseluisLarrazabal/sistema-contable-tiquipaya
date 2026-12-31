@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
   if (q.errores.length) return respuestaTexto(q.errores[0], 400);
 
   const supabase = await crearCliente();
+  if (q.persona) q.planes = undefined; // el estado de cuenta de una persona va completo, también con «Planes de pago» puesto
   const r = await supabase.rpc("lista_obligaciones", { p_filtros: filtrosRpc(q) });
   const lista = r.data as Lista;
   const vigentes = r.error || !q.persona ? [] : lista.filas.filter((f) => f.estado !== "anulada");
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
   const cuenta = q.cuenta ? ((await supabase.from("v_cuentas_deuda").select("nombre").eq("tipo", q.tipo).eq("cuenta_codigo", q.cuenta).maybeSingle()).data?.nombre ?? q.cuenta) : undefined;
   const hoja = q.persona
     ? hojaEstadoCuenta(lista, fichas, ctx.orgNombre, lista.filas[0].persona, q.tipo, hoy, q.estado, textoPeriodo(q), cuenta)
-    : hojaCuentas(lista, ctx.orgNombre, q.tipo, hoy, q.estado, textoPeriodo(q), cuenta);
+    : hojaCuentas(lista, ctx.orgNombre, q.tipo, hoy, q.estado, textoPeriodo(q), cuenta, q.planes);
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
-  return entregarExcel(await crearCliente(), buffer, `${q.persona ? "estado-de-cuenta" : "cuentas"}-${q.tipo}_${hoy}.xlsx`, q.persona ? lista.filas[0].persona : undefined);
+  return entregarExcel(await crearCliente(), buffer, `${q.persona ? "estado-de-cuenta" : q.planes ? "planes-de-pago" : "cuentas"}-${q.tipo}_${hoy}.xlsx`, q.persona ? lista.filas[0].persona : undefined);
 }

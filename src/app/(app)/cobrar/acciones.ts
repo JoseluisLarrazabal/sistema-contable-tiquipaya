@@ -27,6 +27,7 @@ export async function cobroDeVehiculo(vehiculo: string, papel?: Papel | null): P
 export type Recibo = {
   operacion_id: string; serie: string; numero: number; uso: "hoja" | "atrasadas" | "ahorro" | "nivelacion" | "frecuencia_semanal" | "frecuencia_anual" | "derecho_trabajo"; // atrasadas: semanas pasadas de hoja de ruta, sin hoja
   gestion: number | null; semana: number | null; cantidad: number; importe: number; anulado: boolean;
+  nivelado?: { gestion: number; semana: number }[]; // el ahorro nivelado: sus semanas
   semanas: { gestion: number; semana: number }[] | null; unidad: "hojas" | "semanas"; // un recibo de frecuencia puede pagar varias semanas
 };
 export type Cobro = { grupo: string; total: number; recibos: Recibo[] };
@@ -45,7 +46,7 @@ export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro,
   return { ok: true, cobro: data as Cobro };
 }
 
-export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean; con_hoja: boolean };
+export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean; con_hoja: boolean; con_rollo: boolean };
 export type RespuestaRecientes = { ok: true; filas: Reciente[]; conHoja: boolean } | { ok: false }; // conHoja: el interruptor «Imprimir la hoja de ruta»
 
 export async function ultimosCobros(): Promise<RespuestaRecientes> {
@@ -64,7 +65,7 @@ export async function imprimirRecibos(destino: { operaciones: string[] } | { gru
   let ids: string[];
   if ("grupo" in destino) {
     if (!UUID.test(destino.grupo)) return { ok: false, motivo: "servicio" };
-    const g = await supabase.rpc("recibos_de_grupo", { p_grupo: destino.grupo });
+    const g = await supabase.rpc("recibos_de_grupo", { p_grupo: destino.grupo, p_rollo: !hoja });
     if (g.error) return fallaImpresion(g.error);
     ids = g.data as string[];
   } else {

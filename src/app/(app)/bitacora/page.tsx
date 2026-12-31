@@ -8,7 +8,7 @@ import { argumentos, atajos, enlace, importe, leerFiltros, marca, periodo, queHi
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { mensajeDeError } from "@/lib/errores";
 import { hoyIso } from "@/lib/fechas";
-import { LECTURA, ROLES, type Rol } from "@/lib/menu";
+import { BITACORA, ROLES, type Rol } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 
@@ -26,7 +26,7 @@ const CUENTAS = [["dinero", "movimiento de dinero", "movimientos de dinero"], ["
   ["impresiones", "impresión", "impresiones"], ["cambios", "cambio de datos", "cambios de datos"]] as const;
 
 async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchParams">) {
-  await exigirRol(...LECTURA);
+  await exigirRol(...BITACORA);
   const hoy = hoyIso();
   const { filtros: f, errores } = leerFiltros(await searchParams, hoy);
   const supabase = await crearCliente();

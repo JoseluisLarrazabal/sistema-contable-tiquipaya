@@ -19,33 +19,16 @@ export function vehiculoDelAhorro(v: { vehiculo_id: string | null; placa: string
 }
 // anterior: hoy otra persona es titular del vehículo; baja: dado de baja sin otro titular.
 export const estadoDelVehiculo = (s: { anterior: boolean; baja?: boolean }) => (s.anterior ? "titular anterior" : s.baja ? "dado de baja" : "");
-// La fila del buscador, si sirve: hoy solo un vehículo de hoja de ruta en servicio; con un papel del talonario también uno dado de baja
-// (vale si la baja es posterior al papel); al corregir un depósito, cualquier vehículo. La base lo vuelve a exigir.
+// La fila del buscador, si sirve: hoy solo un vehículo de hoja de ruta en servicio; al corregir un depósito, cualquier vehículo.
+// La base lo vuelve a exigir.
 export type VehiculoElegido = { persona_id: string; vehiculo_id: string; nombre: string; codigo: string; texto: string };
-export function vehiculoElegido(x: Fila, admite: "hoy" | "papel" | "cualquiera" = "hoy"): VehiculoElegido | null {
+export function vehiculoElegido(x: Fila, admite: "hoy" | "cualquiera" = "hoy"): VehiculoElegido | null {
   if (!x.vehiculo_id || (admite !== "cualquiera" && (x.modalidad !== "hoja_ruta" || (admite === "hoy" && x.baja_fecha)))) return null;
   const vehiculo = vehiculoDelAhorro({ vehiculo_id: x.vehiculo_id, placa: x.placa_actual ?? x.placa_coincidente, linea: x.linea });
   return { persona_id: x.persona_id, vehiculo_id: x.vehiculo_id, nombre: x.nombre, codigo: x.persona_codigo, texto: `${x.nombre} · Cód. ${x.persona_codigo} · ${vehiculo}` };
 }
 
-// ---------------------------------------------------------------- ahorro sin hoja
-// motivo: solo cuando la recepción de ahorros está cerrada; lo exige la base.
-export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string; motivo: string; caja: string };
-export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB", motivo: "", caja: "" };
-export type AhorroValido = { ok: true; datos: Record<string, unknown>; importe: number } | ReturnType<typeof mal>;
-
-export function validarAhorro(e: EntradaAhorro): AhorroValido {
-  const persona = s(e.persona).trim(), vehiculo = s(e.vehiculo).trim();
-  if (!UUID.test(persona) || !UUID.test(vehiculo)) return mal("persona", "Elige de la lista el vehículo que ahorra.");
-  if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda.");
-  const importe = importeAhorro(e.importe);
-  if (typeof importe === "string") return mal("importe", importe);
-  const motivo = s(e.motivo).trim();
-  if (motivo && (motivo.length < 3 || motivo.length > 200)) return mal("motivo", "Escribe el motivo (de 3 a 200 caracteres).");
-  if (MALOS.test(motivo) || !bienFormado(motivo)) return mal("motivo", "El motivo contiene caracteres no permitidos.");
-  return { ok: true, importe, datos: { persona_id: persona, vehiculo_id: vehiculo, importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}), ...conCaja(e.caja) } };
-}
-
+// ---------------------------------------------------------------- ahorro
 // En centavos, o el motivo por el que no vale.
 function importeAhorro(t: string): number | string {
   const importe = parsearMonto(s(t));

@@ -120,6 +120,7 @@ test("cada recibo dice qué semana o gestión pagó", async () => {
   assert.equal(d({ uso: "frecuencia_semanal", gestion: null, semana: null, cantidad: 4, semanas, unidad: "semanas" }), "Frecuencia semanas 49, 50, 51 y 52 de 2026");
   assert.equal(d({ uso: "frecuencia_semanal", gestion: 2026, semana: 3, cantidad: 1, semanas: [{ gestion: 2026, semana: 3 }] }), "Frecuencia semana 3 de 2026");
   assert.equal(d({ uso: "ahorro", gestion: 2026, semana: 51, cantidad: 1 }), "Ahorro");
+  assert.equal(d({ uso: "ahorro", gestion: 2026, semana: 51, cantidad: 1, nivelado: semanas }), "Ahorro nivelado: semanas 49, 50, 51 y 52 de 2026");
   assert.equal(d({ uso: "atrasadas", gestion: null, semana: null, cantidad: 4, semanas }), "Sin hoja de ruta: semanas 49, 50, 51 y 52 de 2026");
   assert.equal(d({ uso: "atrasadas", gestion: 2026, semana: 3, cantidad: 1 }), "Sin hoja de ruta: semana 3 de 2026");
 });

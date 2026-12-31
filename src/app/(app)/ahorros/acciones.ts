@@ -4,21 +4,14 @@ import { revalidatePath } from "next/cache";
 import { crearCliente } from "@/lib/supabase/server";
 import { obtenerContexto } from "@/lib/sesion";
 import { esSesion } from "@/lib/envio-servidor";
-import type { Papel } from "@/lib/contingencia";
 import { fechaReal } from "@/lib/fechas";
 import { UUID } from "@/lib/socios-entrada";
-import { validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
-import type { RespuestaConsulta, RespuestaDoc } from "../cuentas/acciones";
-import { enviar, recibo, type DeLaBase, type Recibo } from "./enviar";
+import type { RespuestaConsulta } from "../cuentas/acciones";
+import { recibo, type DeLaBase, type Recibo } from "./enviar";
 
 export type { Recibo };
 
-export async function registrarAhorro(clave: string, entrada: EntradaAhorro, papel?: Papel | null): Promise<RespuestaDoc<Recibo>> {
-  const v = validarAhorro(entrada);
-  return v.ok ? enviar("registrar_ahorro", clave, v.datos, papel) : { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };
-}
-
-// «¿Quedó registrado con esta clave?» (depósito o devolución): el servidor espera si el envío sigue en curso. null = no se registró.
+// «¿Quedó registrado con esta clave?» (una devolución): el servidor espera si el envío sigue en curso. null = no se registró.
 export async function consultarAhorro(clave: string): Promise<RespuestaConsulta<Recibo>> {
   if (!UUID.test(clave)) return { ok: false, motivo: "servicio" };
   const { data, error } = await (await crearCliente()).rpc("ahorro_por_clave", { p_clave: clave });
@@ -32,7 +25,7 @@ export async function consultarAhorro(clave: string): Promise<RespuestaConsulta<
   return { ok: true, doc: data ? recibo(data as DeLaBase) : null };
 }
 
-// A nombre de quién queda algo que se registra con otra fecha (talonario, corrección): el titular de ese día o, si no tenía, el de ahora.
+// A nombre de quién queda un depósito que se corrige: el titular de ese día o, si no tenía, el de ahora.
 export type Titular = { persona_id: string; nombre: string; codigo: string; del_dia: boolean };
 export async function titularDelVehiculo(vehiculo: string, fecha: string): Promise<{ ok: true; titular: Titular | null } | { ok: false }> {
   if (!UUID.test(vehiculo) || !fechaReal(fecha)) return { ok: false };

@@ -134,7 +134,7 @@ select pg_temp.admb();
 select matches(pg_temp.err(format($$select public.recibos_de_grupo(%L)$$, pg_temp.k(11))), '^P0002: cobro no encontrado', 'otra organización no ve el grupo');
 select pg_temp.sinrol();
 select matches(pg_temp.err(format($$select public.recibos_de_grupo(%L)$$, pg_temp.k(11))), '^42501: ', 'sin membresía: 42501');
-select ok(has_function_privilege('authenticated', 'public.recibos_de_grupo(uuid)', 'execute') and not has_function_privilege('anon', 'public.recibos_de_grupo(uuid)', 'execute'), 'solo authenticated ejecuta recibos_de_grupo');
+select ok(has_function_privilege('authenticated', 'public.recibos_de_grupo(uuid, boolean)', 'execute') and not has_function_privilege('anon', 'public.recibos_de_grupo(uuid, boolean)', 'execute'), 'solo authenticated ejecuta recibos_de_grupo');
 
 select * from finish();
 rollback;

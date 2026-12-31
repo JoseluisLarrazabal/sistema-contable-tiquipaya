@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AHORRO_VACIO, DEVOLUCION_VACIA, estadoDelVehiculo, filtrarSocios, validarAhorro, vehiculoDelAhorro, vehiculoElegido, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarDevolucion, validarTraspaso, type CajaTraspaso } from "./tesoreria-entrada.ts";
+import { DEVOLUCION_VACIA, estadoDelVehiculo, filtrarSocios, vehiculoDelAhorro, vehiculoElegido, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarDevolucion, validarTraspaso, type CajaTraspaso } from "./tesoreria-entrada.ts";
 import { Invalida } from "./socios-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
@@ -128,23 +128,6 @@ test("filtrar socios: sin acentos, por palabras sueltas o por código", () => {
   assert.deepEqual(n("nadie"), []);
 });
 
-test("ahorro sin hoja: exige el vehículo y manda lo escrito", () => {
-  const v = validarAhorro({ ...AHORRO_VACIO, persona: P, vehiculo: V, importe: "20,50" });
-  assert.ok(v.ok);
-  assert.deepEqual(v.datos, { persona_id: P, vehiculo_id: V, importe: 20.5, moneda: "BOB" });
-  assert.equal(v.importe, 2050);
-  const w = validarAhorro({ persona: P, vehiculo: V, importe: "10", moneda: "USD", motivo: "  Estuvo de viaje ", caja: "AU2" });
-  assert.ok(w.ok);
-  assert.deepEqual(w.datos, { persona_id: P, vehiculo_id: V, importe: 10, moneda: "USD", motivo: "Estuvo de viaje", caja: "AU2" });
-  const ok = { ...AHORRO_VACIO, persona: P, vehiculo: V, importe: "5" };
-  const campo = (e: Partial<typeof ok>) => { const r = validarAhorro({ ...ok, ...e }); return r.ok ? null : r.campo; };
-  assert.equal(campo({ vehiculo: "" }), "persona");
-  assert.equal(campo({ persona: "x" }), "persona");
-  assert.equal(campo({ moneda: "EUR" }), "moneda");
-  assert.equal(campo({ motivo: "x" }), "motivo");
-  for (const importe of ["", "0", "0,05", "-3", "1000000"]) assert.equal(campo({ importe }), "importe", importe);
-});
-
 test("la devolución dice de qué vehículo sale, o que es lo que no tiene vehículo", () => {
   const base = { ...DEVOLUCION_VACIA, persona: P, importe: "10" };
   const veh = (vehiculo: string) => { const v = validarDevolucion({ ...base, vehiculo }); return v.ok ? v.datos.vehiculo_id : v.campo; };
@@ -155,14 +138,12 @@ test("la devolución dice de qué vehículo sale, o que es lo que no tiene vehí
 
 test("solo ahorra la fila de un vehículo de hoja de ruta en servicio", () => {
   const fila = { persona_id: P, persona_codigo: "S-1", nombre: "Ana", documento_enmascarado: null, es_socio: true, vehiculo_id: V, vehiculo_codigo: "VEH-1", linea: "101", modalidad: "hoja_ruta", baja_fecha: null, placa_actual: "1234ABC" };
-  const f = (e: object, admite?: "papel" | "cualquiera") => vehiculoElegido({ ...fila, ...e } as Parameters<typeof vehiculoElegido>[0], admite);
+  const f = (e: object, admite?: "cualquiera") => vehiculoElegido({ ...fila, ...e } as Parameters<typeof vehiculoElegido>[0], admite);
   assert.equal(f({})?.texto, "Ana · Cód. S-1 · 1234 ABC · Línea 101");
   assert.equal(f({ modalidad: "radio_movil" }), null);
   assert.equal(f({ baja_fecha: "2027-01-01" }), null);
   assert.equal(f({ vehiculo_id: null }), null);
-  // con un papel del talonario vale uno dado de baja (la base mira la fecha); al corregir, cualquier vehículo
-  assert.ok(f({ baja_fecha: "2027-01-01" }, "papel"));
-  assert.equal(f({ modalidad: "radio_movil" }, "papel"), null);
+  // al corregir, cualquier vehículo
   assert.ok(f({ modalidad: "radio_movil", baja_fecha: "2027-01-01" }, "cualquiera"));
   assert.equal(f({ vehiculo_id: null }, "cualquiera"), null);
   assert.deepEqual([{ anterior: true, baja: true }, { anterior: false, baja: true }, { anterior: false, baja: false }].map(estadoDelVehiculo), ["titular anterior", "dado de baja", ""]);

@@ -4,7 +4,7 @@ import { AnularMovimiento } from "@/components/anular-movimiento";
 import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { useImprimir } from "../../cuentas/use-imprimir";
 
-// Reimprimir y, quien puede, anular un recibo de ahorro registrado por separado.
+// Reimprimir y, quien puede, anular un recibo de ahorro.
 export function AccionesRecibo({ operacion, recibo, anulado, puedeAnular = false }: { operacion: string; recibo: string; anulado: boolean; puedeAnular?: boolean }) {
   const imp = useImprimir();
   return (

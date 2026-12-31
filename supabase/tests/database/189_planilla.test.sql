@@ -235,7 +235,8 @@ begin
   return (select count(*) from jsonb_array_elements(public.bitacora(p_limite => 200) -> 'filas') f where f ->> 'objeto' in ('trabajador', 'contrato de trabajador', 'planilla de sueldos', 'trabajador en la planilla'));
 end $$;
 select is(pg_temp.ve(q.rol), '42501: rol insuficiente', q.rol || ' no ve sueldos') from quien q where q.rol in ('AUX', 'SEC', 'VEN', 'FIS') order by q.rol;
-select is(pg_temp.en_bitacora(q.rol), 0, q.rol || ' tampoco los ve en la bitácora') from quien q where q.rol in ('VEN', 'FIS') order by q.rol;
+select is(pg_temp.en_bitacora(q.rol), 0, q.rol || ' tampoco los ve en la bitácora') from quien q where q.rol = 'VEN';
+select throws_ok($$select pg_temp.en_bitacora('FIS')$$, '42501', null, 'FIS no entra a la bitácora (CTO, 30-dic)');
 select cmp_ok(pg_temp.en_bitacora('CON'), '>', 0, 'Contabilidad sí ve los cambios');
 select pg_temp.como('CON');
 select public.guardar_boleta_encabezado(array[' Fundado en 2000 ', '', 'Resolución 1/2000']);

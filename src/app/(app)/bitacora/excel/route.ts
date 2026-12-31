@@ -5,7 +5,7 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { entregarExcel, respuestaTexto } from "@/lib/descarga";
 import { mensajeDeError } from "@/lib/errores";
 import { hoyIso } from "@/lib/fechas";
-import { LECTURA } from "@/lib/menu";
+import { BITACORA } from "@/lib/menu";
 import { fecha, num, texto } from "@/lib/reportes-excel";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
@@ -27,7 +27,7 @@ const fila = (x: Fila) => [
 export async function GET(request: NextRequest) {
   const ctx = await obtenerContexto();
   if (ctx.tipo === "anonimo") return respuestaTexto("Inicia sesión para descargar la bitácora.", 401);
-  if (ctx.tipo === "sin_acceso" || !LECTURA.includes(ctx.rol)) return respuestaTexto("Tu rol no tiene acceso a la bitácora.", 403);
+  if (ctx.tipo === "sin_acceso" || !BITACORA.includes(ctx.rol)) return respuestaTexto("Tu rol no tiene acceso a la bitácora.", 403);
   const hoy = hoyIso();
   const { filtros: f, errores } = leerFiltros(Object.fromEntries(request.nextUrl.searchParams), hoy);
   if (errores.length) return respuestaTexto(errores.join(" "), 400);

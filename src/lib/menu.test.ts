@@ -23,7 +23,7 @@ test("VEN y FIS ven las pantallas de consulta; VEN tiene Cobrar solo si le habil
   assert.deepEqual(menuPara("VEN", { hojas: true, ahorro: false }).map((i) => i.etiqueta), ["Cobrar", ...consulta]);
   assert.deepEqual(menuPara("VEN", { hojas: false, ahorro: true }).map((i) => i.etiqueta), consulta);
   assert.equal(inicio("VEN", { hojas: true, ahorro: false }), "/cobrar");
-  assert.deepEqual(nombres("FIS"), consulta);
+  assert.deepEqual(nombres("FIS"), consulta.filter((x) => x !== "Bitácora")); // CTO, 30-dic
 });
 
 test("quien pide una pantalla ajena va a la primera de su menú", () => {

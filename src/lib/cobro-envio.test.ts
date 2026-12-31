@@ -50,6 +50,8 @@ test("las semanas atrasadas de una hoja de ruta van en una línea, sin hoja y a 
   assert.deepEqual(lineasDeHojas(lunes, sem4, 9000, { n: 3, precio: 8000 }), esperado);
   // Enviado: el precio de la hoja sale de lo que queda del total (330 + 10 de ahorro = 340).
   assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes, ahorro: 10, total: 340, atraso: { n: 3, precio: 8000 } }, sem4), esperado);
+  // Los dos ahorros salen del total antes de repartirlo entre las hojas.
+  assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes, ahorro: 10, ahorroNivelado: 30, total: 370, atraso: { n: 3, precio: 8000 } }, sem4), esperado);
   assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes: lunes.slice(0, 1), ahorro: null, total: 80, atraso: { n: 1, precio: 8000 } }, sem4), [{ t: "Nivelación, gestión actual · 1 hoja: semana 52", v: 8000 }]);
   assert.deepEqual(lineasDeHojas(["otro", lunes[1]], sem4, 9000, { n: 2, precio: 8000 }), [{ t: "Nivelación, gestión actual · 2 hojas", v: 16000 }]);
 });

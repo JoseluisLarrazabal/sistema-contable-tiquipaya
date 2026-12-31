@@ -10,7 +10,7 @@ Lo fija el documento, no el puesto: ya no existe la lista «Papel de los recibos
 
 | Papel | Documentos |
 |---|---|
-| Rollo de 80 mm | Recibo de cobro (hojas, nivelación, frecuencias y su ahorro), ahorro, otros ingresos, venta de materiales. **Cuentas por cobrar** (cobro y préstamo entregado) y devolución de ahorro, con las tres firmas |
+| Rollo de 80 mm | Recibo de cobro (semanas atrasadas, nivelación con su ahorro nivelado, frecuencias y derecho al trabajo), ahorro, otros ingresos, venta de materiales. **Cuentas por cobrar** (cobro y préstamo entregado) y devolución de ahorro, con las tres firmas |
 | 1/3 de carta (21,6 × 9,3 cm) | Egresos y **cuentas por pagar** (pago y préstamo recibido), con el formato del RECIBO-COBRO del sindicato y las tres firmas |
 | Carta | Kardex, reportes, stock, estados financieros y Contabilidad. Mayor y Sumas y Saldos, en carta horizontal (antes A4) |
 | Oficio | Hoja de ruta, sobre su formulario |
@@ -57,9 +57,18 @@ Talón (texto girado 90° en sentido antihorario; se lee de abajo hacia arriba; 
 
 Desde AUX-08 la hoja se imprime aparte del recibo, con su propio botón, y se puede apagar en Configuración.
 
-## 1.b Recibo del cobro: recibo completo
+## 1.b Recibo del cobro (CTO, 30-dic)
 
-Un solo RECIBO-COBRO por cobro de ventanilla (hojas, semanas atrasadas, nivelación, frecuencias y, desde el 29-dic, el ahorro cobrado con ellas). Desde Cobrar sale siempre en rollo de 80 mm. Detalle en [`plan-recibo-unico.md`](plan-recibo-unico.md).
+Reemplaza la regla del 29-dic («el ahorro va en el mismo recibo»). La hoja de ruta ya lleva su precio en el formulario, así que **no se repite en el rollo**.
+
+| Cobro | Sale |
+|---|---|
+| Semana actual, al día, con ahorro | La hoja de ruta y, en rollo, solo el recibo del ahorro |
+| Semana actual, al día, sin ahorro | La hoja de ruta; nada en rollo |
+| Con semanas atrasadas | En rollo, el RECIBO-COBRO de las atrasadas (importe y qué semanas; si se niveló su ahorro, también esa línea) y, aparte, el recibo del ahorro de la semana actual; y la hoja de ruta de la actual |
+| Frecuencias, nivelación y derecho al trabajo | RECIBO-COBRO en rollo (no tienen formulario) |
+
+Las semanas adelantadas que se pagan con la actual llevan su hoja cada una y su ahorro va con el de la actual. Con «Imprimir la hoja de ruta» apagado en Configuración, las hojas vuelven al RECIBO-COBRO (no habría otro papel). Donde solo hay hoja de ruta no se ofrece «Recibo». La regla vive en `armarImpresion` (`src/lib/impresion.ts`); `recibos_de_grupo` y `ultimos_cobros` la respetan en la base. Desde Cobrar el rollo sale siempre en 80 mm.
 
 ## 2. 1/3 de carta: egresos y cuentas por pagar
 
