@@ -36,16 +36,26 @@ pgTAP, pruebas unitarias, typecheck, lint, build y recorrido con Playwright en c
 
 ## Cómo quedó (rama `feat/lista-contadora-30-dic`)
 
-Migraciones `20270304000000` a `20270304500000` (una por tema; ninguna borra ni corrige datos) y pruebas 248, 249 y 250.
+Migraciones `20270304000000` a `20270304500000` (una por tema; ninguna borra ni corrige datos), pruebas 248, 249 y 250, y `supabase/tests/migraciones_sobre_datos.sh` (las seis se aplican sobre una base con cobros, ahorros, una devolución y condonaciones; borra la base local, no corre en CI).
 
-1. **Rollo.** `armarImpresion` (`src/lib/impresion.ts`) deja las hojas fuera del rollo mientras la hoja de ruta se imprima; con la hoja apagada en Configuración, su línea sigue saliendo en rollo. El ahorro nivelado es una segunda operación AH del mismo cobro, marcada en `app.ahorro_nivelado` con sus semanas. Los ahorros anteriores no tienen marca y salen en su propio recibo. Una hoja sola que se anula no tiene reimpresión «ANULADO» en rollo.
+1. **Rollo.** Al pedir el rollo, el servidor (`recibos_de_grupo`) deja fuera las hojas mientras la hoja de ruta se imprima; con la hoja apagada en Configuración las manda y su línea sale en rollo. Decide lo que llega del servidor, no el ajuste que el navegador tenga leído. El ahorro nivelado es una segunda operación AH del mismo cobro, marcada en `app.ahorro_nivelado` con sus semanas. Los ahorros anteriores no tienen marca y salen en su propio recibo. Una hoja sola que se anula no tiene reimpresión «ANULADO» en rollo.
    - **No proponer dos veces.** `cobro_vehiculo` da las semanas que ya tienen ahorro del titular: las del ahorro nivelado y las hojas del cobro con el que entró el ahorro de la semana (sus atrasadas, solo si no tuvo hojas). De un ahorro suelto, pasado a otro vehículo o de atrasadas cobradas junto con una hoja la base no guarda la semana: esas no se descartan.
-   - **«Guardar como ahorro habitual»** con dos campos usa el que se escribió a mano; si se tocaron los dos o ninguno, el de la semana actual.
+   - **«Guardar como ahorro habitual»** con dos campos usa el que se escribió a mano; si se tocaron los dos o ninguno, el de la semana actual. Guardar no cambia lo que se cobra: los dos importes visibles quedan como están mientras no cambien las semanas marcadas.
 2. **«Registrar ahorro»** borrada: `/ahorros` lleva a «Devolución» (Auxiliar, a «Ahorro habitual»). `registrar_ahorro` queda en la base: la usan otras funciones y las pruebas. `ahorros_de_hoy` queda para la web publicada.
 3. **Bitácora.** Fuera para Fiscalización en el menú, las direcciones, el Excel y la base. `activo_historial` e `imprimir_recibos` leen la bitácora por dentro y siguen igual.
-4. **Planes de pago.** La base no guarda el caso de una deuda: «plan» es una por cobrar con más de una cuota. Entran también los préstamos y deudas reconocidas repartidos en cuotas; un plan de una sola cuota no aparece.
-5. **Kardex de ahorros** en `/ahorros/kardex`. «Por devolver»: saldo mayor que cero al «hasta». «Devuelto»: con devoluciones vigentes en el periodo (quien cobró una parte sale en los dos, como «Devuelto en parte»). El ahorro sin vehículo sale como «Sin vehículo».
+4. **Planes de pago.** El «Estado de cuenta» en Excel de una persona va completo aunque el filtro de planes esté puesto. La base no guarda el caso de una deuda: «plan» es una por cobrar con más de una cuota. Entran también los préstamos y deudas reconocidas repartidos en cuotas; un plan de una sola cuota no aparece.
+5. **Kardex de ahorros** en `/ahorros/kardex`. Filtros «Con saldo por devolver» (saldo mayor que cero al «hasta») y «Con devoluciones» (en el periodo); quien cobró una parte sale en los dos, como «Devuelto en parte». Con un «hasta» pasado, lo anulado o pasado a otro socio después de esa fecha todavía cuenta: un periodo ya impreso no cambia. El ahorro sin vehículo sale como «Sin vehículo».
 6. **Cobro de una deuda por cobrar:** ya estaba; comprobado en local.
-7. **Condonar «Por venir».** Solo de la gestión en curso (y las de la siguiente que Cobrar ya ofrece). Cuenta para el mínimo recién cuando llega su lunes; antes no cambia lo que se debe, «lo que falta» ni el Canastón.
+7. **Condonar «Por venir».** Solo de la gestión en curso (y las de la siguiente que Cobrar ya ofrece). Cuenta para el mínimo recién cuando llega su lunes; antes no cambia lo que se debe, «lo que falta» ni el Canastón. El kardex dice cuántas condonadas aún no llegan.
+   - **Cambio de titular.** El motivo era del socio: transferir se rechaza si hay condonadas que empiezan después de la fecha del traspaso, y dice cuáles; las que empiezan antes no estorban. Lo mismo al corregir el titular por otra persona (no hay fecha de traspaso: estorban las que aún no llegaron) y al reactivar a nombre de otro. Una baja con alta nueva de la misma placa no necesita nada: el vehículo nuevo nace sin condonaciones.
 
 Al desplegar: con la web anterior publicada, Fiscalización ve el menú «Bitácora» y la base le niega el dato; el cobro sigue funcionando sin el ahorro nivelado.
+
+### Límites, sin construir
+
+- **Por decidir (CTO):** anular solo la hoja, o solo las semanas atrasadas, deja vivo su ahorro (regla anterior a este cambio; el ahorro nivelado sigue igual).
+- El ahorro suelto tampoco entra por el talonario: solo con su hoja en «Hojas y frecuencias».
+- `app.ahorro_nivelado` debe entrar en la limpieza de datos de prueba antes de arrancar.
+- Un concepto «hoja» con una serie distinta de HR solo se logra por la API; la impresión trata como hoja la serie HR.
+- **Orden de despliegue:** la base va antes que la web.
+
