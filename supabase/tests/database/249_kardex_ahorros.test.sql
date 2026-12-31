@@ -1,6 +1,6 @@
 -- CTO, 30-dic: kardex de ahorros por periodo y estado. Sin anulados, sin mezclar monedas y con el mismo saldo que «Consulta» y «Devolución».
 begin;
-select plan(16);
+select plan(20);
 
 insert into auth.users (id, email)
 select ('a2490000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, rol || '@test.local'
@@ -93,6 +93,22 @@ select results_eq($$select x ->> 'persona_id', x ->> 'vehiculo_id', x ->> 'moned
 
 select throws_ok($$select public.kardex_ahorros('2027-06-16', '2027-01-01')$$, 'P0001', null, 'periodo al revés');
 select throws_ok($$select public.kardex_ahorros('2027-01-01', '2027-06-16', 'todos')$$, 'P0001', null, 'estado que no existe');
+-- Un depósito de junio se pasa a otro socio en julio: junio, ya impreso, sale igual; hoy manda la corrección.
+select pg_temp.como(2);
+create temp table junio as select pg_temp.ahorra('249-j', 'juan', 'v2', 30) as id;
+create temp table corte as select public.kardex_ahorros('2027-01-01', '2027-06-30') as k;
+select pg_temp.dia('2027-07-10');
+select lives_ok(format('select public.corregir_ahorro(%L, %L, %L, %L)', (select id from junio), pg_temp.v('ana'), 'era de Ana', pg_temp.v('va')), 'pasado en julio');
+select is(public.kardex_ahorros('2027-01-01', '2027-06-30'), (select k from corte), 'junio sale igual antes y después');
+select results_eq($$select x ->> 'persona_id', x ->> 'vehiculo_id', x ->> 'moneda', (x ->> 'saldo')::numeric
+  from jsonb_array_elements(public.kardex_ahorros('2027-01-01', '2027-07-10', 'por_devolver') -> 'filas') x order by 1, 2, 3$$,
+  $$select persona_id::text, vehiculo_id::text, moneda, saldo from public.ahorro_por_vehiculo() where saldo > 0 order by 1, 2, 3$$, 'hoy, el mismo saldo que «Consulta»');
+select results_eq($$select x ->> 'persona_id', x ->> 'vehiculo_id', x ->> 'moneda', (x ->> 'saldo')::numeric
+  from jsonb_array_elements(public.kardex_ahorros('2027-01-01', '2027-07-10', 'por_devolver') -> 'filas') x order by 1, 2, 3$$,
+  $$select y ->> 'persona_id', y ->> 'vehiculo_id', y ->> 'moneda', (y ->> 'saldo')::numeric from jsonb_array_elements(public.devolucion_ahorros() -> 'socios') y order by 1, 2, 3$$,
+  'y que «Devolución»');
+select pg_temp.dia('2027-06-16');
+
 select pg_temp.como(3);
 select throws_ok($$select public.kardex_ahorros('2027-01-01', '2027-06-16')$$, '42501', null, 'Auxiliar no');
 select pg_temp.como(4);

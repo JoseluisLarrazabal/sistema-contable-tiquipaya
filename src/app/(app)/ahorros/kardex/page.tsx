@@ -26,7 +26,8 @@ export default function Page({ searchParams }: PageProps<"/ahorros/kardex">) {
 }
 
 const monto = (v: number, m: Moneda) => `${MONEDA_TEXTO[m]} ${formatearMonto(aCentavos(Number(v)))}`;
-const recibos = (f: FilaAhorro) => f.devoluciones.map((d) => `${d.serie} ${String(d.numero).padStart(6, "0")} del ${formatearFecha(d.fecha)}`).join(" · ");
+// Cada devolución en su renglón, en la pantalla y en el papel.
+const recibos = (f: FilaAhorro, clase: string) => f.devoluciones.map((d) => <span key={d.operacion_id} className={clase}>{d.serie} {String(d.numero).padStart(6, "0")} del {formatearFecha(d.fecha)}</span>);
 
 async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "searchParams">) {
   const ctx = await exigirRol("SEC", ...LECTURA); // los mismos que «Devolución»
@@ -38,7 +39,9 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
     console.error(`kardex_ahorros: ${error.code} ${error.message}`);
   }
   const k = error ? null : (data as KardexAhorros);
-  const detalle = [`Del ${formatearFecha(f.desde)} al ${formatearFecha(f.hasta)}`, `saldos al ${formatearFecha(f.hasta)}`, f.estado ? `estado: ${ESTADOS_AHORRO[f.estado]}` : "todos los estados"].join(" · ");
+  const detalle = [`Del ${formatearFecha(f.desde)} al ${formatearFecha(f.hasta)}`, `saldos al ${formatearFecha(f.hasta)}`, f.estado ? ESTADOS_AHORRO[f.estado].toLowerCase() : "todos los estados"].join(" · ");
+  const saldoAl = `Saldo al ${formatearFecha(f.hasta)}`;
+  const conFicha = LECTURA.includes(ctx.rol);
   const total = (moneda: Moneda) => `Total en ${moneda === "USD" ? "dólares" : "bolivianos"}`;
 
   return (
@@ -62,7 +65,7 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
       </form>
 
       {!k ? <p className="eg-aviso" role="alert">No se pudo leer el kardex. <Link href="/ahorros/kardex" className="enlace">Reintentar</Link></p> : k.filas.length === 0 ? (
-        <p>{f.estado ? `Nadie está «${ESTADOS_AHORRO[f.estado]}» en ese periodo.` : "No hay ahorros en ese periodo."}</p>
+        <p>{f.estado ? `No hay socios ${ESTADOS_AHORRO[f.estado].toLowerCase()} en ese periodo.` : "No hay ahorros en ese periodo."}</p>
       ) : (
         <>
           <dl className="cta-totales" aria-label="Totales por moneda">
@@ -76,15 +79,15 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
           </dl>
           <div className="recent" role="region" aria-label="Ahorro por socio y vehículo" tabIndex={0}>
             <table className="tbl apilada">
-              <thead><tr><th scope="col">Socio</th><th scope="col">Vehículo</th><th scope="col" className="num">Ahorrado</th><th scope="col" className="num">Devuelto</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr></thead>
+              <thead><tr><th scope="col">Socio</th><th scope="col">Vehículo</th><th scope="col" className="num">Ahorrado</th><th scope="col" className="num">Devuelto</th><th scope="col" className="num">{saldoAl}</th><th scope="col">Estado</th></tr></thead>
               <tbody>
                 {k.filas.map((x) => (
                   <tr key={`${x.persona_id}-${x.vehiculo_id}-${x.moneda}`}>
-                    <td data-rotulo="Socio"><Link prefetch={false} href={`/socios/persona/${x.persona_id}`}>{x.persona}</Link><span className="hint"> {x.codigo}</span></td>
+                    <td data-rotulo="Socio">{conFicha ? <Link prefetch={false} href={`/socios/persona/${x.persona_id}`}>{x.persona}</Link> : x.persona}<span className="hint"> {x.codigo}</span></td>
                     <td data-rotulo="Vehículo">{vehiculoDelAhorro(x)}</td>
                     <td className="num" data-rotulo="Ahorrado">{monto(x.ahorrado, x.moneda)}</td>
-                    <td className="num" data-rotulo="Devuelto">{monto(x.devuelto, x.moneda)}{x.devoluciones.length > 0 && <span className="hint ka-rec">{recibos(x)}</span>}</td>
-                    <td className="num" data-rotulo="Saldo">{monto(x.saldo, x.moneda)}</td>
+                    <td className="num" data-rotulo="Devuelto">{monto(x.devuelto, x.moneda)}{recibos(x, "hint ka-rec")}</td>
+                    <td className="num" data-rotulo={saldoAl}>{monto(x.saldo, x.moneda)}</td>
                     <td data-rotulo="Estado">{estadoDeAhorro(x)}</td>
                   </tr>
                 ))}
@@ -93,7 +96,7 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
           </div>
           <HojaImpresa org={ctx.orgNombre} titulo="Kardex de ahorros" detalle={detalle} usuario={ctx.nombre}>
             <table className="rep-tbl">
-              <thead><tr><th scope="col">Código</th><th scope="col">Socio</th><th scope="col">Vehículo</th><th scope="col" className="num">Ahorrado</th><th scope="col" className="num">Devuelto</th><th scope="col">Recibo y fecha</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr></thead>
+              <thead><tr><th scope="col">Código</th><th scope="col">Socio</th><th scope="col">Vehículo</th><th scope="col" className="num">Ahorrado</th><th scope="col" className="num">Devuelto</th><th scope="col">Recibo y fecha</th><th scope="col" className="num">{saldoAl}</th><th scope="col">Estado</th></tr></thead>
               <tbody>
                 {k.filas.map((x) => (
                   <tr key={`${x.persona_id}-${x.vehiculo_id}-${x.moneda}`}>
@@ -102,7 +105,7 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
                     <td>{vehiculoDelAhorro(x)}</td>
                     <td className="num">{monto(x.ahorrado, x.moneda)}</td>
                     <td className="num">{monto(x.devuelto, x.moneda)}</td>
-                    <td>{recibos(x)}</td>
+                    <td>{recibos(x, "ka-rec")}</td>
                     <td className="num">{monto(x.saldo, x.moneda)}</td>
                     <td>{estadoDeAhorro(x)}</td>
                   </tr>

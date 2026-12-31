@@ -2,7 +2,8 @@
 import { fechaReal } from "./fechas.ts";
 import { validarPeriodo } from "./reportes.ts";
 
-export const ESTADOS_AHORRO = { por_devolver: "Por devolver", devuelto: "Devuelto" } as const;
+// Los dos filtros incluyen las filas devueltas en parte: tienen devoluciones y saldo.
+export const ESTADOS_AHORRO = { por_devolver: "Con saldo por devolver", devuelto: "Con devoluciones" } as const;
 export type EstadoAhorro = keyof typeof ESTADOS_AHORRO;
 
 export type FilaAhorro = {
@@ -29,4 +30,4 @@ export function leerFiltrosAhorro(q: Record<string, string | string[] | undefine
 
 // Devuelto en parte: tiene devoluciones en el periodo y todavía le queda saldo.
 export const estadoDeAhorro = ({ saldo, devuelto }: Pick<FilaAhorro, "saldo" | "devuelto">) =>
-  Number(saldo) > 0 ? (Number(devuelto) > 0 ? "Devuelto en parte" : ESTADOS_AHORRO.por_devolver) : Number(devuelto) > 0 ? ESTADOS_AHORRO.devuelto : "Sin saldo";
+  Number(saldo) > 0 ? (Number(devuelto) > 0 ? "Devuelto en parte" : "Por devolver") : Number(devuelto) > 0 ? "Devuelto" : "Sin saldo";

@@ -1,6 +1,7 @@
 -- CTO, 30-dic: kardex de ahorros. Socios y vehículos por periodo y estado, para verlos e imprimirlos. Solo lectura: no toca datos.
 -- Sale de los mismos movimientos de la caja de ahorro que «Consulta» y «Devolución» (app.ahorro_saldos), sin contar lo anulado ni su anulación:
--- al día de hoy el saldo es el mismo. Devuelto: las devoluciones vigentes con fecha del periodo.
+-- al día de hoy el saldo es el mismo. Con un «hasta» pasado, lo anulado después todavía cuenta: un periodo ya impreso no cambia.
+-- Devuelto: las devoluciones con fecha del periodo que no se anularon hasta el «hasta».
 create function public.kardex_ahorros(p_desde date, p_hasta date, p_estado text default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -20,7 +21,7 @@ begin
       join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
       join app.caja_movimiento m on m.org_id = o.org_id and m.caja_id = k.id and m.operacion_id = o.id
       where o.org_id = v_org and o.persona_id is not null and o.fecha <= p_hasta and o.revierte_a is null
-        and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)),
+        and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id and a.fecha <= p_hasta)),
     suma as (
       select persona_id, vehiculo_id, moneda,
              coalesce(sum(delta) filter (where sentido = 'entrada' and fecha >= p_desde), 0)::numeric(18, 2) as ahorrado,
