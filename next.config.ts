@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
       { source: "/configuracion/plan/:resto*", destination: "/plan/:resto*", permanent: false },
       // Fondos salió de Contabilidad.
       { source: "/contabilidad/fondos", destination: "/fondos", permanent: false },
+      // El ahorro habitual se pone y se quita en Cobrar y en la ficha del vehículo.
+      { source: "/ahorros/habitual", destination: "/ahorros", permanent: false },
       // La bitácora salió de Configuración.
       { source: "/configuracion/bitacora", destination: "/bitacora", permanent: false },
     ];

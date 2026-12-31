@@ -70,7 +70,7 @@ async function Cajas(rol: Rol, editar?: string) {
             <Fragment key={JSON.stringify(banco)}>
               {banco ? <Fijo etiqueta="Código" name="codigo" valor={banco.codigo} />
                 : <Campo id="bn-codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} placeholder="Ej.: BCO-GENERAL" ayuda="Un nombre corto que inventas para distinguir esta cuenta, por ejemplo «BCO-GENERAL» o «BCO-AHORROS». No es el número del banco ni la cuenta contable. Si repites uno que ya existe, se corrige esa cuenta." />}
-              <Campo id="bn-nombre" name="nombre" etiqueta="Nombre" required maxLength={80} defaultValue={banco?.nombre} autoFocus={!!banco} ayuda="Como se verá en Cajas, por ejemplo «Banco Unión Bs»." />
+              <Campo id="bn-nombre" name="nombre" etiqueta="Nombre" required maxLength={80} defaultValue={banco?.nombre} autoFocus={!!banco} ayuda="Como se verá en Cajas, por ejemplo «Cooperativa Loyola General M/N»." />
               <Campo id="bn-banco" name="banco" etiqueta="Banco" required maxLength={80} defaultValue={banco?.banco ?? undefined} />
               <Campo id="bn-numero" name="numero" spellCheck={false} etiqueta="Número de cuenta" required maxLength={40} defaultValue={banco?.numero_cuenta ?? undefined} />
               {banco ? <Fijo etiqueta="Moneda" name="moneda" valor={banco.moneda} texto={enMoneda(banco.moneda)} /> : (

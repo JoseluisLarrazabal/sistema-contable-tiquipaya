@@ -16,5 +16,5 @@ export default function Page() {
 // El ahorro se recibe solo en Cobrar, con la hoja: «Ahorros» abre en la primera sección de cada rol.
 async function Entrada(): Promise<never> {
   const ctx = await exigirRol("AUX", "SEC", ...LECTURA);
-  redirect(ctx.rol === "AUX" ? "/ahorros/habitual" : "/ahorros/devolucion");
+  redirect(ctx.rol === "AUX" ? "/ahorros/consulta" : "/ahorros/devolucion");
 }

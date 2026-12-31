@@ -4,8 +4,8 @@ import { crearAccion } from "@/lib/accion";
 import { aBs, aCentavos, formatearBs, parsearMonto } from "@/lib/dinero";
 import { Invalida, uuid } from "@/lib/socios-entrada";
 
-// La usan la lista y «Guardar como ahorro habitual» de Cobrar. Repetirla deja lo mismo: no necesita clave de envío.
-const accion = crearAccion("ahorro-habitual", "/ahorros/habitual", "AUX", "SEC", "VEN", "CON", "ADM")(async (f, rpc) => {
+// La usan la ficha del vehículo y Cobrar. Repetirla deja lo mismo: no necesita clave de envío.
+const accion = crearAccion("ahorro-habitual", "/socios", "AUX", "SEC", "VEN", "CON", "ADM")(async (f, rpc) => {
   const persona = uuid(f, "persona", "Elige el vehículo de la lista.");
   const datos = { p_persona: persona, p_vehiculo: uuid(f, "vehiculo", "Elige el vehículo de la lista.") };
   if (f.get("quitar")) {

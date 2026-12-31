@@ -57,6 +57,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const precioRef = useRef<HTMLInputElement>(null);
   const ahorroRef = useRef<HTMLInputElement>(null);
   const guardarHabitualRef = useRef<HTMLButtonElement>(null);
+  const quitarHabitualRef = useRef<HTMLButtonElement>(null);
   const [efectivoTxt, setEfectivoTxt] = useState("");
   const [caja, setCaja] = useState(""); // lo elegido para este cobro; "": la habitual
   const [cajaAhorro, setCajaAhorro] = useState("");
@@ -487,8 +488,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     void cargarDatos("inicial");
   }
 
-  // Acción aparte del cobro: no lo registra ni cambia lo que se va a cobrar.
-  async function guardarComoHabitual(porSem: number) {
+  // Acción aparte del cobro: no lo registra ni cambia lo que se va a cobrar. porSem null: quitarlo.
+  async function cambiarHabitual(porSem: number | null) {
     const persona = datos?.habitual?.persona, vehiculo = elegida?.vehiculo_id;
     if (!persona || !vehiculo || guardandoHabitual) return;
     setGuardandoHabitual(true);
@@ -497,7 +498,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     const f = new FormData();
     f.set("persona", persona);
     f.set("vehiculo", vehiculo);
-    f.set("importe", textoAhorro(porSem));
+    if (porSem === null) f.set("quitar", "si");
+    else f.set("importe", textoAhorro(porSem));
     try {
       const r = await guardarHabitual(f);
       setAvisoHabitual(r);
@@ -505,12 +507,12 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
         // Solo cambia el habitual: lo que se ve sigue siendo lo que se cobra ahora. El foco no se pierde con el botón que desaparece,
         // ni se le quita a quien ya pasó a otro campo.
         const foco = document.activeElement;
-        if (foco === document.body || foco === guardarHabitualRef.current) ahorroRef.current?.focus();
-        setDatos((d) => d?.habitual ? { ...d, habitual: { ...d.habitual, importe: porSem } } : d);
+        if (foco === document.body || foco === guardarHabitualRef.current || foco === quitarHabitualRef.current) ahorroRef.current?.focus();
+        setDatos((d) => d?.habitual ? { ...d, habitual: { ...d.habitual, importe: porSem } } : d); // lo que se ve no cambia (quieto)
       }
     } catch (e) {
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar
-      setAvisoHabitual({ error: "No hay conexión con el servidor. No se sabe si el ahorro habitual quedó guardado." });
+      setAvisoHabitual({ error: `No hay conexión con el servidor. No se sabe si el ahorro habitual quedó ${porSem === null ? "quitado" : "guardado"}.` });
     } finally {
       setGuardandoHabitual(false);
     }
@@ -744,12 +746,15 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                   ayuda={(lunesAtr.length ? deSemanas(lunesAct) : "") + ayudaAhorro(titularAhorro, actualDado, lunesAct, lunesAtr.length ? "Vacío o 0: la semana actual va sin ahorro." : undefined)}
                   alEscribir={(t) => { setAhorroManual(t); setAvisoHabitual({}); cambioDeCobro(); }} />
               )}
-              {ofreceAhorro && (
+              {modo === "hoja" && conAhorro && (
                 <div className="field">
                   {nuevoHabitual !== null && nuevoHabitual !== titularAhorro?.importe && fase === "edicion" && (
-                    <button ref={guardarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>
+                    <button ref={guardarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void cambiarHabitual(nuevoHabitual)}>
                       {guardandoHabitual ? "Guardando…" : `Guardar como ahorro habitual (${formatearBs(nuevoHabitual)} por semana)`}
                     </button>
+                  )}
+                  {!!titularAhorro?.importe && fase === "edicion" && (
+                    <button ref={quitarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void cambiarHabitual(null)}>Quitar el ahorro habitual</button>
                   )}
                   <p className={avisoHabitual.error ? "err" : "hint"} role="status">{avisoHabitual.error ?? avisoHabitual.ok}</p>
                 </div>
