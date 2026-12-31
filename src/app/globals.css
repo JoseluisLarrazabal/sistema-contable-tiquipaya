@@ -223,6 +223,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .recent .tbl :is(th, td):first-child { padding-left: 16px; } /* la esquina redonda no toca el texto */
 .recent .tbl :is(th, td):last-child { padding-right: 16px; }
 .recent td .enlace + .enlace { margin-left: 8px; }
+.recent .tbl td.cob-recibos { white-space: normal; } /* la lista de recibos se parte: «Reimprimir» y «Anular» no se salen */
 /* Reimprimir es solo el icono: el blanco es de 32 px con ratón y de 44 px con el dedo o en pantalla angosta */
 .enlace.reimprimir { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; vertical-align: middle; border-radius: var(--radius); }
 .enlace.reimprimir:hover { background: var(--color-sunken); }
@@ -1377,7 +1378,7 @@ h3.arq-cap { padding-inline: 0; }
 }
 
 /* ---------- Cuentas por cobrar y por pagar ---------- */
-.ka-rec { display: block; } /* kardex de ahorros: el recibo de la devolución bajo su importe */
+.ka-rec { display: block; flex-basis: 100%; } /* kardex de ahorros: cada devolución en su renglón */
 .cta-totales { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
 .cta-totales > div { border: 1px solid var(--color-ink); background: var(--color-surface); padding: 8px 14px; min-width: 200px; border-radius: var(--radius); }
 .cta-totales dt { font-size: var(--text-sm); color: var(--color-ink-soft); }

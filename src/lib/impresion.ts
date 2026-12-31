@@ -170,12 +170,13 @@ const detalleSemanas = (s: SemanaRef[], gestion_cobro: number | null | undefined
 
 // Lo que se imprime de los recibos de un cobro (CTO, 30-dic): en rollo, el RECIBO-COBRO de lo que no lleva formulario (atrasadas, nivelación,
 // frecuencias y derecho al trabajo, con el ahorro nivelado) y, aparte, el ahorro de la semana actual y lo que no es cobro de ventanilla.
-// La hoja de ruta ya lleva su precio en el formulario y no se repite en rollo, salvo con su impresión apagada (conHoja = false).
-export function armarImpresion(recibos: ReciboImpreso[], conHoja = true): { cobro: ReciboCobro | null; aparte: ReciboImpreso[]; hojas: ReciboImpreso[] } {
-  const cobradas = recibos.filter((r) => r.frecuencia || (!conHoja && esHoja(r)));
+// La hoja de ruta ya lleva su precio en el formulario: al pedir el rollo, el servidor (recibos_de_grupo) no la manda. Si la manda es porque su
+// impresión está apagada, y entonces va en el recibo. Decide lo que llega, no lo que el navegador tenga leído del ajuste.
+export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro | null; aparte: ReciboImpreso[]; hojas: ReciboImpreso[] } {
+  const cobradas = recibos.filter((r) => r.frecuencia || esHoja(r));
   const nivelados = cobradas.length ? recibos.filter((r) => r.nivelado) : [];
   const delCobro = [...cobradas, ...nivelados];
-  const aparte = recibos.filter((r) => !delCobro.includes(r) && !esHoja(r));
+  const aparte = recibos.filter((r) => !delCobro.includes(r));
   const hojas = recibos.filter((r) => esHoja(r) && !r.anulado);
   if (!delCobro.length) return { cobro: null, aparte, hojas };
 

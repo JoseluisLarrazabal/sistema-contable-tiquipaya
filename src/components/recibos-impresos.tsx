@@ -8,9 +8,8 @@ import { montoEnLetras } from "@/lib/letras";
 
 // Se pinta en el body (portal) y solo se ve al imprimir: la pantalla del cajero queda oculta con @media print. Cada documento va en su papel (papelDe).
 // Lo que no lleva formulario de un cobro sale junto en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, en papel oficio).
-// conHoja: false con la impresión de la hoja apagada; entonces la hoja va en el rollo.
-export function RecibosImpresos({ recibos, hoja, conHoja }: { recibos: ReciboImpreso[]; hoja?: boolean; conHoja?: boolean }) {
-  const { cobro, aparte, hojas } = armarImpresion(recibos, conHoja);
+export function RecibosImpresos({ recibos, hoja }: { recibos: ReciboImpreso[]; hoja?: boolean }) {
+  const { cobro, aparte, hojas } = armarImpresion(recibos);
   const tickets = hoja ? [] : [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter((r) => papelDe(r) === "rollo").map(ticketDe)];
   return createPortal(
     <div className="print-root" aria-hidden="true">
