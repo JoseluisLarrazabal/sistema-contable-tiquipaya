@@ -8,7 +8,7 @@ import type { Rol } from "@/lib/menu";
 // ir: el cliente navega ahí (router.push) en vez de redirect() desde la acción, que su try/catch vería como fallo.
 // detalle: líneas bajo el mensaje (cada error de un archivo, lo que queda sin resolver). En un error, las pone ConDetalle.
 // confirmar: no se guardó nada; el formulario pregunta esto y, si la persona dice que sí, reenvía con «confirmar». si: el texto de ese botón.
-export type Estado = { ok?: string; error?: string; campo?: string; ir?: string; detalle?: string[]; confirmar?: string; si?: string; alerta?: boolean; valor?: string }; // valor: lo creado, si la pantalla lo necesita. alerta: se hizo, pero hay algo que atender
+export type Estado = { ok?: string; error?: string; campo?: string; ir?: string; detalle?: string[]; confirmar?: string; si?: string; alerta?: boolean; valor?: string }; // valor: lo creado, si la pantalla lo necesita; en una pregunta, qué se preguntó (vuelve como «confirmado»). alerta: se hizo, pero hay algo que atender
 export type Resultado = { ok: string; ir?: string; detalle?: string[]; confirmar?: string; si?: string; alerta?: boolean; valor?: string };
 export class ConDetalle extends Invalida {
   detalle: string[];

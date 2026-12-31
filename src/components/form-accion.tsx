@@ -71,7 +71,10 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
       onSubmit={(e) => {
         e.preventDefault();
         const datos = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); // el botón pulsado viaja como dato
-        if (confirmado.current) datos.set("confirmar", "si");
+        if (confirmado.current) {
+          datos.set("confirmar", "si");
+          if (estado.valor) datos.set("confirmado", estado.valor); // a qué pregunta se contestó que sí
+        }
         empezar(async () => {
           let r: Estado;
           try {

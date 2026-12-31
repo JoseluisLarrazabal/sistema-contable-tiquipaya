@@ -353,7 +353,7 @@ select.input { appearance: auto; }
 .acc > form, .acc > .hint, .acc > .cfg-detalle, .acc > .acc { margin: 12px 14px; }
 .acc > .cfg-filas { border: 0; }
 .acc > .warns { margin: 12px 14px; border: 1px solid var(--color-ink); }
-.acc > .pla-hist, .acc > .pla-sub { margin: 12px 14px 0; }
+.acc > .cta-datos, .acc > .pla-hist, .acc > .pla-sub { margin: 12px 14px 0; }
 .soc > .rep-ui:last-child { display: flex; flex-direction: column; gap: 12px; }
 .cfg-scroll.pla-hist .cfg-tabla { min-width: 0; }
 @media (max-width: 560px) { .pla-hist .cfg-tabla :is(th, td) { padding-inline: 8px; } }

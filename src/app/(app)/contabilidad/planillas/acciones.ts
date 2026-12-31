@@ -114,9 +114,29 @@ function contrato(f: FormData) {
 }
 
 export const registrarTrabajador = accion(async (f, rpc) => {
-  const persona = uuid(f, "persona", "Elige a la persona de la lista.");
-  await rpc("registrar_trabajador", { p_persona: persona, p_ingreso: dia(f, "ingreso", "Fecha de ingreso", true), ...contrato(f) });
-  return { ok: "Trabajador registrado." };
+  const datos = { p_ingreso: dia(f, "ingreso", "Fecha de ingreso", true), ...contrato(f) };
+  const registrado = { ok: "Trabajador registrado." };
+  if (f.get("registrada") === "si") {
+    await rpc("registrar_trabajador", { p_persona: uuid(f, "persona", "Elige a la persona de la lista.", "persona"), ...datos });
+    return registrado;
+  }
+  // La base no escribe nada si el C.I. ya es de alguien o si hay otra persona con ese nombre: se pregunta y se vuelve a enviar.
+  // «confirmado» dice a qué se contestó que sí: «homonimo» o el id de la persona que se mostró.
+  const visto = f.get("confirmar") === "si" ? String(f.get("confirmado") ?? "") : "";
+  const r = (await rpc("registrar_trabajador_nuevo", {
+    p_nombre: texto(f, "nombre", "Nombre completo", 120, true), p_documento: texto(f, "documento", "C.I.", 30, true),
+    p_telefono: texto(f, "telefono", "Teléfono", 30), ...datos,
+    p_otro_homonimo: visto === "homonimo", p_usar_persona: visto && visto !== "homonimo" ? visto : null,
+  })) as { existe?: { id: string; nombre: string }; homonimo?: string };
+  if (r.existe) return {
+    ok: "", valor: r.existe.id, si: "Usar a esta persona",
+    confirmar: `Ese C.I. ya está en el sistema: es de ${r.existe.nombre}. Si usas a esta persona quedan sus datos ya registrados: el nombre y el teléfono que escribiste no se guardan.`,
+  };
+  if (r.homonimo) return {
+    ok: "", valor: "homonimo", si: "Sí, es otra persona: registrar",
+    confirmar: `Ya hay una persona con ese nombre (código ${r.homonimo}). Si es la misma persona, marca «Ya está registrado en el sistema» y búscala.`,
+  };
+  return registrado;
 });
 
 export const guardarContrato = accion(async (f, rpc) => {
