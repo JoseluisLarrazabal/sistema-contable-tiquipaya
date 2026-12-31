@@ -1,9 +1,12 @@
 import Link from "next/link";
-import { etiquetaNivelacion, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
+import { conTraspasos, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, totalesMovimientos, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
+import { aCentavos } from "@/lib/dinero";
+import { ETIQUETA_ESTADO, moneda, textoDiferencia } from "@/lib/arqueo";
+import { FirmasArqueo } from "@/components/arqueo-impreso";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
-type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string; caja?: string };
+type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string; caja?: string; filtro?: string };
 
 function Cabecera({ clave, c, children }: { clave: keyof typeof REPORTES; c: Cab; children?: React.ReactNode }) {
   return (
@@ -12,6 +15,7 @@ function Cabecera({ clave, c, children }: { clave: keyof typeof REPORTES; c: Cab
         <p className="rep-org">{c.org}</p>
         <h2 className="rep-titulo">{REPORTES[clave].titulo}</h2>
         <p className="rep-periodo">Periodo: desde {formatearFecha(c.desde)} al {formatearFecha(c.hasta)}{c.caja && ` · ${c.caja}`}</p>
+        {c.filtro && <p className="rep-periodo rep-filtrado">Filtro: {c.filtro}</p>}
       </div>
       {children}
     </header>
@@ -164,7 +168,11 @@ export function HojaNivelaciones({ d, c }: { d: Nivelaciones; c: Cab }) {
 }
 
 // REP-03 y REP-04: Bs y $us siempre en columnas aparte; los saldos y totales salen de la base, por caja.
-export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingresos"; d: CajaReporte; c: Cab }) {
+export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingresos"; d: CajaReporte; c: Cab; f: FiltroCaja }) {
+  // El filtro elige filas; los saldos y totales de abajo siguen siendo de toda la caja.
+  const filtrado = textoFiltro(f) !== undefined;
+  const movimientos = filtrado ? filtrarCaja(d, f) : d.movimientos;
+  const totales = totalesMovimientos(movimientos);
   const usd = mostrarUsd(d);
   const bob = sumarCajas(d.cajas.filter((k) => k.moneda === "BOB"));
   const dol = usd ? sumarCajas(d.cajas.filter((k) => k.moneda === "USD")) : undefined;
@@ -183,7 +191,7 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
     <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={REPORTES[clave].titulo}>
       <Cabecera clave={clave} c={c}>
         <dl className="rep-inicial">
-          <dt>Saldo inicial</dt>
+          <dt>Saldo inicial{filtrado && " de toda la caja"}</dt>
           <dd className="num">Bs {bob ? dinero(bob.saldo_inicial) : "0,00"}</dd>
           {usd && <dd className="num">$us {dol ? dinero(dol.saldo_inicial) : "0,00"}</dd>}
         </dl>
@@ -198,8 +206,8 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
           </tr>
         </thead>
         <tbody>
-          {d.movimientos.length === 0 && <tr><td className="vacio" colSpan={cols}>No hay movimientos entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</td></tr>}
-          {d.movimientos.map((m, i) => (
+          {movimientos.length === 0 && <tr><td className="vacio" colSpan={cols}>{d.movimientos.length > 0 ? "Ningún movimiento coincide con el filtro." : `No hay movimientos entre el ${formatearFecha(c.desde)} y el ${formatearFecha(c.hasta)}.`}</td></tr>}
+          {movimientos.map((m, i) => (
             <tr key={`${m.recibo}-${m.caja}-${i}`} className={m.anulado ? "void" : undefined}>
               <td className="mono">{formatearFecha(m.fecha)} {m.hora}</td>
               <td className="cut">{m.operacion}</td>
@@ -212,8 +220,23 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
           ))}
         </tbody>
       </table>
+      {filtrado && (
+        <>
+          <table className="rep-resumen">
+            <caption>Total de lo filtrado</caption>
+            <thead><tr><th scope="col"><span className="sr">Concepto</span></th>{totales.map((t) => <th key={t.moneda} scope="col" className="num">{t.moneda === "USD" ? "Dólares $us" : "Efectivo Bs"}</th>)}</tr></thead>
+            <tbody>
+              {f.mostrar !== "egresos" && <tr><th scope="row">Ingresos</th>{totales.map((t) => <td key={t.moneda} className="num"><b>{dinero(t.ingresos)}</b></td>)}</tr>}
+              {f.mostrar !== "ingresos" && <tr><th scope="row">Egresos</th>{totales.map((t) => <td key={t.moneda} className="num"><b>{dinero(t.egresos)}</b></td>)}</tr>}
+              {totales.some((t) => t.anteriores !== 0) && <tr><th scope="row">Anulaciones de días anteriores</th>{totales.map((t) => <td key={t.moneda} className="num">{dinero(t.anteriores)}</td>)}</tr>}
+            </tbody>
+          </table>
+          {mezclaConceptos(f, movimientos) && <p className="hint rep-nota">{NOTA_MEZCLA}</p>}
+          {conTraspasos(d, movimientos) && <p className="hint rep-nota">Incluye traspasos entre cajas: cuentan en la que entrega y en la que recibe.</p>}
+        </>
+      )}
       <table className="rep-resumen">
-        <caption className="sr">Totales del periodo</caption>
+        <caption className={filtrado ? undefined : "sr"}>{filtrado ? "Saldos y totales de toda la caja, sin el filtro" : "Totales del periodo"}</caption>
         <thead><tr><th scope="col"><span className="sr">Concepto</span></th><th scope="col" className="num">Efectivo Bs</th>{usd && <th scope="col" className="num">Dólares $us</th>}</tr></thead>
         <tbody>
           {fila("Saldo inicial", (k) => k.saldo_inicial)}
@@ -227,6 +250,73 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
           {fila(clave === "caja-ahorro" ? "Saldo final" : "Saldo en efectivo y total en dólares", (k) => k.saldo_final, true)}
         </tbody>
       </table>
+      <Pie c={c} />
+    </article>
+  );
+}
+
+// Arqueo de un periodo: lo que entró y lo que salió de una caja, su saldo según el sistema y los conteos que se hicieron.
+export function HojaArqueo({ d, c }: { d: ArqueoReporte; c: Cab }) {
+  const k = d.reporte.cajas[0];
+  const { entradas, salidas, anteriores } = partesArqueo(d.reporte.movimientos);
+  const ultimo = d.conteos.at(-1);
+  const m = moneda(k.moneda);
+  const tabla = (titulo: string, filas: Movimiento[], importe: (x: Movimiento) => number | null, pie: string, total: number, vacio: string) => (
+    <table className="rep-tbl rep-arqueo">
+      <caption>{titulo}</caption>
+      <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Recibo</th><th scope="col">Persona</th><th scope="col">Detalle</th><th scope="col" className="num">Importe {m}</th></tr></thead>
+      <tbody>
+        {filas.length === 0 && <tr><td className="vacio" colSpan={5}>{vacio}</td></tr>}
+        {filas.map((x, i) => (
+          <tr key={`${x.recibo}-${i}`} className={x.anulado ? "void" : undefined}>
+            <td className="mono">{formatearFecha(x.fecha)} {x.hora}</td>
+            <td className="mono"><Link prefetch={false} href={rutaRecibo(reciboConAnio(x.recibo, x.fecha))}>{x.recibo}</Link><Marca d={x} /></td>
+            <td>{x.cliente}</td>
+            <td>{[x.operacion, x.detalle].filter(Boolean).join(" · ")}</td>
+            <td className="num">{celda(importe(x))}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot><tr className="rep-total"><th scope="row" colSpan={4}>{pie}</th><td className="num"><b>{dinero(total)}</b></td></tr></tfoot>
+    </table>
+  );
+  return (
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES.arqueo.titulo}>
+      <Cabecera clave="arqueo" c={c}>
+        <dl className="rep-inicial"><dt>Saldo inicial</dt><dd className="num">{m} {dinero(k.saldo_inicial)}</dd></dl>
+      </Cabecera>
+      {tabla("Lo que entró", entradas, (x) => x.ingreso, "Total entradas", k.ingresos, "No entró dinero en el periodo.")}
+      {tabla("Lo que salió", salidas, (x) => x.egreso, "Total salidas", k.egresos, "No salió dinero en el periodo.")}
+      {anteriores.length > 0 && tabla("Anulaciones de recibos de días anteriores", anteriores, (x) => x.ingreso ?? -(x.egreso ?? 0), "Total anulaciones", k.anulaciones_previas, "")}
+      <table className="rep-resumen">
+        <caption className="sr">Saldo según el sistema</caption>
+        <tbody>
+          <tr><th scope="row">Saldo inicial</th><td className="num">{dinero(k.saldo_inicial)}</td></tr>
+          <tr><th scope="row">Total entradas</th><td className="num">{dinero(k.ingresos)}</td></tr>
+          <tr><th scope="row">Total salidas</th><td className="num">{dinero(k.egresos)}</td></tr>
+          {anteriores.length > 0 && <tr><th scope="row">Anulaciones de días anteriores</th><td className="num">{dinero(k.anulaciones_previas)}</td></tr>}
+          <tr className="rep-total"><th scope="row">Saldo final según el sistema</th><td className="num"><b>{m} {dinero(k.saldo_final)}</b></td></tr>
+        </tbody>
+      </table>
+      {d.conteos.length === 0 ? <p className="rep-vacio">No se contó esta caja entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</p> : (
+        <table className="rep-tbl rep-arqueo">
+          <caption>Conteos del periodo</caption>
+          <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Contó</th><th scope="col" className="num">Esperado {m}</th><th scope="col" className="num">Contado {m}</th><th scope="col" className="num">Diferencia</th><th scope="col">Estado</th></tr></thead>
+          <tbody>
+            {d.conteos.map((x) => (
+              <tr key={x.conteo_id}>
+                <td className="mono">{formatearFecha(x.fecha)} {x.hora}</td>
+                <td>{x.usuario ?? "—"}</td>
+                <td className="num">{dinero(Number(x.esperado))}</td>
+                <td className="num">{dinero(Number(x.contado))}</td>
+                <td className="num">{textoDiferencia(aCentavos(Number(x.diferencia)), k.moneda)}</td>
+                <td>{ETIQUETA_ESTADO[x.estado]}{x.dia && `, cierre del ${formatearFecha(x.dia)}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <FirmasArqueo del_delegado={d.del_delegado} responsable_nombre={ultimo?.responsable_nombre ?? null} supervisor_nombre={ultimo ? ultimo.supervisor_nombre : d.supervisor_nombre} />
       <Pie c={c} />
     </article>
   );

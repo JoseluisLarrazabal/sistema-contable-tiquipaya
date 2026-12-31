@@ -60,3 +60,25 @@ La contadora elige un periodo, ve el reporte, lo imprime (o lo guarda como PDF) 
 - **Retenciones.** REP-01/02 suman el importe de las líneas (bruto); `/caja` suma el neto de retenciones. Hoy ninguna pantalla registra retenciones; cuando exista, hay que mostrarlas en el reporte para que cuadre.
 - **Excel.** `write-excel-file` (4.1.21, MIT, sin vulnerabilidades en `pnpm audit`); `exceljs` quedó descartada en `docs/arquitectura.md`. Ruta `/reportes/excel` (CON y ADM, 401/403/400 con texto).
 - **Ruta.** Una sola página `/reportes?r=<reporte>&desde=&hasta=`; impresión del navegador con `@page` con nombre (carta vertical u horizontal).
+
+## Filtro y arqueo (30-dic)
+
+### Filtro de los movimientos de caja
+
+En «Control de ingresos y egresos de caja» y en el de la caja de ahorro (mismo componente). Además de fechas y cajas: **Mostrar** (todo, solo ingresos, solo egresos), **Operación** (los conceptos de los recibos del periodo) y **Buscar** (persona, detalle o número de recibo, sin distinguir tildes ni mayúsculas).
+
+- Van en la URL (`mostrar`, `operacion`, `q`) y se aplican igual en pantalla, papel y Excel con `filtrarCaja` (`src/lib/reportes.ts`). `leerFiltro` valida y recorta lo que llega.
+- Con un filtro puesto, la cabecera lo dice, hay un **total de lo filtrado** (sin anulados, por moneda; las anulaciones de días anteriores, aparte) y los saldos quedan rotulados como **de toda la caja**.
+- «Operación» mira todos los conceptos del recibo (`conceptos`, que `reporte_caja` devuelve desde `20270303000000`), no el texto «Hoja de ruta (+2)». Un recibo de varios conceptos entra entero y el total lo dice («Recibos con: …» y una nota).
+- Con varias cajas, un traspaso filtrado cuenta en la que entrega y en la que recibe: el total lo avisa.
+- Los atajos de fecha conservan el filtro. Las pestañas no lo arrastran, igual que las cajas marcadas.
+
+### Pestaña «Arqueo»
+
+Pedido de Anett: imprimir el arqueo de lo que salió y entró, en Reportes. Una caja de efectivo (un banco no se arquea; se abre en la caja propia de quien entra, si tiene) y un periodo de hasta 31 días, hoy por omisión; carta vertical y Excel.
+
+- Un conteo es del día que se contó: el de su precierre si lo tiene, aunque se haya hecho al día siguiente. La hoja muestra la fecha y hora reales del conteo.
+- Saldo inicial, lo que entró y lo que salió con sus totales, saldo final según el sistema, los conteos del periodo (o «No se contó…») y las dos firmas del arqueo (`FirmasArqueo`, la misma que la impresión de cada conteo).
+- El dinero sale de `reporte_caja` (mismas cifras que «Ingresos y egresos»). Los conteos y los nombres de las firmas, de `arqueos_periodo` (migración `20270303000000`, solo lectura, prueba 247): `arqueos_anteriores` trae los últimos 100 sin mirar fechas y de un periodo viejo diría que no se contó.
+- **Roles:** los de Reportes (CON, ADM, VEN y FIS). No ven nada que no vieran ya con `arqueo_detalle` y `reporte_caja`.
+- Las firmas toman los nombres del último conteo del periodo; sin conteo, quedan para escribir (en la caja del delegado, con su nombre).

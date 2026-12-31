@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hojaCaja, hojaIngresos, hojaNivelaciones } from "./reportes-excel.ts";
+import { hojaArqueo, hojaCaja, hojaIngresos, hojaNivelaciones } from "./reportes-excel.ts";
+import { leerFiltro } from "./reportes.ts";
 import type { CajaReporte, Ingresos } from "./reportes.ts";
 
 const ing: Ingresos = { desde: "2026-12-01", hasta: "2026-12-02", total: { cantidad: 2, bs: 90.1, usd: 0 }, grupos: [
@@ -82,4 +83,21 @@ test("REP-05: importes como números, la anulada marcada y el total de la base",
   assert.equal(valores.at(-2)!.at(-1), "Anulado");
   assert.deepEqual(valores.at(-1)!.slice(6), [3, "", 270, 0, ""]);
   assert.equal(h.anchos.length, valores.at(-1)!.length);
+});
+
+test("caja filtrada: dice el filtro, suma lo filtrado y rotula los saldos como de toda la caja", () => {
+  const h = hojaCaja("caja-ingresos", caja, undefined, leerFiltro("egresos"));
+  const textos = h.filas.map((f) => f.map((x) => (x && typeof x === "object" && "value" in x ? x.value : x)).join("|"));
+  assert.ok(textos.includes("Filtro: Solo egresos"));
+  assert.ok(textos.some((t) => t.startsWith("Saldo inicial") && t.includes("(toda la caja)")));
+  assert.ok(textos.includes("Total de lo filtrado"));
+  assert.ok(textos.includes("Saldos y totales de toda la caja, sin el filtro"));
+  assert.ok(!hojaCaja("caja-ingresos", caja).filas.some((f) => String((f[0] as { value?: unknown })?.value).startsWith("Filtro")));
+});
+
+test("arqueo en Excel: saldos, detalle, conteos y lo dice si no se contó", () => {
+  const d = { reporte: { ...caja, cajas: [caja.cajas[0]] }, del_delegado: false, supervisor_nombre: null, conteos: [] };
+  const textos = (x: typeof d) => hojaArqueo(x, "Caja: X").filas.map((f) => f.map((c) => (c && typeof c === "object" && "value" in c ? c.value : c)).join("|"));
+  assert.ok(textos(d).includes("No se contó esta caja en el periodo."));
+  assert.ok(textos(d).some((t) => t.includes("Saldo final según el sistema")));
 });

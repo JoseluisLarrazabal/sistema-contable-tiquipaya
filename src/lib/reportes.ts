@@ -1,16 +1,17 @@
 // Reportes (REP-01 a REP-05): tipos de lo que devuelve la base, periodo y atajos. Las cifras vienen hechas de la base (una sola fuente
 // para pantalla, impresión y Excel); aquí solo se validan fechas y se dan formato.
 import { fechaReal } from "./fechas.ts";
-import { formatearFecha } from "./buscar.ts";
+import { coincide, formatearFecha } from "./buscar.ts";
 import { aCentavos, formatearMonto } from "./dinero.ts";
 
-export type ClaveReporte = "ingresos-documento" | "resumen-ingresos" | "caja-ahorro" | "caja-ingresos" | "nivelaciones";
+export type ClaveReporte = "ingresos-documento" | "resumen-ingresos" | "caja-ahorro" | "caja-ingresos" | "arqueo" | "nivelaciones";
 
 export const REPORTES: Record<ClaveReporte, { titulo: string; corto: string; maxDias: number; horizontal: boolean }> = {
   "ingresos-documento": { titulo: "Ingresos por documento", corto: "Ingresos por documento", maxDias: 31, horizontal: false },
   "resumen-ingresos": { titulo: "Resumen de ingresos", corto: "Resumen de ingresos", maxDias: 366, horizontal: false },
   "caja-ahorro": { titulo: "Control de ingresos y egresos de la caja de ahorro", corto: "Caja de ahorro", maxDias: 31, horizontal: true },
   "caja-ingresos": { titulo: "Control de ingresos y egresos de caja", corto: "Ingresos y egresos", maxDias: 31, horizontal: true },
+  arqueo: { titulo: "Arqueo de caja", corto: "Arqueo", maxDias: 31, horizontal: false },
   nivelaciones: { titulo: "Nivelaciones por periodo", corto: "Nivelaciones", maxDias: 366, horizontal: true },
 };
 export const CLAVES = Object.keys(REPORTES) as ClaveReporte[];
@@ -28,7 +29,7 @@ export type Ingresos = { desde: string; hasta: string; grupos: Grupo[]; total: C
 export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; anulaciones_previas: number; neto: number; saldo_final: number;
   entregas_recibidas: number; entregas_hechas: number; entregas: { caja: string; recibidas: number; hechas: number }[] };
 export type Movimiento = { fecha: string; hora: string; caja: string; moneda: "BOB" | "USD"; operacion: string; cliente: string | null; detalle: string | null;
-  recibo: string; ingreso: number | null; egreso: number | null; anulado: boolean; anula?: string };
+  recibo: string; ingreso: number | null; egreso: number | null; anulado: boolean; anula?: string; conceptos?: string[] };
 export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: string; cajas: CajaPeriodo[]; movimientos: Movimiento[] };
 
 // REP-05: una fila por recibo; semanas solo consta cuando el recibo cobró semanas ya transcurridas.
@@ -97,6 +98,54 @@ export function textoCajas(elegidas: { nombre: string }[], disponibles: number):
   if (elegidas.length === 0) return disponibles > 1 ? "Cajas: todas" : undefined;
   return `${elegidas.length === 1 ? "Caja" : "Cajas"}: ${elegidas.map((c) => c.nombre).join(", ")}`;
 }
+
+// ---- filtro de los movimientos de caja: no toca los saldos, que son de toda la caja
+export const MOSTRAR = { todo: "Todo", ingresos: "Solo ingresos", egresos: "Solo egresos" } as const;
+export type FiltroCaja = { mostrar: keyof typeof MOSTRAR; operacion: string; q: string };
+export const LARGO_BUSCAR = 60;
+
+// Lo que llega de la URL: un valor desconocido no filtra y los textos se recortan.
+export function leerFiltro(mostrar?: string | null, operacion?: string | null, q?: string | null): FiltroCaja {
+  return { mostrar: mostrar === "ingresos" || mostrar === "egresos" ? mostrar : "todo", operacion: (operacion ?? "").trim().slice(0, 120), q: (q ?? "").trim().slice(0, LARGO_BUSCAR) };
+}
+export const parametrosFiltro = (f: FiltroCaja): Record<string, string> => ({ ...(f.mostrar !== "todo" && { mostrar: f.mostrar }), ...(f.operacion && { operacion: f.operacion }), ...(f.q && { q: f.q }) });
+export const textoFiltro = (f: FiltroCaja): string | undefined =>
+  [f.mostrar !== "todo" && MOSTRAR[f.mostrar], f.operacion && `Recibos con: ${f.operacion}`, f.q && `Buscar: «${f.q}»`].filter(Boolean).join(" · ") || undefined;
+
+// «operacion» solo nombra el primer concepto del recibo («Hoja de ruta (+2)»): se filtra por la lista completa.
+const conceptosDe = (m: Movimiento) => (m.conceptos?.length ? m.conceptos : [m.operacion]);
+export const opcionesOperacion = (movimientos: Movimiento[], elegida: string) =>
+  [...new Set([...movimientos.flatMap(conceptosDe), ...(elegida ? [elegida] : [])])].sort((a, b) => a.localeCompare(b, "es"));
+export const NOTA_MEZCLA = "Los recibos con varios conceptos entran enteros: el total incluye también sus otros conceptos.";
+export const mezclaConceptos = (f: FiltroCaja, filtrados: Movimiento[]) => f.operacion !== "" && filtrados.some((m) => !m.anulado && conceptosDe(m).length > 1);
+
+export const filtrarCaja = (r: CajaReporte, f: FiltroCaja): Movimiento[] => r.movimientos.filter((m) =>
+  (f.mostrar === "todo" || (f.mostrar === "ingresos" ? m.ingreso : m.egreso) != null)
+  && (!f.operacion || conceptosDe(m).includes(f.operacion))
+  && (!f.q || coincide(`${m.recibo} ${m.cliente ?? ""} ${m.detalle ?? ""}`, f.q)));
+
+export type TotalMovimientos = { moneda: "BOB" | "USD"; ingresos: number; egresos: number; anteriores: number };
+// Como los totales de la base: lo anulado no suma, y la anulación de un recibo de antes va aparte, con su signo.
+export function totalesMovimientos(movimientos: Movimiento[]): TotalMovimientos[] {
+  return (["BOB", "USD"] as const).map((moneda) => {
+    const de = movimientos.filter((m) => m.moneda === moneda && !m.anulado);
+    const s = (f: (m: Movimiento) => number) => de.reduce((a, m) => a + aCentavos(f(m)), 0) / 100;
+    return { moneda, ingresos: s((m) => (m.anula ? 0 : m.ingreso ?? 0)), egresos: s((m) => (m.anula ? 0 : m.egreso ?? 0)), anteriores: s((m) => (m.anula ? m.ingreso ?? -(m.egreso ?? 0) : 0)) };
+  }).filter((t) => t.moneda === "BOB" || movimientos.some((m) => m.moneda === "USD"));
+}
+// Entre varias cajas, un traspaso filtrado suma en la que entrega y en la que recibe: hay que decirlo.
+export const conTraspasos = (r: CajaReporte, movimientos: Movimiento[]) => variasCajas(r) && movimientos.some((m) => m.detalle?.startsWith("Traspaso "));
+
+// ---- arqueo de un periodo: la caja del reporte (una sola) y sus conteos
+export type ConteoPeriodo = { conteo_id: string; fecha: string; hora: string; usuario: string | null; esperado: number | string; contado: number | string; diferencia: number | string;
+  estado: string; dia: string | null; responsable_nombre: string | null; supervisor_nombre: string | null };
+export type ArqueoReporte = { reporte: CajaReporte; del_delegado: boolean; supervisor_nombre: string | null; conteos: ConteoPeriodo[] };
+// Lo anulado en el periodo queda a la vista en su lado (no suma); la anulación de un recibo de antes va aparte.
+export const partesArqueo = (movimientos: Movimiento[]) => ({
+  entradas: movimientos.filter((m) => m.ingreso != null && !m.anula),
+  salidas: movimientos.filter((m) => m.egreso != null && !m.anula),
+  anteriores: movimientos.filter((m) => m.anula),
+});
 
 // ---- periodo
 const MS_DIA = 86_400_000;

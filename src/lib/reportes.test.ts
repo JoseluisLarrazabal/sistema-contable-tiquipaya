@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { atajos, cant, diasInclusive, dinero, mostrarUsd, sumarDias, textoSemanas, validarPeriodo, soloCajas, sumarCajas, textoCajas, type CajaPeriodo, type CajaReporte } from "./reportes.ts";
+import { atajos, cant, conTraspasos, diasInclusive, dinero, filtrarCaja, leerFiltro, mezclaConceptos, mostrarUsd, opcionesOperacion, parametrosFiltro, partesArqueo, sumarDias, textoFiltro, textoSemanas, totalesMovimientos, validarPeriodo, soloCajas, sumarCajas, textoCajas, type CajaPeriodo, type CajaReporte, type Movimiento } from "./reportes.ts";
 
 const HOY = "2026-12-20";
 const ok = (d?: string, h?: string, max = 31) => validarPeriodo(d, h, HOY, max);
@@ -88,4 +88,65 @@ test("la cabecera dice qué cajas entran", () => {
   assert.equal(textoCajas([], 1), undefined);
   assert.equal(textoCajas([{ nombre: "Uno" }], 3), "Caja: Uno");
   assert.equal(textoCajas([{ nombre: "Uno" }, { nombre: "Dos" }], 3), "Cajas: Uno, Dos");
+});
+
+const mov = (x: Partial<Movimiento>): Movimiento => ({ fecha: HOY, hora: "09:00", caja: "A", moneda: "BOB", operacion: "Hoja de ruta", cliente: null, detalle: null, recibo: "HR 000001", ingreso: null, egreso: null, anulado: false, ...x });
+const movs: Movimiento[] = [
+  mov({ cliente: "José Peñaranda Ficticio", detalle: "4821 KTR", recibo: "HR 000123", ingreso: 0.1 }),
+  mov({ cliente: "Ana Inventada", operacion: "Gasto menor", detalle: "papelería", recibo: "EG 000007", egreso: 40 }),
+  mov({ ingreso: 0.2 }),
+  mov({ ingreso: 500, anulado: true }),
+  mov({ operacion: "Gasto menor", egreso: -15, anula: "EG 000001" }),
+  mov({ moneda: "USD", caja: "U", ingreso: 7 }),
+];
+const conMovs: CajaReporte = { ...tres, movimientos: movs };
+const recibos = (mostrar?: string, operacion?: string, q?: string) => filtrarCaja(conMovs, leerFiltro(mostrar, operacion, q)).map((m) => m.recibo);
+
+test("filtro de caja: lo que llega de la URL se valida y se recorta", () => {
+  assert.deepEqual(leerFiltro("=1", null, "   "), { mostrar: "todo", operacion: "", q: "" });
+  assert.equal(leerFiltro("egresos", " Gasto menor ", "x".repeat(500)).q.length, 60);
+  assert.equal(leerFiltro(undefined, "y".repeat(500)).operacion.length, 120);
+  assert.equal(textoFiltro(leerFiltro()), undefined);
+  assert.equal(textoFiltro(leerFiltro("ingresos", "Hoja de ruta", "peña")), "Solo ingresos · Recibos con: Hoja de ruta · Buscar: «peña»");
+  assert.deepEqual(parametrosFiltro(leerFiltro("todo", "", "ktr")), { q: "ktr" });
+});
+
+test("filtro de caja: mostrar, operación y buscar sin tildes ni mayúsculas, juntos", () => {
+  assert.equal(recibos().length, movs.length);
+  assert.equal(recibos("egresos").length, 2);
+  assert.deepEqual(recibos("todo", "Gasto menor"), ["EG 000007", "HR 000001"]);
+  assert.deepEqual(recibos("todo", "", "penaranda JOSE"), ["HR 000123"]);
+  assert.deepEqual(recibos("todo", "", "PAPELERIA"), ["EG 000007"]);
+  assert.deepEqual(recibos("todo", "", "eg 000007"), ["EG 000007"]);
+  assert.deepEqual(recibos("ingresos", "Gasto menor"), []);
+});
+
+test("filtro de caja: un recibo de varios conceptos sale por cualquiera de ellos y el total lo avisa", () => {
+  const mixto = [mov({ recibo: "HR 1", conceptos: ["Hoja de ruta"], ingreso: 90 }), mov({ recibo: "HR 2", operacion: "Hoja de ruta (+2)", conceptos: ["Cuota sindical", "Hoja de ruta"], ingreso: 200 })];
+  const por = (operacion: string) => filtrarCaja({ ...tres, movimientos: mixto }, leerFiltro("todo", operacion)).map((m) => m.recibo);
+  assert.deepEqual(por("Hoja de ruta"), ["HR 1", "HR 2"]);
+  assert.deepEqual(por("Cuota sindical"), ["HR 2"]);
+  assert.deepEqual(opcionesOperacion(mixto, ""), ["Cuota sindical", "Hoja de ruta"]);
+  assert.deepEqual(opcionesOperacion([], "Alquiler"), ["Alquiler"]);
+  assert.equal(totalesMovimientos(filtrarCaja({ ...tres, movimientos: mixto }, leerFiltro("todo", "Hoja de ruta")))[0].ingresos, 290);
+  assert.equal(mezclaConceptos(leerFiltro("todo", "Hoja de ruta"), mixto), true);
+  assert.equal(mezclaConceptos(leerFiltro("todo", "Hoja de ruta"), [mixto[0]]), false);
+  assert.equal(mezclaConceptos(leerFiltro("ingresos"), mixto), false);
+});
+
+test("total de lo filtrado: sin anulados, por moneda y con las anulaciones de antes aparte", () => {
+  assert.deepEqual(totalesMovimientos(movs), [{ moneda: "BOB", ingresos: 0.3, egresos: 40, anteriores: 15 }, { moneda: "USD", ingresos: 7, egresos: 0, anteriores: 0 }]);
+  assert.deepEqual(totalesMovimientos([]), [{ moneda: "BOB", ingresos: 0, egresos: 0, anteriores: 0 }]);
+});
+
+test("traspasos en un total filtrado: solo se avisa con varias cajas", () => {
+  const t = [mov({ detalle: "Traspaso a B", egreso: 1 })];
+  assert.equal(conTraspasos(tres, t), true);
+  assert.equal(conTraspasos({ ...tres, cajas: [tres.cajas[0]] }, t), false);
+  assert.equal(conTraspasos(tres, movs), false);
+});
+
+test("arqueo: entradas, salidas y anulaciones de antes, sin repetir ni perder filas", () => {
+  const p = partesArqueo(movs);
+  assert.deepEqual([p.entradas.length, p.salidas.length, p.anteriores.length], [4, 1, 1]);
 });
