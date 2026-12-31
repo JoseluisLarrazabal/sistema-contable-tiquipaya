@@ -85,7 +85,7 @@ create function pg_temp.datos(p_nombre text, p_cat text, p_fecha date, p_importe
 create function pg_temp.comprar(p_k text, p_cat text, p_fecha date, p_importe numeric, p_mas jsonb default '{}') returns text language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.comprar_activo('clave-' || p_k, pg_temp.datos('Activo ' || p_k, p_cat, p_fecha, p_importe, p_mas));
+  v := public.comprar_activo('clave-' || p_k, pg_temp.datos('Activo ' || p_k, p_cat, p_fecha, p_importe, p_mas), true); -- el aviso de compra repetida se prueba aparte
   insert into ids values (p_k, (v ->> 'id')::uuid), ('op_' || p_k, (v ->> 'operacion_id')::uuid) on conflict (k) do nothing;
   set constraints all immediate; set constraints all deferred;
   return 'ok';
@@ -110,8 +110,10 @@ begin
 exception when others then return sqlstate || ': ' || sqlerrm; end $$;
 
 -- ============================================================ la subcuenta en cada movimiento
+update reloj set hoy = '2027-01-05'; -- pagadas el mismo día de la compra
 select is(pg_temp.comprar('a', 'EQ', '2027-01-05', 4800), 'ok', 'compra a');
 select is(pg_temp.comprar('b', 'EQ', '2027-01-05', 2400), 'ok', 'compra b');
+update reloj set hoy = '2027-06-10';
 -- v ya estaba en los libros: su costo y lo depreciado no tienen subcuenta.
 select is(pg_temp.err($$select app.crear_asiento('2027-01-05', 'ajuste', 'Saldos anteriores ficticios', '[{"cuenta":"1230801","debe":1200},{"cuenta":"1240105","haber":200},{"cuenta":"21","haber":1000}]')$$), 'ok', 'lo anterior, sin subcuenta');
 insert into ids select 'v', public.guardar_activo(null, '{"categoria":"EQ","nombre":"Activo v","fecha_compra":"2027-01-05","costo":1200,"dep_inicial":200,"dep_inicial_hasta":"2027-01-31"}');

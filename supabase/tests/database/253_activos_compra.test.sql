@@ -85,7 +85,7 @@ create function pg_temp.datos(p_nombre text, p_cat text, p_fecha date, p_importe
 create function pg_temp.comprar(p_k text, p_cat text, p_fecha date, p_importe numeric, p_mas jsonb default '{}') returns text language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.comprar_activo('clave-' || p_k, pg_temp.datos('Activo ' || p_k, p_cat, p_fecha, p_importe, p_mas));
+  v := public.comprar_activo('clave-' || p_k, pg_temp.datos('Activo ' || p_k, p_cat, p_fecha, p_importe, p_mas), true); -- el aviso de compra repetida se prueba aparte
   insert into ids values (p_k, (v ->> 'id')::uuid), ('op_' || p_k, (v ->> 'operacion_id')::uuid) on conflict (k) do nothing;
   set constraints all immediate; set constraints all deferred;
   return 'ok';
@@ -118,7 +118,15 @@ select results_eq($$select concepto_codigo, total, beneficiario, respaldo from p
 select results_eq($$select compra_comprobante like 'EG-2027-%', compra_anulada, estado, costo from public.activos_fijos() where id = pg_temp.v('a')$$,
   $$values (true, false, 'en_uso', 4800.00)$$, 'la ficha muestra su comprobante');
 select is((select a.glosa like 'Por concepto de compra de activo fijo: Compra ficticia%' from app.asiento a join app.activo_fijo f on f.asiento_id = a.id where f.id = pg_temp.v('a')), true, 'con la glosa de un egreso');
-select is(pg_temp.descuadre('2027-03-31'), '', 'el registro y los libros cuadran');
+-- El dinero sale hoy; la fecha de compra es solo la del activo. El cuadre cuenta el costo desde el pago.
+select results_eq($$select o.fecha, s.fecha, f.fecha_compra from app.activo_fijo f join app.operacion o on o.id = f.compra_operacion_id join app.asiento s on s.id = f.asiento_id where f.id = pg_temp.v('a')$$,
+  $$values ('2027-06-10'::date, '2027-06-10'::date, '2027-03-05'::date)$$, 'egreso y asiento con la fecha de hoy');
+select is(concat(pg_temp.descuadre('2027-03-31'), pg_temp.descuadre('2027-06-10')), '', 'el registro y los libros cuadran, antes y después del pago');
+
+-- Compra repetida: mismo día, moneda y proveedor.
+select is(public.comprar_activo('clave-otra', pg_temp.datos('Otra', 'EQ', '2027-03-05', 4800, '{"beneficiario":"  PROVEEDOR   ficticio "}')) #>> '{previo,total}', '4800.00', 'al mismo proveedor hoy: avisa');
+select ok(public.comprar_activo('clave-otra', pg_temp.datos('Otra', 'EQ', '2027-03-04', 10)) -> 'previo' ? 'comprobante', 'también con otro importe y otra fecha de compra');
+select is((select count(*)::int from app.activo_fijo), 1, 'sin confirmar no se guarda nada');
 
 -- Reintentar no compra dos veces.
 select is(pg_temp.comprar('a', 'EQ', '2027-03-05', 4800), 'ok', 'el mismo envío otra vez');
@@ -131,22 +139,22 @@ select is(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"ingr
 select is(pg_temp.comprar('cheque', 'EQ', '2027-03-05', 1000, '{"caja":"BNK","respaldo":"Cheque 12"}'), 'ok', 'compra con cheque');
 select is(pg_temp.saldo('15'), 4000.00, 'sale del banco');
 select is(pg_temp.comprar('b', 'EQ', '2027-03-05', 1000, '{"caja":"BNK","respaldo":"sin número"}'), 'P0001: Escribe en el respaldo el número del cheque o de la transferencia.', 'el banco pide el número');
+insert into app.tipo_cambio (org_id, fecha, valor, evidencia) values ('aaaaaaaa-0000-0000-0000-000000000001', '2027-06-10', 8, 'prueba');
 select is(pg_temp.comprar('u', 'MAQ', '2027-03-05', 100, '{"caja":"USD"}'), 'ok', 'compra en dólares');
-select is((select costo from app.activo_fijo where id = pg_temp.v('u')), 700.00, 'el costo queda en Bs, a la tasa del día de la compra');
+select is((select costo from app.activo_fijo where id = pg_temp.v('u')), 800.00, 'el costo queda en Bs, a la tasa de hoy');
 select results_eq($$select l.debe, l.haber, l.importe_me, l.tc from app.asiento_linea l join app.activo_fijo f on f.asiento_id = l.asiento_id where f.id = pg_temp.v('u') order by l.n$$,
-  $$values (700.00, 0.00, null::numeric, null::numeric), (0.00, 700.00, 100.00, 7.000000)$$, 'la caja en dólares se mueve en dólares');
-select matches(pg_temp.comprar('s', 'EQ', '2027-02-01', 100, '{"caja":"USD"}'), '^P0001: .*tipo de cambio', 'sin tipo de cambio para ese día no se compra en dólares');
+  $$values (800.00, 0.00, null::numeric, null::numeric), (0.00, 800.00, 100.00, 8.000000)$$, 'la caja en dólares se mueve en dólares');
 
--- Saldo, fechas y periodo, como cualquier egreso; y nada queda a medias.
+-- Saldo y fechas; y nada queda a medias.
 select matches(pg_temp.comprar('x', 'EQ', '2027-03-05', 500000), '^P0001: .*[Ss]aldo', 'sin saldo no se compra');
 select matches(pg_temp.comprar('x', 'EQ', '2027-06-11', 100), '^P0001: .*futura', 'ni con fecha futura');
-select matches(pg_temp.comprar('x', 'EQ', '2026-12-31', 100), '^P0001: .*periodo', 'ni fuera de un periodo abierto');
 select is((select count(*)::int from app.activo_fijo), 3, 'los rechazos no dejan activos');
 
 -- El concepto es solo para esto.
 select matches(pg_temp.err($$select public.registrar_egreso('eg-1', '{"caja":"ING","concepto":"COMPRA-ACTIVO","importe":10,"beneficiario":"X","glosa":"x","respaldo":"1"}')$$),
   '^P0001: La compra de un activo se registra en', 'no se usa desde Egresos');
 select is((select ok from public.estado_configuracion() where clave = 'conceptos'), true, 'y no cuenta como concepto sin regla');
+select is(pg_temp.err($$select public.guardar_distribucion('{COMPRA-ACTIVO}', 'F1', null, '2027-06-10', false)$$), 'P0001: la compra de activos no va a un fondo: quita su concepto', 'ni se le pone un fondo');
 
 -- Permisos.
 select pg_temp.como('f');
@@ -161,13 +169,36 @@ create function pg_temp.editar(p_mas jsonb) returns text language sql as $$
     jsonb_build_object('categoria', 'EQ', 'nombre', 'Otro nombre', 'fecha_compra', '2027-03-05', 'costo', 4800) || p_mas)) $$;
 select matches(pg_temp.editar('{"costo":5000}'), '^P0001: AF-0001 se compró aquí', 'el costo no cambia');
 select matches(pg_temp.editar('{"categoria":"MAQ"}'), '^P0001: AF-0001 se compró aquí', 'ni la categoría');
-select matches(pg_temp.editar('{"fecha_compra":"2027-03-04"}'), '^P0001: AF-0001 se compró aquí', 'ni la fecha');
+select is(pg_temp.editar('{"fecha_compra":"2027-03-04"}'), 'ok', 'la fecha de compra sí: no mueve dinero');
 select is(pg_temp.editar('{}'), 'ok', 'el nombre sí');
 select isnt((select asiento_id from app.activo_fijo where id = pg_temp.v('a')), null, 'y conserva el asiento de su compra');
 
+-- El asiento de una compra no es la compra de otro activo.
+select matches(pg_temp.err(format($$select public.guardar_activo(null, '{"categoria":"EQ","nombre":"Doble","fecha_compra":"2027-03-05","costo":4800,"asiento_numero":"%s","asiento_anio":"2027"}')$$,
+    (select s.numero from app.asiento s join app.activo_fijo f on f.asiento_id = s.id where f.id = pg_temp.v('a')))),
+  '^P0001: El asiento [0-9]+ es la compra registrada de otro activo', 'no se anota dos veces');
+
+-- Con compras vigentes, la categoría no cambia sus cuentas (el costo está en la subcuenta).
+select matches(pg_temp.categoria('EQ', 'Equipos', 4, '1230804', '1240105'), '^P0001: La categoría EQ tiene compras registradas', 'ni la del activo');
+select matches(pg_temp.categoria('EQ', 'Equipos', 4, '1230801', '1240108'), '^P0001: La categoría EQ tiene compras registradas', 'ni la acumulada');
+select is(pg_temp.categoria('EQ', 'Equipos y aparatos', 4, '1230801', '1240105'), 'ok', 'el nombre sí');
+
+-- Ayer con el día de ayer precerrado: el dinero sale hoy.
+update reloj set hoy = '2027-06-09';
+select is(pg_temp.err($$select public.precierre_dia('p-ayer', '2027-06-09')$$), 'ok', 'ayer queda cerrado');
+update reloj set hoy = '2027-06-10';
+select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"fondo-ayer","sentido":"entrada","caja":"ING","fecha":"2027-06-09","lineas":[{"concepto":"VARIOS","importe":1}]}')$$), '^P0001: .*precierre', 'ese día no admite dinero');
+select is(pg_temp.comprar('ayer', 'TERR', '2027-06-09', 300), 'ok', 'la compra de ayer se registra igual');
+
+-- Antes del pago no hay costo en los libros: el activo se deprecia igual, pero nada lo mueve con fecha anterior.
+select matches(pg_temp.err(format('select public.registrar_deterioro(%L, %L)', pg_temp.v('ayer'), '{"fecha":"2027-06-09","importe":10,"motivo":"Daño","neto":300}')),
+  '^P0001: La compra de este activo se pagó el 10/06/2027', 'ni deterioro con fecha anterior al pago');
+select is(pg_temp.depreciar('2027-05-31'), 'ok', 'depreciación de meses anteriores al pago');
+select is(concat(pg_temp.descuadre('2027-05-31'), pg_temp.descuadre('2027-06-10')), '', 'y todo sigue cuadrando');
+
 -- «Ya está en los libros»: como antes, sin mover dinero.
 select is(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"EQ","nombre":"Viejo","fecha_compra":"2027-01-01","costo":2400,"dep_inicial":100,"dep_inicial_hasta":"2027-02-28"}')$$), 'ok', 'alta sin compra');
-select is((select count(*)::int from app.operacion where serie = 'EG'), 3, 'no hay egreso nuevo');
+select is((select count(*)::int from app.operacion where serie = 'EG'), 4, 'no hay egreso nuevo');
 
 select * from finish();
 rollback;

@@ -27,7 +27,7 @@ create function app.cuenta_de_activo(p_org uuid, p_cuenta uuid) returns boolean 
                  join app.cuenta q on q.org_id = l.org_id and q.codigo = z.codigo
                  where l.org_id = p_org and l.activo_id is not null and q.id = p_cuenta)
 $$;
-revoke all on function app.cuenta_de_activo(uuid, uuid) from public, anon;
+revoke all on function app.cuenta_de_activo(uuid, uuid) from public, anon, authenticated;
 
 select pg_temp.parchar_act('app.crear_asiento(date,app.tipo_asiento,text,jsonb)', '''plan'', ''obligacion_id''];', '''plan'', ''obligacion_id'', ''activo_id''];');
 select pg_temp.parchar_act('app.crear_asiento(date,app.tipo_asiento,text,jsonb)', '''glosa''), ''''), ''obligacion_id'', v_obl);',
@@ -102,7 +102,7 @@ language sql stable set search_path = '' as $$
   group by c.id, p.codigo, c.codigo, c.moneda, l.persona_id, l.centro_costo_id, l.obligacion_id, l.activo_id
   having sum(l.debe - l.haber) <> 0 or sum(case when l.debe > 0 then coalesce(l.importe_me, 0) else -coalesce(l.importe_me, 0) end) <> 0
 $$;
-revoke all on function app.plan_saldos_viejos(uuid, uuid, date) from public, anon;
+revoke all on function app.plan_saldos_viejos(uuid, uuid, date) from public, anon, authenticated;
 select pg_temp.parchar_act('public.traspasar_saldos_plan(uuid)', 's.centro_costo_id, s.obligacion_id) as pos', 's.centro_costo_id, s.obligacion_id, s.activo_id) as pos');
 select pg_temp.parchar_act('public.traspasar_saldos_plan(uuid)', '''obligacion_id'', z.obligacion_id)) as linea', '''obligacion_id'', z.obligacion_id, ''activo_id'', z.activo_id)) as linea');
 
@@ -121,7 +121,7 @@ language sql stable set search_path = '' as $$
     (2, p_importe - s.sub, jsonb_build_object('cuenta', p_cuenta, p_lado, p_importe - s.sub))) x (n, importe, l)
   where x.importe > 0
 $$;
-revoke all on function app.activo_salida(uuid, uuid, text, text, numeric) from public, anon;
+revoke all on function app.activo_salida(uuid, uuid, text, text, numeric) from public, anon, authenticated;
 
 -- Depreciación: el gasto sigue agrupado por cuenta y fondo; la acumulada, una línea por activo.
 -- shortcut: comprobar el asiento cuesta el cuadrado de sus líneas (app.asiento_verificar); con más de ~1000 activos, partirlo.

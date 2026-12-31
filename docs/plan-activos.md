@@ -71,10 +71,15 @@ Migraciones `20270307100000_activos_subcuentas` y `20270307200000_activos_compra
 **Compra**
 
 - El concepto `COMPRA-ACTIVO` (uso `activo_compra`) lo crea la migración en las organizaciones con categorías, y la función lo crea si falta. No lleva regla contable: la cuenta es la de la categoría. «Egresos» lo rechaza.
-- Reglas de caja, fecha, periodo, cierre, saldo y banco: las de un egreso. En dólares, la tasa de la fecha de compra y el costo queda en Bs.
-- Reintentar el mismo envío no compra dos veces. Si se recarga la página justo al enviar, la clave se pierde: revisar la lista antes de repetir.
+- Reglas de caja, periodo, cierre, saldo y banco: las de un egreso. **El dinero sale con la fecha de hoy** (egreso y asiento); la fecha de compra es solo la del activo (factura o recibo), puede ser anterior y nunca futura. En dólares, la tasa de hoy y el costo queda en Bs.
+- Entre la fecha de compra y el día del pago, el activo ya sale en el reporte y ya se deprecia desde su mes, pero su costo no está en los libros: la comparación lo cuenta desde el pago. Ninguna mejora, reclasificación, deterioro o baja puede llevar una fecha anterior al pago.
+- Una fecha de compra de una gestión anterior que siga abierta obliga a registrar primero la depreciación de esos meses (regla de siempre).
+- Reintentar el mismo envío no compra dos veces. Además, si hoy ya hay una compra viva en la misma moneda y al mismo proveedor, pide confirmar antes de guardar (como en «Egresos»).
 - El importe tiene el tope de los egresos (Bs o $us 999.999,99), por el monto en letras del comprobante. Una compra mayor se registra con la casilla y su pago aparte, o hay que subir el tope.
-- Categoría, fecha de compra, costo y lo ya depreciado de un activo comprado no se editan.
+- Categoría, costo y lo ya depreciado de un activo comprado no se editan. La fecha de compra sí, mientras no tenga depreciación ni movimientos.
+- Con una compra vigente, la categoría no cambia sus cuentas del activo ni de la depreciación acumulada.
+- El asiento de una compra registrada no se puede anotar como la compra de otro activo. El concepto de la compra no lleva fondo ni sale en «Distribución por fondo».
+- En «Ya está en los libros» se puede anotar, opcional, el número del asiento de la compra (lo comprado a crédito): así una mejora no lo cuenta otra vez.
 - **Anular la compra** usa la anulación de egresos. Se rechaza si el activo tiene depreciación, mejora, reclasificación, deterioro o baja vigentes. Si pasa, el activo queda dado de baja («Compra anulada») con la fecha de la anulación, para que el reporte a fechas anteriores siga cuadrando; no se revive.
 - La web publicada sigue funcionando entre la migración y el despliegue: `guardar_activo` no cambia de firma y `activos_fijos()` solo agrega columnas.
 

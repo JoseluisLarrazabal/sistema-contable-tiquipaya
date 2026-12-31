@@ -37,6 +37,8 @@ from app.plan_cuentas p cross join (values
   ('123', 'Bienes de uso', 'deudora', 'activo', false, null, 'BOB'),
   ('12301', 'Terrenos', 'deudora', 'activo', false, null, 'BOB'),
   ('1230101', 'Terreno', 'deudora', 'activo', true, 'Bienes de uso', 'BOB'),
+  ('1230102', 'Obras', 'deudora', 'activo', true, 'Bienes de uso', 'BOB'),
+  ('1230103', 'Otras obras', 'deudora', 'activo', true, 'Bienes de uso', 'BOB'),
   ('12308', 'Equipos y maquinaria', 'deudora', 'activo', false, null, 'BOB'),
   ('1230801', 'Equipos', 'deudora', 'activo', true, 'Bienes de uso', 'BOB'),
   ('1230804', 'Maquinaria', 'deudora', 'activo', true, 'Bienes de uso', 'BOB'),
@@ -85,7 +87,7 @@ create function pg_temp.datos(p_nombre text, p_cat text, p_fecha date, p_importe
 create function pg_temp.comprar(p_k text, p_cat text, p_fecha date, p_importe numeric, p_mas jsonb default '{}') returns text language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.comprar_activo('clave-' || p_k, pg_temp.datos('Activo ' || p_k, p_cat, p_fecha, p_importe, p_mas));
+  v := public.comprar_activo('clave-' || p_k, pg_temp.datos('Activo ' || p_k, p_cat, p_fecha, p_importe, p_mas), true); -- el aviso de compra repetida se prueba aparte
   insert into ids values (p_k, (v ->> 'id')::uuid), ('op_' || p_k, (v ->> 'operacion_id')::uuid) on conflict (k) do nothing;
   set constraints all immediate; set constraints all deferred;
   return 'ok';
@@ -110,13 +112,17 @@ begin
 exception when others then return sqlstate || ': ' || sqlerrm; end $$;
 
 -- ============================================================ anular la compra
+update reloj set hoy = '2027-03-05'; -- pagado el mismo día de la compra
 select is(pg_temp.comprar('a', 'EQ', '2027-03-05', 4800), 'ok', 'compra');
+update reloj set hoy = '2027-06-10';
 select is(pg_temp.depreciar('2027-03-31'), 'ok', 'y un mes de depreciación');
 select matches(pg_temp.anular('a'), '^P0001: Este comprobante es la compra del activo AF-0001, que ya tiene depreciación', 'primero se anula la depreciación');
 select is(pg_temp.err(format('select public.anular_depreciacion(%L, %L)', (select id from app.depreciacion), 'prueba')), 'ok', 'anulada');
 
 select is(pg_temp.err(format('select public.registrar_deterioro(%L, %L)', pg_temp.v('a'), '{"fecha":"2027-04-01","importe":100,"motivo":"Daño","neto":4800}')), 'P0001: Registra primero la depreciación al 31/03/2027: a AF-0001 le faltan meses.', 'con meses por depreciar no hay movimientos');
+update reloj set hoy = '2027-03-05';
 select is(pg_temp.comprar('t', 'TERR', '2027-03-05', 1000), 'ok', 'un terreno comprado');
+update reloj set hoy = '2027-06-10';
 select is(pg_temp.err(format('select public.registrar_deterioro(%L, %L)', pg_temp.v('t'), '{"fecha":"2027-04-01","importe":100,"motivo":"Daño","neto":1000}')), 'ok', 'con un deterioro');
 select matches(pg_temp.anular('t'), 'anula primero sus mejoras, reclasificaciones o deterioro', 'primero se anula el deterioro');
 
@@ -134,8 +140,17 @@ select is((select count(*)::int from app.activo_fijo), 2, 'sigue habiendo dos');
 
 -- Una compra con la baja dada: primero se anula la baja.
 select is(pg_temp.comprar('b', 'TERR', '2027-03-05', 500), 'ok', 'otra compra');
-select is(pg_temp.err(format('select public.dar_baja_activo(%L, %L)', pg_temp.v('b'), '{"fecha":"2027-06-01","motivo":"Se perdió"}')), 'ok', 'dado de baja');
+select matches(pg_temp.err(format('select public.dar_baja_activo(%L, %L)', pg_temp.v('b'), '{"fecha":"2027-06-01","motivo":"Se perdió"}')), '^P0001: La compra de este activo se pagó el 10/06/2027', 'la baja no es anterior al pago');
+select is(pg_temp.err(format('select public.dar_baja_activo(%L, %L)', pg_temp.v('b'), '{"fecha":"2027-06-10","motivo":"Se perdió"}')), 'ok', 'dado de baja');
 select matches(pg_temp.anular('b'), 'que está dado de baja: anula primero la baja', 'primero la baja');
+
+-- Las cuentas de una categoría que no se deprecia: fijas mientras la compra viva; anulada, se dejan.
+select is(pg_temp.categoria('OBRA', 'Obras en curso', null, '1230102', null), 'ok', 'categoría sin depreciación');
+select is(pg_temp.comprar('o', 'OBRA', '2027-06-10', 800), 'ok', 'compra');
+select matches(pg_temp.categoria('OBRA', 'Obras en curso', null, '1230103', null), '^P0001: La categoría OBRA tiene compras registradas', 'la cuenta no cambia');
+select is(public.comprar_activo('clave-o2', pg_temp.datos('Otra obra', 'OBRA', '2027-06-10', 800)) -> 'previo' ->> 'total', '800.00', 'la compra viva avisa');
+select is(pg_temp.anular('o'), 'ok', 'se anula la compra');
+select is(pg_temp.categoria('OBRA', 'Obras en curso', null, '1230103', null), 'ok', 'y la cuenta se deja cambiar');
 
 select * from finish();
 rollback;

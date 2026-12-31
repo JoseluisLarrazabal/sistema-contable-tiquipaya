@@ -20,7 +20,7 @@ export function OpcionesCategoria({ categorias, texto }: { categorias: Categoria
 
 // Corregir la ficha de un activo (el alta está en form-alta). Las listas llevan key: al guardar, muestran lo guardado y no lo que había al abrir.
 export function FormActivo({ activo, categorias }: { activo: Activo; categorias: Categoria[] }) {
-  const comprado = !!activo.compra_operacion_id; // su compra movió dinero: categoría, fecha y costo quedan como se registraron
+  const comprado = !!activo.compra_operacion_id; // su compra movió dinero: categoría y costo quedan como se registraron
   const contado = activo.con_depreciacion || activo.con_movimientos; // lo que ya está contado en los libros no se corrige aquí
   const fijo = comprado || contado;
   return (
@@ -36,10 +36,10 @@ export function FormActivo({ activo, categorias }: { activo: Activo; categorias:
         </select>
         {fijo && <span id="categoria-a" className="hint">{contado
           ? "Con depreciación, mejoras, reclasificaciones o deterioro registrados, la categoría, la compra, la disponibilidad, el costo y lo ya depreciado no se cambian. Si están mal, anula antes esos registros."
-          : "La categoría, la fecha de compra y el costo son los de la compra registrada. Si están mal, anula la compra y regístrala de nuevo."} La categoría se cambia con «Reclasificar».</span>}
+          : "La categoría y el costo son los de la compra registrada. Si están mal, anula la compra y regístrala de nuevo."} La categoría se cambia con «Reclasificar».</span>}
       </div>
       <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} defaultValue={activo.nombre} ayuda="Como saldrá en la lista y en los reportes." />
-      <Campo id="fecha_compra" name="fecha_compra" etiqueta="Fecha de compra" type="date" required readOnly={fijo} defaultValue={activo.fecha_compra} />
+      <Campo id="fecha_compra" name="fecha_compra" etiqueta="Fecha de compra" type="date" required readOnly={contado} defaultValue={activo.fecha_compra} />
       <Campo id="en_uso_desde" name="en_uso_desde" etiqueta="Disponible para usarse desde" type="date" readOnly={contado} defaultValue={activo.en_uso_desde !== activo.fecha_compra ? activo.en_uso_desde : ""} ayuda="Vacío si es la fecha de compra. Se deprecia desde ese mes, entero." />
       <Campo id="costo" name="costo" etiqueta="Costo (Bs)" required readOnly={fijo} inputMode="decimal" defaultValue={String(activo.costo)} ayuda="Lo que costó al comprarlo, con hasta 2 decimales." />
       {!comprado && <>

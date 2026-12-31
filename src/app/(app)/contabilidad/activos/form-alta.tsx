@@ -36,7 +36,7 @@ export function FormAlta({ categorias, cajas, hoy }: { categorias: Categoria[]; 
       </label>
       <p id="en-libros-a" className="hint">{enLibros ? "Solo se registra el activo: no sale dinero ni se hace ningún asiento." : "Sin marcar, se registra la compra: sale el dinero de la caja o del banco, con su comprobante y su asiento."}</p>
       <FormAccion accion={enLibros ? guardarActivo : comprarActivo} boton={enLibros ? "Registrar activo" : "Registrar la compra"} alGuardar={vaciar}>
-        {/* shortcut: la clave vive en el formulario; si se recarga la página justo al enviar, revisar la lista antes de repetir. */}
+        {/* La clave evita repetir al reintentar; si la página se recarga, la base avisa de la compra de hoy al mismo proveedor. */}
         <input type="hidden" name="clave" ref={(el) => { if (el && !el.value) el.value = crypto.randomUUID(); }} />
         <Campo id="codigo" etiqueta="Código" readOnly value="Se numera solo" ayuda="Lo asigna el sistema al registrar el activo y no cambia." />
         <div className="field">
@@ -58,7 +58,8 @@ export function FormAlta({ categorias, cajas, hoy }: { categorias: Categoria[]; 
           </div>
         )}
         <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} ayuda="Como saldrá en la lista y en los reportes." />
-        <Campo id="fecha_compra" name="fecha_compra" etiqueta="Fecha de compra" type="date" required max={hoy} />
+        <Campo id="fecha_compra" name="fecha_compra" etiqueta="Fecha de compra" type="date" required max={hoy}
+          ayuda={enLibros ? "La de la factura o el recibo." : "La de la factura o el recibo. El dinero sale de la caja con la fecha de hoy."} />
         {!enLibros && (
           <>
             <Campo id="concepto" etiqueta="Concepto" readOnly value="Compra de activo fijo" />
@@ -81,14 +82,14 @@ export function FormAlta({ categorias, cajas, hoy }: { categorias: Categoria[]; 
           </>
         )}
         <Campo id="costo" name="costo" etiqueta={dolares ? "Costo ($us)" : "Costo (Bs)"} required inputMode="decimal"
-          ayuda={dolares ? "Se paga en dólares; el activo queda en bolivianos, al tipo de cambio de la fecha de compra." : "Lo que costó al comprarlo, con hasta 2 decimales."} />
+          ayuda={dolares ? "Se paga en dólares; el activo queda en bolivianos, al tipo de cambio de hoy." : "Lo que costó al comprarlo, con hasta 2 decimales."} />
         {!enLibros && (
           <>
             <fieldset className="eg-ben">
               <legend>Proveedor</legend>
               <div className="eg-modo" role="radiogroup" aria-label="Tipo de proveedor">
-                <label><input type="radio" checked={modo === "libre"} onChange={() => { setModo("libre"); setPersona(null); buscador.current?.limpiar(); }} />Un nombre</label>
-                <label><input type="radio" checked={modo === "persona"} onChange={() => setModo("persona")} />Persona registrada</label>
+                <label><input type="radio" name="proveedor" checked={modo === "libre"} onChange={() => { setModo("libre"); setPersona(null); buscador.current?.limpiar(); }} />Un nombre</label>
+                <label><input type="radio" name="proveedor" checked={modo === "persona"} onChange={() => setModo("persona")} />Persona registrada</label>
               </div>
               {modo === "libre" && (
                 <div className="field">
@@ -117,6 +118,9 @@ export function FormAlta({ categorias, cajas, hoy }: { categorias: Categoria[]; 
           <>
             <Campo id="dep_inicial" name="dep_inicial" etiqueta="Ya depreciado antes de usar el sistema (Bs)" inputMode="decimal" ayuda="Solo para lo comprado antes. Vacío si se compró este año o si no se deprecia." />
             <Campo id="dep_inicial_hasta" name="dep_inicial_hasta" etiqueta="Depreciado hasta" type="date" ayuda="El último mes ya depreciado, con cualquier día de ese mes. El cálculo sigue desde el siguiente." />
+            <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" maxLength={12}
+              ayuda="Opcional. Si se compró a crédito o ya se anotó en un asiento, escribe su número: así no se anota dos veces." />
+            <Campo id="asiento_anio" name="asiento_anio" etiqueta="Año del asiento" inputMode="numeric" maxLength={4} ayuda="Solo si el número se repite: cada año la numeración empieza de nuevo." />
           </>
         )}
         <Campo id="en_uso_desde" name="en_uso_desde" etiqueta="Disponible para usarse desde" type="date" ayuda="Vacío si es la fecha de compra. Se deprecia desde ese mes, entero." />

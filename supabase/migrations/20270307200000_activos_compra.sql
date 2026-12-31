@@ -35,7 +35,7 @@ begin
   returning codigo into v;
   return v;
 end $$;
-revoke all on function app.activo_concepto(uuid) from public, anon;
+revoke all on function app.activo_concepto(uuid) from public, anon, authenticated;
 select app.activo_concepto(c.org_id) from app.activo_categoria c group by c.org_id;
 
 select pg_temp.parchar_compra('public.estado_configuracion()', 'from app.concepto k where k.org_id = v_org and k.activo;',
@@ -79,7 +79,7 @@ begin
     jsonb_build_object('n', 2, 'cuenta_id', v_haber, 'debe', 0, 'haber', v_bs)
       || case when p_o.moneda = 'USD' then jsonb_build_object('importe_me', p_o.total, 'tc', p_o.tc) else '{}'::jsonb end), p_o.id);
 end $$;
-revoke all on function app.asiento_compra_activo(app.operacion) from public, anon;
+revoke all on function app.asiento_compra_activo(app.operacion) from public, anon, authenticated;
 select pg_temp.parchar_compra('app.generar_asiento(app.operacion)', '  v_plan := app.plan_vigente(v_org, p_o.fecha);
 ', '  if exists (select 1 from app.activo_fijo a where a.org_id = v_org and a.compra_operacion_id = p_o.id) then
     return app.asiento_compra_activo(p_o);
@@ -89,7 +89,7 @@ select pg_temp.parchar_compra('app.generar_asiento(app.operacion)', '  v_plan :=
 ');
 
 -- p_datos: los del activo (como guardar_activo, con «costo» en la moneda de la caja) más caja, persona_id o beneficiario, glosa y respaldo.
-create function public.comprar_activo(p_clave text, p_datos jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+create function public.comprar_activo(p_clave text, p_datos jsonb, p_aceptar_duplicado boolean default false) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_org uuid := app.org_actual();
   v_rol app.rol;
@@ -100,6 +100,8 @@ declare
   v_k app.caja;
   v_importe numeric;
   v_fecha date;
+  v_hoy date;
+  v_prev record;
   v_pers uuid;
   v_ben text;
   v_glosa text;
@@ -144,13 +146,17 @@ begin
     raise exception 'el campo fecha de compra es obligatorio' using errcode = 'P0001';
   end if;
   v_pers := app.obl_uuid(p_datos -> 'persona_id', 'el proveedor', false);
-  v_ben := app.obl_texto(p_datos -> 'beneficiario', 'el proveedor', 200, false);
+  v_ben := app.obl_texto(p_datos -> 'beneficiario', 'el proveedor', 200, false); -- ya sale en NFC y con los espacios colapsados
   if (v_pers is null) = (v_ben is null) then
     raise exception 'indica el proveedor: una persona registrada o un nombre, no ambos ni ninguno' using errcode = 'P0001';
   end if;
   v_glosa := app.obl_texto(p_datos -> 'glosa', 'la glosa', 500, true);
   v_resp := app.obl_texto(p_datos -> 'respaldo', 'el respaldo', 200, true);
 
+  -- El dinero sale hoy, como en cualquier egreso; la fecha de compra es solo la del activo (la comprueba guardar_activo).
+  perform app.bloquear_plan_compartido(v_org);
+  v_hoy := app.hoy(v_org);
+  perform app.exigir_periodo_abierto(v_org, v_hoy);
   -- Las mismas reglas de caja que un egreso.
   select * into v_k from app.caja k where k.org_id = v_org and k.codigo = p_datos ->> 'caja';
   if not found then
@@ -170,15 +176,32 @@ begin
     raise exception 'las compras salen de una caja general o del banco general' using errcode = 'P0001';
   end if;
   if v_k.moneda = 'USD' then
-    v_tc := app.tc_del_dia(v_org, v_fecha);
+    v_tc := app.tc_del_dia(v_org, v_hoy);
   end if;
 
   v_concepto := app.activo_concepto(v_org);
   if not exists (select 1 from app.concepto k where k.org_id = v_org and k.codigo = v_concepto and k.activo and v_rol = any (k.roles_habilitados)) then
     raise exception 'El concepto % está apagado o tu rol no está habilitado: revísalo en Configuración, Conceptos.', v_concepto using errcode = 'P0001';
   end if;
-  v_op := jsonb_strip_nulls(jsonb_build_object('idempotency_key', v_key, 'sentido', 'salida', 'caja', v_k.codigo, 'fecha', v_fecha, 'tc', v_tc, 'persona_id', v_pers,
+  v_op := jsonb_strip_nulls(jsonb_build_object('idempotency_key', v_key, 'sentido', 'salida', 'caja', v_k.codigo, 'tc', v_tc, 'persona_id', v_pers,
     'lineas', jsonb_build_array(jsonb_build_object('concepto', v_concepto, 'cantidad', 1, 'importe', v_importe))));
+  -- Posible repetición, como en registrar_egreso: una compra viva de hoy, en la misma moneda y al mismo proveedor. Con los candados tomados, ve lo confirmado.
+  perform 1 from app.caja k where k.org_id = v_org and k.id = v_k.id for update;
+  perform pg_advisory_xact_lock(hashtextextended('duplicado:' || v_org::text || ':' || v_concepto, 0));
+  if p_aceptar_duplicado is not true then
+    select app.comprobante(o.serie, o.numero, o.fecha) as comprobante, o.total, o.moneda, (select u.email from auth.users u where u.id = o.creado_por)::text as email into v_prev
+    from app.operacion o
+    join app.operacion_detalle d on d.org_id = o.org_id and d.operacion_id = o.id
+    join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id and l.n = 1
+    join app.concepto c on c.org_id = l.org_id and c.id = l.concepto_id and c.codigo = v_concepto
+    where o.org_id = v_org and o.serie = 'EG' and o.revierte_a is null and o.fecha = v_hoy and o.moneda = v_k.moneda
+      and (case when v_pers is not null then o.persona_id = v_pers else o.persona_id is null and lower(extensions.unaccent(normalize(d.beneficiario, nfc))) = lower(extensions.unaccent(v_ben)) end)
+      and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)
+    order by o.numero desc limit 1;
+    if found then
+      return jsonb_build_object('previo', jsonb_build_object('comprobante', v_prev.comprobante, 'total', v_prev.total, 'moneda', v_prev.moneda, 'creado_por_email', v_prev.email));
+    end if;
+  end if;
   -- Primero la operación (toma la caja) y después el activo (toma el candado de activos): el mismo orden que la anulación.
   v_id := app.registrar_operacion(v_op, false);
   v_activo := public.guardar_activo(null, (p_datos - array['caja', 'persona_id', 'beneficiario', 'glosa', 'respaldo'])
@@ -198,8 +221,8 @@ begin
   select * into v_o from app.operacion o where o.org_id = v_org and o.id = v_id;
   return jsonb_build_object('id', v_activo, 'codigo', v_a.codigo, 'operacion_id', v_id, 'comprobante', app.comprobante(v_o.serie, v_o.numero, v_o.fecha));
 end $$;
-revoke all on function public.comprar_activo(text, jsonb) from public, anon;
-grant execute on function public.comprar_activo(text, jsonb) to authenticated;
+revoke all on function public.comprar_activo(text, jsonb, boolean) from public, anon;
+grant execute on function public.comprar_activo(text, jsonb, boolean) to authenticated;
 
 -- ---------------------------------------------------------------- anular la compra
 -- Se anula como cualquier egreso. El activo queda dado de baja desde la fecha de la anulación (así el reporte sigue cuadrando con los libros
@@ -239,18 +262,69 @@ select pg_temp.parchar_compra('public.anular_baja_activo(uuid,text)', '  perform
 -- Un activo comprado aquí: el costo, la fecha, la categoría y su asiento no se corrigen (se anula la compra).
 select pg_temp.parchar_compra('public.guardar_activo(uuid,jsonb)', '    if v_viejo.categoria <> v_categoria and exists (',
   '    if v_viejo.compra_operacion_id is not null
-       and (v_viejo.categoria, v_viejo.fecha_compra, v_viejo.costo, v_viejo.dep_inicial, v_viejo.dep_inicial_hasta) is distinct from (v_categoria, v_fecha, v_costo, v_dep, v_dep_hasta) then
-      raise exception ''% se compró aquí: el costo, la fecha y la categoría no se cambian. Si están mal, anula la compra y regístralo de nuevo.'', v_viejo.codigo using errcode = ''P0001'';
+       and (v_viejo.categoria, v_viejo.costo, v_viejo.dep_inicial, v_viejo.dep_inicial_hasta) is distinct from (v_categoria, v_costo, v_dep, v_dep_hasta) then
+      raise exception ''% se compró aquí: el costo y la categoría no se cambian. Si están mal, anula la compra y regístralo de nuevo.'', v_viejo.codigo using errcode = ''P0001'';
     end if;
     if v_viejo.categoria <> v_categoria and exists (');
 select pg_temp.parchar_compra('public.guardar_activo(uuid,jsonb)', '  if not exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_categoria) then',
   '  if v_viejo.compra_operacion_id is not null then
     v_asiento := v_viejo.asiento_id;
   end if;
+  -- El asiento de la compra registrada de un activo no es la compra de ningún otro.
+  if exists (select 1 from app.activo_fijo x where x.org_id = v_org and x.asiento_id = v_asiento and x.compra_operacion_id is not null and x.id is distinct from v_id) then
+    raise exception ''El asiento % es la compra registrada de otro activo: escribe el de este, o déjalo vacío.'', v_numero using errcode = ''P0001'';
+  end if;
 
   if not exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_categoria) then');
 
 -- ---------------------------------------------------------------- la lista dice con qué comprobante se compró
+-- La cuenta de una categoría tampoco cambia con una compra vigente: el costo quedaría en la subcuenta de la cuenta vieja.
+select pg_temp.parchar_compra('public.guardar_activo_categoria(jsonb)', '  if v_deprecia and v_vida is null', '  if exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo
+               and (c.cuenta_activo <> coalesce(v_activo, '''') or c.cuenta_acumulada <> coalesce(v_acumulada, ''''))
+               and exists (select 1 from app.activo_fijo a where a.org_id = v_org and a.categoria = v_codigo and a.compra_operacion_id is not null and a.estado <> ''baja'')) then
+    raise exception ''La categoría % tiene compras registradas: sus cuentas del activo y de la depreciación acumulada no se cambian. Si están mal, anula antes esas compras.'', v_codigo using errcode = ''P0001'';
+  end if;
+  if v_deprecia and v_vida is null');
+
+-- El asiento de la compra no lleva fondo: a su concepto no se le pone uno.
+select pg_temp.parchar_compra('public.guardar_distribucion(text[],text,jsonb,date,boolean)', '  if p_fondo is not null then
+    select f.id into v_cc', '  if coalesce(p_fondo, p_fondos::text) is not null
+     and exists (select 1 from app.concepto k where k.org_id = v_org and k.codigo = any (p_conceptos) and k.uso = ''activo_compra'') then
+    raise exception ''la compra de activos no va a un fondo: quita su concepto'' using errcode = ''P0001'';
+  end if;
+
+  if p_fondo is not null then
+    select f.id into v_cc');
+
+-- Los libros de una compra empiezan el día en que se pagó: nada del activo lleva una fecha anterior.
+create function app.activo_desde_pago() returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_activo uuid;
+  v_fecha date;
+  v_pago date;
+begin
+  if tg_table_name = 'activo_movimiento' then
+    v_activo := new.activo_id;
+    v_fecha := new.fecha;
+  else
+    v_activo := new.id;
+    v_fecha := new.baja_fecha;
+  end if;
+  select o.fecha into v_pago from app.activo_fijo a join app.operacion o on o.org_id = a.org_id and o.id = a.compra_operacion_id
+  where a.org_id = new.org_id and a.id = v_activo;
+  if v_fecha < v_pago then
+    raise exception 'La compra de este activo se pagó el %: la fecha no puede ser anterior.', to_char(v_pago, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function app.activo_desde_pago() from public, anon, authenticated;
+create trigger desde_pago before insert on app.activo_movimiento for each row execute function app.activo_desde_pago();
+create trigger desde_pago before update of baja_fecha on app.activo_fijo for each row execute function app.activo_desde_pago();
+
+-- El cuadre compara con los libros: el costo de una compra cuenta desde el día en que se pagó.
+select pg_temp.parchar_compra('public.reporte_activos(date)', 'select c.cuenta_activo as cuenta, a.costo as importe from', 'select c.cuenta_activo as cuenta, case when exists (select 1 from app.activo_fijo f join app.operacion o on o.org_id = f.org_id and o.id = f.compra_operacion_id
+                 where f.org_id = v_org and f.id = a.id and o.fecha > p_fecha) then 0 else a.costo end as importe from');
+
 drop function public.activos_fijos();
 create function public.activos_fijos()
 returns table (id uuid, codigo text, categoria text, categoria_nombre text, deprecia boolean, vida_util_anios integer, nombre text, fecha_compra date, costo numeric,
