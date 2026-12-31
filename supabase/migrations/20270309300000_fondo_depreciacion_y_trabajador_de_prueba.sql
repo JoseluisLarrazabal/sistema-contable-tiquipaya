@@ -26,7 +26,11 @@ begin
   end if;
 
   perform app.fijar_contexto_auditoria('Trabajador de prueba: borrado confirmado por el CTO, 31-dic-2026', v_adm);
-  select id into strict v_trab from app.trabajador where org_id = v_org and created_at = v_creado;
+  select id into v_trab from app.trabajador where org_id = v_org and created_at = v_creado;
+  if v_trab is null then -- un respaldo anterior a esa carga no lo tiene
+    perform app.fijar_contexto_auditoria(null);
+    return;
+  end if;
   alter table app.trabajador_contrato disable trigger no_borrar;
   alter table app.trabajador disable trigger no_borrar;
   delete from app.trabajador_contrato where org_id = v_org and trabajador_id = v_trab;
