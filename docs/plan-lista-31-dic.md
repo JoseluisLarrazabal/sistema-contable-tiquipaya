@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Pedido | CTO y CEO, 31-dic. El CEO contesta punto por punto; el CTO avisa cuando estén los diez |
-| Estado | **Sin empezar.** Contestados del 1 al 8; en el 7 se espera la captura del CEO. Faltan el 9 y el 10. Empezar solo cuando lleguen (CTO) |
+| Estado | **Sin empezar.** Contestados del 1 al 9; en el 7 se espera la captura del CEO. Falta el 10. Empezar solo cuando llegue (CTO) |
 | Fuera | Quitar radiomóviles y volquetas de las categorías (CTO, 31-dic) |
 
 ## Contestados
@@ -22,10 +22,10 @@
    - Lo cobrado en días anteriores sin cerrar va en su propia línea.
    - El cierre sigue en orden: un precierre de ayer se termina o se reabre antes de cerrar hoy.
 8. **Traspasos** (CEO: correcto) solo entre banco y caja; lo de caja a caja (entrega de efectivo, cambio de dólares) en un botón aparte, «Entre cajas».
+9. **Bancos en reportes** (CEO: «okay»). Los bancos entran en «Ingresos y egresos», con su total separado del efectivo. En Reportes se elige **una caja o un banco, o todas** (CEO, 31-dic): una lista en lugar de las casillas, sin combinaciones. Reemplaza a marcar varias (#192).
 
 ## Propuestos, sin respuesta
 
-9. Los bancos en «Ingresos y egresos», con su total separado del efectivo.
 10. Ahorro habitual completo en Cobrar, sin la pestaña de Ahorros. «Responsables y sus cajas» pasa a Configuración, Cajas.
 
 ## Después de los diez
