@@ -120,8 +120,8 @@ Se rehízo con la foto de la boleta de aguinaldo del sindicato (hoja de cálculo
 - **Orden:** nombre del sindicato y líneas del encabezado, con el emblema a la derecha; «BOLETA DE PAGO» con mes y año (mensual) o «BOLETA DE PAGO AGUINALDO» con el año; «(Expresado en bolivianos)»; datos en dos columnas; franjas crema de Ingresos y Descuentos; totales; líquido pagable con el monto en letras terminado en «Bolivianos.»; firmas del trabajador y de Contabilidad.
 - **Importes** como en la foto (1,500.00), solo en esta boleta. El resto del sistema sigue con 1.500,00.
 - **«Otros descuentos 0.00»** sale cuando no hay ningún descuento.
-- **Encabezado:** son las líneas de Configuración, Planillas. Vacío, no sale ninguna. En producción hay que cargar las dos de la foto (fundación y resolución).
+- **Encabezado:** son las líneas de Configuración, Planillas. Vacío, no sale ninguna. En producción hay que cargar las dos del emblema: «FUNDADO EL 26 DE ENERO DE 1988» y «PERSONERÍA JURÍDICA Nº 9/88» (CTO, 31-dic).
 - **Sueldo:** el haber básico vigente; en el aguinaldo, el promedio. **Haber básico:** lo ganado por ese concepto en la planilla (prorrateado por días, o el aguinaldo).
-- **Mes** del aguinaldo: el de la planilla (diciembre). La foto dice noviembre.
-- **Emblema:** `emblema-tiquipaya.webp`, el de los demás documentos. Dice «fundado el 26 de enero de 1988» y la foto, «16 de enero de 1955»: **pendiente** confirmar la fecha (ver también `plan-reskin-quivo.md`).
+- **Mes** del aguinaldo: el de la planilla (diciembre). La foto dice noviembre; vale el del sistema (CTO, 31-dic).
+- **Emblema:** `emblema-tiquipaya.webp`, el de los demás documentos. Dice «fundado el 26 de enero de 1988» y la foto, «16 de enero de 1955»: vale el emblema (CTO, 31-dic).
 - **Probado** con datos ficticios en la base local: PDF de 1, 2, 3 y 4 personas (mensual y aguinaldo), 5, 6, 7, 8 y 21 renglones, nombres y conceptos largos y encabezado de 2 y 4 líneas; cada boleta mide 395 pt y caben dos por hoja.

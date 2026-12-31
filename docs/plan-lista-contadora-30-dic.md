@@ -4,7 +4,7 @@
 |---|---|
 | Origen | CTO, 30-dic-2026: foto de la boleta de pago, filtro en «Control de ingresos y egresos de caja», siete puntos de la contadora y mensaje de Anett de las 11:16 sobre el arqueo en Reportes |
 | Ramas | `feat/boleta-formato` y `feat/reportes-filtro-arqueo` (A); `feat/lista-contadora-30-dic` (B) |
-| Estado | Rama B construida (puntos 1 a 7), sin publicar; la rama A se sigue aparte |
+| Estado | **En producción:** A en #211 y #212 (30-dic), B en #213 (31-dic) |
 
 ## Decisiones del CTO (30-dic)
 
@@ -53,7 +53,7 @@ Al desplegar: con la web anterior publicada, Fiscalización ve el menú «Bitác
 
 ### Límites, sin construir
 
-- **Por decidir (CTO):** anular solo la hoja, o solo las semanas atrasadas, deja vivo su ahorro (regla anterior a este cambio; el ahorro nivelado sigue igual).
+- **Se queda así (CTO, 31-dic):** anular solo la hoja, o solo las semanas atrasadas, deja vivo su ahorro, porque la plata sigue en caja (regla anterior a este cambio; el ahorro nivelado sigue igual).
 - El ahorro suelto tampoco entra por el talonario: solo con su hoja en «Hojas y frecuencias».
 - `app.ahorro_nivelado` debe entrar en la limpieza de datos de prueba antes de arrancar.
 - Un concepto «hoja» con una serie distinta de HR solo se logra por la API; la impresión trata como hoja la serie HR.
