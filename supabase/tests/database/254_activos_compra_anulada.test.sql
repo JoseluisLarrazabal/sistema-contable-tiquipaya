@@ -152,5 +152,14 @@ select is(public.comprar_activo('clave-o2', pg_temp.datos('Otra obra', 'OBRA', '
 select is(pg_temp.anular('o'), 'ok', 'se anula la compra');
 select is(pg_temp.categoria('OBRA', 'Obras en curso', null, '1230103', null), 'ok', 'y la cuenta se deja cambiar');
 
+-- Antes del pago, una compra anulada no sale en el reporte.
+select is(pg_temp.comprar('p', 'TERR', '2027-06-01', 200), 'ok', 'compra con fecha anterior al pago');
+create function pg_temp.listado(p_fecha date) returns int language sql as $$
+  select count(*)::int from jsonb_array_elements(public.reporte_activos(p_fecha) -> 'activos') x where x ->> 'codigo' = (select codigo from app.activo_fijo where id = pg_temp.v('p')) $$;
+select is(pg_temp.listado('2027-06-05'), 1, 'vigente, sale desde su fecha de compra');
+select is(pg_temp.anular('p'), 'ok', 'se anula');
+select is(pg_temp.listado('2027-06-05'), 0, 'anulada, no sale antes del pago');
+select is(pg_temp.descuadre('2027-06-05'), '', 'y cuadra');
+
 select * from finish();
 rollback;

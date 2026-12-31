@@ -43,6 +43,7 @@ from app.plan_cuentas p cross join (values
   ('124', 'Depreciación y deterioro', 'acreedora', 'activo', false, null, 'BOB'),
   ('12401', 'Depreciación acumulada', 'acreedora', 'activo', false, null, 'BOB'),
   ('1240105', 'Dep. acum. equipos', 'acreedora', 'activo', true, 'Bienes de uso', 'BOB'),
+  ('1240109', 'Dep. acum. otra', 'acreedora', 'activo', true, 'Bienes de uso', 'BOB'),
   ('1240108', 'Dep. acum. maquinaria', 'acreedora', 'activo', true, 'Bienes de uso', 'BOB'),
   ('12402', 'Deterioro', 'acreedora', 'activo', false, null, 'BOB'),
   ('1240201', 'Deterioro acumulado', 'acreedora', 'activo', true, 'Bienes de uso', 'BOB'),
@@ -148,12 +149,14 @@ select results_eq($$select l.debe, l.haber, l.importe_me, l.tc from app.asiento_
 -- Saldo y fechas; y nada queda a medias.
 select matches(pg_temp.comprar('x', 'EQ', '2027-03-05', 500000), '^P0001: .*[Ss]aldo', 'sin saldo no se compra');
 select matches(pg_temp.comprar('x', 'EQ', '2027-06-11', 100), '^P0001: .*futura', 'ni con fecha futura');
+select matches(pg_temp.comprar('x', 'EQ', '2026-12-31', 100), '^P0001: La compra es de una gestión anterior: regístrala como deuda por pagar', 'ni de una gestión anterior');
 select is((select count(*)::int from app.activo_fijo), 3, 'los rechazos no dejan activos');
 
 -- El concepto es solo para esto.
 select matches(pg_temp.err($$select public.registrar_egreso('eg-1', '{"caja":"ING","concepto":"COMPRA-ACTIVO","importe":10,"beneficiario":"X","glosa":"x","respaldo":"1"}')$$),
   '^P0001: La compra de un activo se registra en', 'no se usa desde Egresos');
 select is((select ok from public.estado_configuracion() where clave = 'conceptos'), true, 'y no cuenta como concepto sin regla');
+select is(pg_temp.err($$select public.guardar_concepto('COMPRA-ACTIVO', 'Compra de activo fijo', 'egreso', 'EG', 'F1', false, true)$$), 'P0001: la compra de activos no va a un fondo: déjalo sin fondo', 'ni desde su ficha');
 select is(pg_temp.err($$select public.guardar_distribucion('{COMPRA-ACTIVO}', 'F1', null, '2027-06-10', false)$$), 'P0001: la compra de activos no va a un fondo: quita su concepto', 'ni se le pone un fondo');
 
 -- Permisos.
@@ -170,6 +173,10 @@ create function pg_temp.editar(p_mas jsonb) returns text language sql as $$
 select matches(pg_temp.editar('{"costo":5000}'), '^P0001: AF-0001 se compró aquí', 'el costo no cambia');
 select matches(pg_temp.editar('{"categoria":"MAQ"}'), '^P0001: AF-0001 se compró aquí', 'ni la categoría');
 select is(pg_temp.editar('{"fecha_compra":"2027-03-04"}'), 'ok', 'la fecha de compra sí: no mueve dinero');
+update reloj set hoy = '2027-06-12';
+select matches(pg_temp.editar('{"fecha_compra":"2027-06-11"}'), '^P0001: La fecha de compra de AF-0001 va entre', 'pero no posterior al pago');
+select matches(pg_temp.editar('{"fecha_compra":"2026-12-31"}'), '^P0001: La fecha de compra de AF-0001 va entre', 'ni de una gestión anterior a la del pago');
+update reloj set hoy = '2027-06-10';
 select is(pg_temp.editar('{}'), 'ok', 'el nombre sí');
 select isnt((select asiento_id from app.activo_fijo where id = pg_temp.v('a')), null, 'y conserva el asiento de su compra');
 
@@ -180,7 +187,7 @@ select matches(pg_temp.err(format($$select public.guardar_activo(null, '{"catego
 
 -- Con compras vigentes, la categoría no cambia sus cuentas (el costo está en la subcuenta).
 select matches(pg_temp.categoria('EQ', 'Equipos', 4, '1230804', '1240105'), '^P0001: La categoría EQ tiene compras registradas', 'ni la del activo');
-select matches(pg_temp.categoria('EQ', 'Equipos', 4, '1230801', '1240108'), '^P0001: La categoría EQ tiene compras registradas', 'ni la acumulada');
+select is(concat_ws(' ', pg_temp.categoria('EQ', 'Equipos', 4, '1230801', '1240109'), pg_temp.categoria('EQ', 'Equipos', 4, '1230801', '1240105')), 'ok ok', 'la acumulada sin depreciación sí');
 select is(pg_temp.categoria('EQ', 'Equipos y aparatos', 4, '1230801', '1240105'), 'ok', 'el nombre sí');
 
 -- Ayer con el día de ayer precerrado: el dinero sale hoy.
@@ -196,9 +203,16 @@ select matches(pg_temp.err(format('select public.registrar_deterioro(%L, %L)', p
 select is(pg_temp.depreciar('2027-05-31'), 'ok', 'depreciación de meses anteriores al pago');
 select is(concat(pg_temp.descuadre('2027-05-31'), pg_temp.descuadre('2027-06-10')), '', 'y todo sigue cuadrando');
 
+-- Una instalación pagada antes que el equipo: la mejora sí lleva fecha anterior al pago y el cuadre la cuenta.
+select is(pg_temp.comprar('suelo', 'TERR', '2027-03-05', 700, '{"beneficiario":"Otro proveedor"}'), 'ok', 'se paga hoy');
+insert into ids select 'instala', app.crear_asiento('2027-04-03', 'ajuste', 'Pago ficticio de una instalación', '[{"cuenta":"1230101","debe":90},{"cuenta":"21","haber":90}]');
+select is(pg_temp.err(format('select public.registrar_mejora(%L, %L)', pg_temp.v('suelo'), jsonb_build_object('importe', 90, 'motivo', 'Instalación', 'neto', 700, 'vida_util_anios', null,
+  'asiento_numero', (select numero::text from app.asiento where id = pg_temp.v('instala'))))), 'ok', 'mejora anterior al pago');
+select is(concat(pg_temp.descuadre('2027-04-30'), pg_temp.descuadre('2027-06-10')), '', 'cuadra antes y después del pago');
+
 -- «Ya está en los libros»: como antes, sin mover dinero.
 select is(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"EQ","nombre":"Viejo","fecha_compra":"2027-01-01","costo":2400,"dep_inicial":100,"dep_inicial_hasta":"2027-02-28"}')$$), 'ok', 'alta sin compra');
-select is((select count(*)::int from app.operacion where serie = 'EG'), 4, 'no hay egreso nuevo');
+select is((select count(*)::int from app.operacion where serie = 'EG'), 5, 'no hay egreso nuevo');
 
 select * from finish();
 rollback;

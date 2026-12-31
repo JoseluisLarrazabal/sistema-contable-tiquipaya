@@ -157,6 +157,9 @@ begin
   perform app.bloquear_plan_compartido(v_org);
   v_hoy := app.hoy(v_org);
   perform app.exigir_periodo_abierto(v_org, v_hoy);
+  if v_fecha < (select g.fecha_inicio from app.gestion g where g.org_id = v_org and v_hoy between g.fecha_inicio and g.fecha_fin) then
+    raise exception 'La compra es de una gestión anterior: regístrala como deuda por pagar y el activo con «Ya está en los libros».' using errcode = 'P0001';
+  end if;
   -- Las mismas reglas de caja que un egreso.
   select * into v_k from app.caja k where k.org_id = v_org and k.codigo = p_datos ->> 'caja';
   if not found then
@@ -265,6 +268,10 @@ select pg_temp.parchar_compra('public.guardar_activo(uuid,jsonb)', '    if v_vie
        and (v_viejo.categoria, v_viejo.costo, v_viejo.dep_inicial, v_viejo.dep_inicial_hasta) is distinct from (v_categoria, v_costo, v_dep, v_dep_hasta) then
       raise exception ''% se compró aquí: el costo y la categoría no se cambian. Si están mal, anula la compra y regístralo de nuevo.'', v_viejo.codigo using errcode = ''P0001'';
     end if;
+    if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = v_viejo.compra_operacion_id and (v_fecha > o.fecha
+               or v_fecha < (select g.fecha_inicio from app.gestion g where g.org_id = v_org and o.fecha between g.fecha_inicio and g.fecha_fin))) then
+      raise exception ''La fecha de compra de % va entre el inicio de la gestión en que se pagó y el día del pago.'', v_viejo.codigo using errcode = ''P0001'';
+    end if;
     if v_viejo.categoria <> v_categoria and exists (');
 select pg_temp.parchar_compra('public.guardar_activo(uuid,jsonb)', '  if not exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_categoria) then',
   '  if v_viejo.compra_operacion_id is not null then
@@ -278,11 +285,11 @@ select pg_temp.parchar_compra('public.guardar_activo(uuid,jsonb)', '  if not exi
   if not exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_categoria) then');
 
 -- ---------------------------------------------------------------- la lista dice con qué comprobante se compró
--- La cuenta de una categoría tampoco cambia con una compra vigente: el costo quedaría en la subcuenta de la cuenta vieja.
+-- La cuenta del activo de una categoría tampoco cambia con una compra vigente: el costo quedaría en la subcuenta de la cuenta vieja.
 select pg_temp.parchar_compra('public.guardar_activo_categoria(jsonb)', '  if v_deprecia and v_vida is null', '  if exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo
-               and (c.cuenta_activo <> coalesce(v_activo, '''') or c.cuenta_acumulada <> coalesce(v_acumulada, ''''))
+               and c.cuenta_activo <> coalesce(v_activo, '''')
                and exists (select 1 from app.activo_fijo a where a.org_id = v_org and a.categoria = v_codigo and a.compra_operacion_id is not null and a.estado <> ''baja'')) then
-    raise exception ''La categoría % tiene compras registradas: sus cuentas del activo y de la depreciación acumulada no se cambian. Si están mal, anula antes esas compras.'', v_codigo using errcode = ''P0001'';
+    raise exception ''La categoría % tiene compras registradas: su cuenta del activo no se cambia. Si está mal, anula antes esas compras.'', v_codigo using errcode = ''P0001'';
   end if;
   if v_deprecia and v_vida is null');
 
@@ -296,7 +303,7 @@ select pg_temp.parchar_compra('public.guardar_distribucion(text[],text,jsonb,dat
   if p_fondo is not null then
     select f.id into v_cc');
 
--- Los libros de una compra empiezan el día en que se pagó: nada del activo lleva una fecha anterior.
+-- Los libros de una compra empiezan el día en que se pagó: ni reclasificación, ni deterioro ni baja llevan una fecha anterior.
 create function app.activo_desde_pago() returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   v_activo uuid;
@@ -304,6 +311,9 @@ declare
   v_pago date;
 begin
   if tg_table_name = 'activo_movimiento' then
+    if new.tipo = 'mejora' then -- la instalación puede pagarse antes que el equipo: tiene su propio asiento
+      return new;
+    end if;
     v_activo := new.activo_id;
     v_fecha := new.fecha;
   else
@@ -321,9 +331,20 @@ revoke all on function app.activo_desde_pago() from public, anon, authenticated;
 create trigger desde_pago before insert on app.activo_movimiento for each row execute function app.activo_desde_pago();
 create trigger desde_pago before update of baja_fecha on app.activo_fijo for each row execute function app.activo_desde_pago();
 
--- El cuadre compara con los libros: el costo de una compra cuenta desde el día en que se pagó.
+-- El cuadre compara con los libros: el costo de una compra cuenta desde el día en que se pagó (una mejora, desde la suya).
 select pg_temp.parchar_compra('public.reporte_activos(date)', 'select c.cuenta_activo as cuenta, a.costo as importe from', 'select c.cuenta_activo as cuenta, case when exists (select 1 from app.activo_fijo f join app.operacion o on o.org_id = f.org_id and o.id = f.compra_operacion_id
-                 where f.org_id = v_org and f.id = a.id and o.fecha > p_fecha) then 0 else a.costo end as importe from');
+                 where f.org_id = v_org and f.id = a.id and o.fecha > p_fecha) then a.mejoras else a.costo end as importe from');
+
+-- 5: antes del pago, una compra que después se anuló no existe: ni costo en los libros ni activo en la lista.
+select pg_temp.parchar_compra('public.reporte_activos(date)', 'and (a.estado <> ''baja'' or a.baja_fecha > p_fecha)),', 'and (a.estado <> ''baja'' or a.baja_fecha > p_fecha)
+        and not exists (select 1 from app.operacion o join app.operacion z on z.org_id = o.org_id and z.revierte_a = o.id
+                        where o.org_id = v_org and o.id = a.compra_operacion_id and o.fecha > p_fecha)),');
+
+-- 6: el concepto de la compra no lleva fondo tampoco desde su ficha.
+select pg_temp.parchar_compra('public.guardar_concepto(text,text,text,text,text,boolean,boolean,boolean,text[],boolean,boolean)', '  -- Solo CON cambia precios', '  if p_fondo is not null and exists (select 1 from app.concepto c where c.id = v_id and c.uso = ''activo_compra'') then
+    raise exception ''la compra de activos no va a un fondo: déjalo sin fondo'' using errcode = ''P0001'';
+  end if;
+  -- Solo CON cambia precios');
 
 drop function public.activos_fijos();
 create function public.activos_fijos()

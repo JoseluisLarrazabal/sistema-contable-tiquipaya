@@ -68,7 +68,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
             </div>
             {c ? (
               <div className="field"><span className="etq-campo">Fondo habitual</span><input type="hidden" name="fondo" value={c.fondo ?? ""} />
-                <p className="cfg-codigo"><b>{c.fondo ?? "Ninguno"}</b></p><span className="hint">Se cambia en <Link href="/configuracion/fondos/distribucion">Distribución por fondo</Link>.</span></div>
+                <p className="cfg-codigo"><b>{c.fondo ?? "Ninguno"}</b></p><span className="hint">{c.uso === "activo_compra" ? "La compra de activos no lleva fondo." : <>Se cambia en <Link href="/configuracion/fondos/distribucion">Distribución por fondo</Link>.</>}</span></div>
             ) : (
               <div className="field">
                 <label htmlFor="fondo">Fondo habitual (opcional)</label>
