@@ -18,7 +18,8 @@ import { Precio } from "./precio";
 import { AnularInicial } from "./anular-inicial";
 import { CampoUnidad } from "./unidad";
 import { HojaStock } from "./hoja-stock";
-import { exigirLectura, type Material, type MaterialPeriodo, type Movimiento } from "./datos";
+import { CampoTipo } from "./tipo";
+import { exigirLectura, tiposParaElegir, tiposUsados, type Material, type MaterialPeriodo, type Movimiento } from "./datos";
 
 export const metadata = { title: "Materiales" };
 
@@ -42,6 +43,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const hoy = hoyIso();
   const [pedidoDesde, pedidoHasta, codigo, buscado] = [uno(sp.desde), uno(sp.hasta), uno(sp.articulo) ?? "", (uno(sp.buscar) ?? "").trim()];
+  const tipo = uno(sp.tipo) ?? ""; // vacío: todos
   // Sin fechas: el stock de hoy, como siempre. Con ellas, el del rango (solo «desde»: hasta hoy); no hay tope de días.
   const p = validarPeriodo(pedidoDesde, pedidoHasta || (pedidoDesde ? hoy : undefined), hoy, Infinity);
   const rango = p.ok && p.explicito ? { desde: p.desde, hasta: p.hasta } : null;
@@ -57,8 +59,11 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
   const elegido = p.ok ? filas.find((f) => f.codigo === codigo) : undefined;
   const movs = (m?.data ?? []) as Movimiento[];
   const claves = sinTildes(buscado).split(/\s+/);
-  const visibles = filas.filter((f) => { const t = sinTildes(`${f.codigo} ${f.nombre}`); return claves.every((c) => t.includes(c)); });
-  const total = filas.reduce((a, f) => a + aCentavos(Number(f.valor)), 0);
+  const delTipo = tipo ? filas.filter((f) => f.tipo === tipo) : filas;
+  const codigos = new Set(delTipo.map((f) => f.codigo));
+  const conTipo = tipo ? `tipo=${encodeURIComponent(tipo)}` : "";
+  const visibles = delTipo.filter((f) => { const t = sinTildes(`${f.codigo} ${f.nombre}`); return claves.every((c) => t.includes(c)); });
+  const total = delTipo.reduce((a, f) => a + aCentavos(Number(f.valor)), 0);
   const ruta = (articulo: string) => `/materiales?${new URLSearchParams({ articulo, ...rango })}`;
   const cab = { org: ctx.orgNombre, usuario: ctx.nombre,
     emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) };
@@ -107,36 +112,47 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
             )}
           </>
         )}
-        {!elegido && !rango && p.ok && (
+        {!elegido && p.ok && (!rango || tiposUsados(filas).length > 0) && (
           <form method="get" className="fecha-form" role="search">
-            <label htmlFor="buscar">Buscar artículo</label>
-            <input id="buscar" name="buscar" type="search" className="input" autoComplete="off" defaultValue={buscado} placeholder="Ej.: letrero 120" />
-            <button type="submit" className="btn">Buscar</button>
-            {buscado && <Link href="/materiales" className="btn">Ver todos</Link>}
+            {rango && <><input type="hidden" name="desde" value={rango.desde} /><input type="hidden" name="hasta" value={rango.hasta} /></>}
+            {!rango && <>
+              <label htmlFor="buscar">Buscar artículo</label>
+              <input id="buscar" name="buscar" type="search" className="input" autoComplete="off" defaultValue={buscado} placeholder="Ej.: letrero 120" />
+            </>}
+            {tiposUsados(filas).length > 0 && <>
+              <label htmlFor="ver-tipo">Tipo de material</label>
+              <select id="ver-tipo" name="tipo" className="input" defaultValue={tipo} key={tipo}>
+                <option value="">Todos</option>
+                {tiposUsados(filas).map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </>}
+            <button type="submit" className="btn">{rango ? "Ver" : "Buscar"}</button>
+            {!rango && (buscado || tipo) && <Link href="/materiales" className="btn">Ver todos</Link>}
           </form>
         )}
         <form method="get" className="fecha-form">
           {codigo && <input type="hidden" name="articulo" value={codigo} />}
+          {tipo && !elegido && <input type="hidden" name="tipo" value={tipo} />}
           <label htmlFor="desde">Desde</label>
           <FechaTexto id="desde" name="desde" className="input" defaultValue={rango?.desde ?? pedidoDesde ?? ""} max={hoy} />
           <label htmlFor="hasta">Hasta</label>
           <FechaTexto id="hasta" name="hasta" className="input" defaultValue={rango?.hasta ?? pedidoHasta ?? ""} max={hoy} />
           <button type="submit" className="btn">Ver</button>
-          {(rango || !p.ok) && <Link href={codigo ? `/materiales?articulo=${encodeURIComponent(codigo)}` : "/materiales"} className="btn">Ver el stock de hoy</Link>}
+          {(rango || !p.ok) && <Link href={codigo ? `/materiales?articulo=${encodeURIComponent(codigo)}` : `/materiales?${conTipo}`} className="btn">Ver el stock de hoy</Link>}
           {p.ok && !elegido && <BotonImprimir texto="Imprimir stock" />}
         </form>
         {!p.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{p.mensaje}</p>}
         {rango && <p className="hint">{elegido ? "El precio, el costo y el stock de arriba son los de hoy; abajo, los movimientos de esas fechas." : "Estás viendo el stock de esas fechas, no el de hoy. Comprar y ajustar siempre usan el de hoy."}</p>}
       </div>
-      {!elegido && (rango ? <HojaStock {...cab} {...rango} periodo={s!.data as MaterialPeriodo[]} ruta={ruta} />
-        : p.ok && <div className="rep-solo"><HojaStock {...cab} hoy={hoy} filas={filas} /></div>)}
+      {!elegido && (rango ? <HojaStock {...cab} {...rango} tipo={tipo} periodo={(s!.data as MaterialPeriodo[]).filter((f) => !tipo || codigos.has(f.codigo))} ruta={ruta} />
+        : p.ok && <div className="rep-solo"><HojaStock {...cab} hoy={hoy} tipo={tipo} filas={delTipo} /></div>)}
       <div className={elegido ? "inv-bloque" : "rep-ui inv-bloque"}>
       {p.ok && !rango && !elegido && (<>
       <div className="recent" role="region" aria-label="Existencias" tabIndex={0}>
         <table className="tbl cta-tabla inv-tbl">
           <thead><tr><th scope="col">Artículo</th><th scope="col">Unidad</th><th scope="col" className="num">Stock</th><th scope="col" className="num">Stock mínimo</th><th scope="col" className="num">Costo por unidad (Bs)</th><th scope="col" className="num">Precio de venta (Bs)</th><th scope="col" className="num">Costo del stock (Bs)</th><th scope="col" className="num">Cuenta</th><th scope="col"><span className="sr-only">Abrir</span></th></tr></thead>
           <tbody>
-            {filas.length > 0 && visibles.length === 0 && <tr><td colSpan={9} className="vacio">Ningún artículo coincide con «{buscado}».</td></tr>}
+            {filas.length > 0 && visibles.length === 0 && <tr><td colSpan={9} className="vacio">{buscado ? `Ningún artículo coincide con «${buscado}».` : `No hay artículos del tipo «${tipo}».`}</td></tr>}
             {filas.length === 0 && <tr><td colSpan={9} className="vacio">Todavía no hay artículos.{actua && " El primero lo crea Contabilidad con «Nuevo artículo»."}</td></tr>}
             {visibles.map((f) => (
               <tr key={f.codigo}>
@@ -154,7 +170,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           </tbody>
         </table>
       </div>
-      {filas.length > 0 && <p>Costo total del stock: <b className="num">Bs {formatearMonto(total)}</b>. Es lo que costó lo que hay hoy, no el precio de venta; el costo por unidad es ese total dividido entre el stock.</p>}
+      {filas.length > 0 && <p>Costo total del stock{tipo && ` de «${tipo}»`}: <b className="num">Bs {formatearMonto(total)}</b>. Es lo que costó lo que hay hoy, no el precio de venta; el costo por unidad es ese total dividido entre el stock.</p>}
       </>)}
 
       {elegido && (
@@ -189,11 +205,12 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           </div>
           {actua && (
             <details className="acc">
-              <summary>Unidad y stock mínimo</summary>
-              <FormAccion key={`${elegido.codigo}|${elegido.minimo}|${elegido.unidad}`} accion={guardarMinimo} boton="Guardar">
+              <summary>Unidad, tipo y stock mínimo</summary>
+              <FormAccion key={`${elegido.codigo}|${elegido.minimo}|${elegido.unidad}|${elegido.tipo}`} accion={guardarMinimo} boton="Guardar">
                 <input type="hidden" name="articulo" value={elegido.codigo} />
                 <Campo id="mat-min" name="minimo" inputMode="numeric" maxLength={6} etiqueta="Stock mínimo" defaultValue={elegido.minimo ?? ""} ayuda="Avisa cuando queden menos. Vacío: no avisa." />
                 <CampoUnidad valor={elegido.unidad} />
+                <CampoTipo valor={elegido.tipo} tipos={tiposParaElegir(filas)} />
               </FormAccion>
             </details>
           )}

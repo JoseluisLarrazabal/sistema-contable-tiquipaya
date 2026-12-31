@@ -23,7 +23,6 @@
    - El cierre sigue en orden: un precierre de ayer se termina o se reabre antes de cerrar hoy.
 8. **Traspasos** (CEO: correcto) solo entre banco y caja; lo de caja a caja (entrega de efectivo, cambio de dólares) en un botón aparte, «Entre cajas».
 9. **Bancos en reportes** (CEO: «okay»). Los bancos entran en «Ingresos y egresos», con su total separado del efectivo. En Reportes se elige **una caja o un banco, o todas** (CEO, 31-dic): una lista en lugar de las casillas, sin combinaciones. Reemplaza a marcar varias (#192).
-   - **También en el Kardex** (CEO, 31-dic: «lo mismo se debería tener en kardex»). Se toma como Kardex de ahorros, el único con dinero por caja: una caja de ahorro o todas. Falta que el CEO confirme si también lo quiere en el Kardex de hojas, que no tiene caja.
 10. **Ahorro habitual en Cobrar** (CEO: correcto). Se propone, se guarda y se quita ahí; desaparece la pestaña de Ahorros y se sigue viendo en la ficha del vehículo. «Responsables y sus cajas» pasa a Configuración, Cajas.
 
 ## Después de los diez

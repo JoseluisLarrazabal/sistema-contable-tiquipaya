@@ -13,6 +13,8 @@ export class Invalida extends Error {
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MODALIDADES = ["hoja_ruta", "camioneta", "radio_movil", "volqueta"] as const;
 export const ETIQUETA_MODALIDAD: Record<string, string> = { hoja_ruta: "Hoja de ruta", camioneta: "Camioneta", radio_movil: "Radio móvil", volqueta: "Volqueta" };
+// Fuera de la hoja de ruta la categoría no se pregunta: la da la modalidad (código en Configuración, Categorías).
+export const CATEGORIA_DE_MODALIDAD: Record<string, string> = { camioneta: "CAMIONETAS", radio_movil: "RADIOMOVIL", volqueta: "VOLQUETAS" };
 
 const crudo = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -84,7 +86,7 @@ export function tipoPersona(f: FormData, k: string): "natural" | "juridica" {
 // ID-05: «00», números sin ceros delante (777, 0777 y «Móvil 777» no son tres móviles) y los que empiezan con S («S-11» y «s 11» son S11).
 // La base lo exige y normaliza igual (app.nro_movil).
 export function numeroMovil(f: FormData): string | null {
-  const n = texto(f, "nro_movil", "Número de móvil", 20)?.toUpperCase().replace(/^S[\s-]*/, "S") ?? null;
+  const n = texto(f, "nro_movil", "N.º de radiomóvil", 20)?.toUpperCase().replace(/^S[\s-]*/, "S") ?? null;
   if (n !== null && !/^(00|S?[1-9]\d{0,5})$/.test(n)) throw new Invalida("Escribe el número de móvil en números y sin ceros delante; también 00, o S y el número (S11).", "nro_movil");
   return n;
 }

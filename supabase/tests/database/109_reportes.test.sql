@@ -198,7 +198,7 @@ select is((select string_agg(c ->> 'codigo', ',' order by ord) from c4, jsonb_ar
 select is((select string_agg(c ->> 'codigo', ',' order by ord) from c3, jsonb_array_elements(r -> 'cajas') with ordinality c (c, ord)), 'AHO,AUS', 'REP-03 solo trae las cajas de ahorro');
 select is(pg_temp.cj((select r from c3), 'AHO'), '50.00|10.00|0|10.00|60.00', 'AHO: inicial 50; ingresos 10; la salida anulada no suma');
 select is((select string_agg(concat_ws(':', c ->> 'codigo', c ->> 'entregas_recibidas', c ->> 'entregas_hechas'), ' ' order by c ->> 'codigo') from c4, jsonb_array_elements(r -> 'cajas') c),
-  'IN2:15.00:0 ING:0:15.00 IUS:0:0', 'lo entregado de una caja general a otra se informa aparte, para no contarlo dos veces al sumar');
+  'IN2:15.00:0 ING:69.60:15.00 IUS:0:10.00', 'lo entregado de una caja general a otra se informa aparte, también si cambia de moneda: cada lado en la suya');
 select is(pg_temp.cj((select r from c3), 'AUS'), '0|0|0|0|0', 'caja sin movimientos: todo en cero');
 select is((select jsonb_array_length(r -> 'movimientos') from c4), 14, 'REP-04: 1 de IN2, 11 filas de ING y 2 de IUS (la anulación de b, c y d no salen aparte)');
 select is((select jsonb_array_length(r -> 'movimientos') from c3), 2, 'REP-03: x y la salida anulada');

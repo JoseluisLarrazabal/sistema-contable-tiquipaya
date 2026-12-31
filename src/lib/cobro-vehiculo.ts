@@ -1,4 +1,5 @@
 import type { Habitual } from "./ahorro-habitual.ts";
+import type { Suyo } from "./buscar.ts";
 import { aCentavos } from "./dinero.ts";
 import { hoyIso } from "./fechas.ts";
 import { listaSemanas, seleccionable, type Semana, type SemanaRef } from "./semanas.ts";
@@ -32,6 +33,7 @@ export type DatosCobro = {
   // Del titular, solo con hoja de ruta y fuera del talonario; importe por semana.
   habitual: Habitual | null;
   baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
+  suyos: Suyo[]; // los vehículos en servicio de su titular, hoy
   // Solo en vehículos con derecho al trabajo. primero: las hojas anteriores que hay que pagar antes.
   derecho: { desde: string | null; primero: string | null } | null;
 };
@@ -78,6 +80,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   return {
     baja: v?.baja ?? false,
     titular: v?.titular ?? null,
+    suyos: (j.suyos as Suyo[] | undefined) ?? [],
     derecho: (j.derecho as DatosCobro["derecho"] | undefined) ?? null,
     cobra: (j.cobra as Cobra | null) ?? null,
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,

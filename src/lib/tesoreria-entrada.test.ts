@@ -139,7 +139,7 @@ test("la devolución dice de qué vehículo sale, o que es lo que no tiene vehí
 test("solo ahorra la fila de un vehículo de hoja de ruta en servicio", () => {
   const fila = { persona_id: P, persona_codigo: "S-1", nombre: "Ana", documento_enmascarado: null, es_socio: true, vehiculo_id: V, vehiculo_codigo: "VEH-1", linea: "101", modalidad: "hoja_ruta", baja_fecha: null, placa_actual: "1234ABC" };
   const f = (e: object, admite?: "cualquiera") => vehiculoElegido({ ...fila, ...e } as Parameters<typeof vehiculoElegido>[0], admite);
-  assert.equal(f({})?.texto, "Ana · Cód. S-1 · 1234 ABC · Línea 101");
+  assert.equal(f({})?.texto, "Ana · Cód. S-1 · 1234 ABC · Categoría: 101");
   assert.equal(f({ modalidad: "radio_movil" }), null);
   assert.equal(f({ baja_fecha: "2027-01-01" }), null);
   assert.equal(f({ vehiculo_id: null }), null);

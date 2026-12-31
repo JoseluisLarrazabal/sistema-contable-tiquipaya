@@ -27,7 +27,7 @@ export type Grupo = Cifras & { grupo: string; nombre: string; conceptos: Concept
 export type Ingresos = { desde: string; hasta: string; grupos: Grupo[]; total: Cifras };
 
 export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; anulaciones_previas: number; neto: number; saldo_final: number;
-  entregas_recibidas: number; entregas_hechas: number; entregas: { caja: string; recibidas: number; hechas: number }[] };
+  entregas_recibidas: number; entregas_hechas: number; entregas: { caja: string; recibidas: number; hechas: number }[]; banco?: boolean };
 export type Movimiento = { fecha: string; hora: string; caja: string; moneda: "BOB" | "USD"; operacion: string; cliente: string | null; detalle: string | null;
   recibo: string; ingreso: number | null; egreso: number | null; anulado: boolean; anula?: string; conceptos?: string[] };
 export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: string; cajas: CajaPeriodo[]; movimientos: Movimiento[] };
@@ -71,8 +71,9 @@ export function mostrarUsd(r: CajaReporte): boolean {
 }
 
 // Las cajas de una moneda, sumadas. Lo entregado de una a otra entra en una y sale de la otra: se descuenta para no contarlo dos veces.
-export function sumarCajas(cajas: CajaPeriodo[]): CajaPeriodo | undefined {
-  if (cajas.length < 2) return cajas[0];
+// entreVarias: también se descuenta a la única caja de su moneda, si en el reporte hay varias de la otra y cambió dinero con ellas.
+export function sumarCajas(cajas: CajaPeriodo[], entreVarias = cajas.length > 1): CajaPeriodo | undefined {
+  if (!entreVarias || cajas.length === 0) return cajas[0];
   const s = (f: (c: CajaPeriodo) => number) => cajas.reduce((a, c) => a + aCentavos(Number(f(c))), 0) / 100;
   const menos = (a: number, b: number) => (aCentavos(a) - aCentavos(b)) / 100;
   const recibidas = s((c) => c.entregas_recibidas);
@@ -93,10 +94,34 @@ export function soloCajas(r: CajaReporte, codigos: string[]): CajaReporte {
   return { ...elegidas, cajas: elegidas.cajas.map((c) => ({ ...c, entregas_recibidas: suma(c.entregas, "recibidas"), entregas_hechas: suma(c.entregas, "hechas") })) };
 }
 
-// Lo que dice la cabecera del reporte. Sin nada elegido son todas; con una sola caja disponible no hace falta decirlo.
-export function textoCajas(elegidas: { nombre: string }[], disponibles: number): string | undefined {
-  if (elegidas.length === 0) return disponibles > 1 ? "Cajas: todas" : undefined;
-  return `${elegidas.length === 1 ? "Caja" : "Cajas"}: ${elegidas.map((c) => c.nombre).join(", ")}`;
+// Lo que dice la cabecera del reporte: la caja o el banco elegido, o todos. Con una sola disponible no hace falta decirlo.
+export function textoCajas(elegida: { nombre: string; tipo?: string }[], disponibles: number, conBancos = false): string | undefined {
+  if (elegida.length === 0) return disponibles > 1 ? (conBancos ? "Cajas y bancos: todos" : "Cajas: todas") : undefined;
+  return `${elegida[0].tipo === "banco" ? "Banco" : "Caja"}: ${elegida[0].nombre}`;
+}
+
+// Un reporte con bancos se lee en dos partes: el efectivo, como siempre, y cada banco aparte. Lo que pasa de la caja al banco (o al revés)
+// no es ingreso ni gasto del sindicato: en los bancos va en su columna, fuera de sus ingresos y egresos.
+export type Banco = CajaPeriodo & { traspasos: number };
+const sinTraspasos = (c: CajaPeriodo): Banco => {
+  const r = aCentavos(Number(c.entregas_recibidas)), h = aCentavos(Number(c.entregas_hechas));
+  return { ...c, ingresos: (aCentavos(Number(c.ingresos)) - r) / 100, egresos: (aCentavos(Number(c.egresos)) - h) / 100, traspasos: (r - h) / 100 };
+};
+export function partesCaja(r: CajaReporte) {
+  const bancos = r.cajas.filter((c) => c.banco);
+  const deBanco = new Set(bancos.map((c) => c.codigo));
+  return {
+    efectivo: bancos.length === 0 ? r : soloCajas(r, r.cajas.filter((c) => !c.banco).map((c) => c.codigo)),
+    bancos: bancos.map(sinTraspasos),
+    esBanco: (m: Movimiento) => deBanco.has(m.caja),
+  };
+}
+export function totalBancos(bancos: Banco[], moneda: "BOB" | "USD"): Banco | undefined {
+  const de = bancos.filter((b) => b.moneda === moneda);
+  if (de.length === 0) return undefined;
+  const s = (f: (b: Banco) => number) => de.reduce((a, b) => a + aCentavos(Number(f(b))), 0) / 100;
+  return { ...de[0], saldo_inicial: s((b) => b.saldo_inicial), ingresos: s((b) => b.ingresos), egresos: s((b) => b.egresos),
+    anulaciones_previas: s((b) => b.anulaciones_previas), traspasos: s((b) => b.traspasos), saldo_final: s((b) => b.saldo_final) };
 }
 
 // ---- filtro de los movimientos de caja: no toca los saldos, que son de toda la caja
@@ -133,8 +158,31 @@ export function totalesMovimientos(movimientos: Movimiento[]): TotalMovimientos[
     return { moneda, ingresos: s((m) => (m.anula ? 0 : m.ingreso ?? 0)), egresos: s((m) => (m.anula ? 0 : m.egreso ?? 0)), anteriores: s((m) => (m.anula ? m.ingreso ?? -(m.egreso ?? 0) : 0)) };
   }).filter((t) => t.moneda === "BOB" || movimientos.some((m) => m.moneda === "USD"));
 }
-// Entre varias cajas, un traspaso filtrado suma en la que entrega y en la que recibe: hay que decirlo.
-export const conTraspasos = (r: CajaReporte, movimientos: Movimiento[]) => variasCajas(r) && movimientos.some((m) => m.detalle?.startsWith("Traspaso "));
+// Un traspaso filtrado suma como ingreso o egreso: hay que decirlo si se suman varias cajas o si hay bancos, cuya tabla lo pone aparte.
+const hayBancos = (r: CajaReporte) => r.cajas.some((c) => c.banco);
+export const conTraspasos = (r: CajaReporte, movimientos: Movimiento[]) => (variasCajas(r) || hayBancos(r)) && movimientos.some((m) => m.detalle?.startsWith("Traspaso "));
+export const notaTraspasos = (r: CajaReporte) => hayBancos(r)
+  ? "El total de lo filtrado incluye traspasos, que no son ingresos ni egresos del sindicato. La tabla «Bancos» los pone aparte, en la columna «Traspasos»."
+  : "Incluye traspasos entre cajas: cuentan en la que entrega y en la que recibe.";
+
+// Con una sola caja o con bancos en el reporte, lo entregado o recibido puede haber ido a un banco.
+export const destinoEntregas = (r: CajaReporte) => (hayBancos(r) || r.cajas.length === 1 ? "otra caja o banco" : "otra caja");
+// Lo que las cajas en efectivo depositaron en un banco, o retiraron de él: va dentro de sus egresos o ingresos.
+export function conElBanco(r: CajaReporte, moneda: "BOB" | "USD"): { depositado: number; retirado: number } {
+  const bancos = new Set(r.cajas.filter((c) => c.banco).map((c) => c.codigo));
+  const de = r.cajas.filter((c) => !c.banco && c.moneda === moneda).flatMap((c) => c.entregas).filter((e) => bancos.has(e.caja));
+  const s = (f: "recibidas" | "hechas") => de.reduce((a, e) => a + aCentavos(Number(e[f])), 0) / 100;
+  return { depositado: s("hechas"), retirado: s("recibidas") };
+}
+// El total de lo filtrado, sin sumar nunca efectivo con bancos.
+export function totalesPorLugar(r: CajaReporte, movimientos: Movimiento[]): (TotalMovimientos & { rotulo: string })[] {
+  const { efectivo, bancos, esBanco } = partesCaja(r);
+  const de = (filas: Movimiento[], bs: string, us: string) => totalesMovimientos(filas).map((t) => ({ ...t, rotulo: t.moneda === "USD" ? us : bs }));
+  return [
+    ...(efectivo.cajas.length ? de(movimientos.filter((m) => !esBanco(m)), "Efectivo Bs", "Dólares $us") : []),
+    ...(bancos.length ? de(movimientos.filter(esBanco), "Bancos Bs", "Bancos $us") : []),
+  ];
+}
 
 // ---- arqueo de un periodo: la caja del reporte (una sola) y sus conteos
 export type ConteoPeriodo = { conteo_id: string; fecha: string; hora: string; usuario: string | null; esperado: number | string; contado: number | string; diferencia: number | string;

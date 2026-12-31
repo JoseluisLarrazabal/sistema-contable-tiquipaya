@@ -26,7 +26,8 @@ export async function GET(request: NextRequest) {
   const disponibles = await cajasDelReporte(supabase, clave);
   if (pedidas.some((x) => !disponibles.some((c) => c.codigo === x))) return respuestaTexto("Caja desconocida.", 400);
   const marcadas = disponibles.filter((c) => pedidas.includes(c.codigo));
-  const elegidas = clave === "arqueo" ? (marcadas.length > 0 ? marcadas : disponibles).slice(0, 1) : marcadas;
+  const elegidas = clave === "arqueo" ? (marcadas.length > 0 ? marcadas : disponibles).slice(0, 1) : marcadas.length === 1 ? marcadas : [];
+  const cabeceraCaja = textoCajas(elegidas, disponibles.length, disponibles.some((c) => c.tipo === "banco"));
   const lectura = await leerReporte(supabase, clave, p.desde, p.hasta, elegidas.map((c) => c.codigo));
   if (!lectura.ok) {
     if (lectura.codigo === "42501") return respuestaTexto("Tu rol no tiene acceso a los reportes.", 403);
@@ -34,10 +35,10 @@ export async function GET(request: NextRequest) {
     console.error(`reporte ${clave}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
     return respuestaTexto("No se pudo generar el reporte. Intenta de nuevo.", 500);
   }
-  const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" ? hojaIngresos(lectura.clave, lectura.datos, textoCajas(elegidas, disponibles.length))
+  const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" ? hojaIngresos(lectura.clave, lectura.datos, cabeceraCaja)
     : lectura.clave === "nivelaciones" ? hojaNivelaciones(lectura.datos)
     : lectura.clave === "arqueo" ? hojaArqueo(lectura.datos, `Caja: ${elegidas[0].nombre} (${elegidas[0].codigo})`)
-    : hojaCaja(lectura.clave, lectura.datos, textoCajas(elegidas, disponibles.length), leerFiltro(q.get("mostrar"), q.get("operacion"), q.get("q")));
+    : hojaCaja(lectura.clave, lectura.datos, cabeceraCaja, leerFiltro(q.get("mostrar"), q.get("operacion"), q.get("q")));
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
   const nombre = `${clave}_${p.desde}${p.desde === p.hasta ? "" : `_${p.hasta}`}.xlsx`;
   return entregarExcel(await crearCliente(), buffer, nombre);

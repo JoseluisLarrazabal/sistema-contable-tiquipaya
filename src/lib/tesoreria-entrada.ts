@@ -15,7 +15,7 @@ const mal = (campo: string, error: string) => ({ ok: false as const, campo, erro
 // Cómo se nombra el vehículo de un saldo; sin vehículo: lo que viene de la apertura.
 export function vehiculoDelAhorro(v: { vehiculo_id: string | null; placa: string | null; movil?: string | null; linea?: string | null }): string {
   if (!v.vehiculo_id) return "Sin vehículo";
-  return [v.placa && formatearPlaca(v.placa), v.movil && `Móvil ${v.movil}`, v.linea && `Línea ${v.linea}`].filter(Boolean).join(" · ") || "Sin placa";
+  return [v.placa && formatearPlaca(v.placa), v.movil && `Móvil ${v.movil}`, v.linea && `Categoría: ${v.linea}`].filter(Boolean).join(" · ") || "Sin placa";
 }
 // anterior: hoy otra persona es titular del vehículo; baja: dado de baja sin otro titular.
 export const estadoDelVehiculo = (s: { anterior: boolean; baja?: boolean }) => (s.anterior ? "titular anterior" : s.baja ? "dado de baja" : "");

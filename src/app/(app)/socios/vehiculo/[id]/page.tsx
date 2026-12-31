@@ -5,7 +5,7 @@ import { exigirRol } from "@/lib/sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { sumarDias } from "@/lib/reportes";
-import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
+import { CATEGORIA_DE_MODALIDAD, ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
 import { autorizarCompra, cambiarCategoria, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, deshacerBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
@@ -102,8 +102,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
             <div className="kv"><span className="k">Código</span><span className="v num">{v.codigo}</span></div>
             <div className="kv"><span className="k">Modalidad</span><span className="v">{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</span></div>
-            {v.nro_movil && <div className="kv"><span className="k">Número de móvil</span><span className="v num">{v.nro_movil}</span></div>}
-            {v.es_doble && <div className="kv"><span className="k">Herramienta</span><span className="v">Doble (chofer)</span></div>}
+            {(v.modalidad === "radio_movil" || v.nro_movil) && <div className="kv"><span className="k">N.º de radiomóvil</span><span className="v num">{v.nro_movil || "Sin número"}</span></div>}
+            {v.es_doble && <div className="kv"><span className="k">Herramienta</span><span className="v">Doble herramienta</span></div>}
             {v.anio && <div className="kv"><span className="k">Año</span><span className="v num">{v.anio}</span></div>}
             {v.modelo && <div className="kv"><span className="k">Modelo</span><span className="v">{v.modelo}</span></div>}
           </div>
@@ -185,16 +185,19 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   <Motivo id="cp-motivo" />
                 </FormAccion>
               </details>
-              <details className="acc" name="acciones">
-                <summary>Cambiar de categoría</summary>
-                <p className="hint">La afiliación del titular se cambia aparte, en su ficha.</p>
-                <FormAccion accion={cambiarCategoria} boton="Cambiar de categoría">
-                  <input type="hidden" name="vehiculo" value={v.id} />
-                  <SelectLinea id="cc-linea" lineas={lineas.flatMap((l) => l.id !== v.linea_id ? [l] : categorias[0]?.linea_nombre === v.linea_nombre ? [{ ...l, nombre: `${l.nombre} (corregir la fecha)` }] : [])} vacio="Elige la categoría" etiqueta="Categoría nueva" />
-                  <Fecha id="cc-desde" hoy={hoy} etiqueta="Rige desde" />
-                  <Motivo id="cc-motivo" obligatorio />
-                </FormAccion>
-              </details>
+              {/* Fuera de hoja de ruta la pone el sistema: solo se pide si quedó con otra (faltaba la de su modalidad). */}
+              {(porHojas || lineas.find((l) => l.id === v.linea_id)?.codigo !== CATEGORIA_DE_MODALIDAD[v.modalidad as keyof typeof CATEGORIA_DE_MODALIDAD]) && (
+                <details className="acc" name="acciones">
+                  <summary>Cambiar de categoría</summary>
+                  <p className="hint">La afiliación del titular se cambia aparte, en su ficha.</p>
+                  <FormAccion accion={cambiarCategoria} boton="Cambiar de categoría">
+                    <input type="hidden" name="vehiculo" value={v.id} />
+                    <SelectLinea id="cc-linea" lineas={lineas.flatMap((l) => l.id !== v.linea_id ? [l] : categorias[0]?.linea_nombre === v.linea_nombre ? [{ ...l, nombre: `${l.nombre} (corregir la fecha)` }] : [])} vacio="Elige la categoría" etiqueta="Categoría nueva" />
+                    <Fecha id="cc-desde" hoy={hoy} etiqueta="Rige desde" />
+                    <Motivo id="cc-motivo" obligatorio />
+                  </FormAccion>
+                </details>
+              )}
               <details className="acc" name="acciones">
                 <summary>Transferir a otro titular</summary>
                 <FormAccion accion={transferirVehiculo} boton="Transferir">

@@ -129,13 +129,15 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .input-plate { height: 56px; font: 600 24px var(--font-num); padding-left: 46px; border-width: 2px; letter-spacing: .02em; }
 .input-plate::placeholder { font-weight: 400; color: var(--color-ink-mute); font-size: 18px; letter-spacing: 0; }
 .results { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 0; list-style: none; background: var(--color-surface); border: 2px solid var(--color-ink); max-height: 60vh; overflow: auto; border-radius: var(--radius); }
-.results li { display: grid; grid-template-columns: 104px 76px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--color-rule); cursor: pointer; }
+.results li { display: grid; grid-template-columns: 104px 112px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--color-rule); cursor: pointer; }
 .results li:last-child { border-bottom: 0; }
 .results li[aria-selected="true"] { background: var(--color-accent-weak); box-shadow: inset 4px 0 0 var(--color-ink); }
 .results li.estado { grid-template-columns: minmax(0, 1fr); cursor: default; color: var(--color-ink-soft); }
 .results .pl { font: 600 16px var(--font-num); }
 .results .ci { font: 400 14px var(--font-num); color: var(--color-ink-soft); }
 .results .sub { font-size: var(--text-sm); color: var(--color-ink-mute); }
+.results .ln { overflow-wrap: anywhere; }
+.results .ln .sub { display: block; }
 .s-search .err:not(:empty) { margin-top: 8px; }
 .enlace { background: none; border: 0; padding: 0; min-height: 24px; color: inherit; font-weight: 700; text-decoration: underline; }
 .enlace:hover { text-decoration-thickness: 2px; }
@@ -150,6 +152,14 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .kv .v { font-weight: 700; font-size: var(--text-lg); overflow-wrap: anywhere; }
 .titular { display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
 .btn-otro { align-self: flex-start; }
+.veh-cobro { display: flex; flex-wrap: wrap; } .veh-cobro .veh-mod { flex-basis: 100%; }
+.veh-suyos { border-top: 1px solid var(--color-ink); padding: 8px 16px 12px; }
+.veh-suyos .k { font-size: var(--text-sm); color: var(--color-ink-mute); font-weight: 500; }
+.veh-suyos ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.veh-suyos button { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 6px 10px; font: inherit; color: inherit; text-align: left; background: var(--color-surface); border: 1px solid var(--color-ink); border-radius: var(--radius); cursor: pointer; }
+.veh-suyos button[aria-current] { background: var(--color-accent-weak); box-shadow: inset 0 0 0 2px var(--color-ink); cursor: default; }
+.veh-suyos button:disabled { opacity: .55; cursor: not-allowed; }
+.warns-arriba { border-top: 0; border-bottom: 1px solid var(--color-ink); }
 .veh-mod { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; min-width: 0; }
 .veh-mod legend { padding: 0; font-size: var(--text-sm); color: var(--color-ink-mute); font-weight: 500; }
 .veh-mod .eg-modo label { cursor: default; color: var(--color-ink-mute); }
@@ -884,10 +894,6 @@ h3.arq-cap { padding-inline: 0; }
 .rep-tabs a[aria-current="page"] { background: var(--color-surface); border-color: var(--color-ink); box-shadow: inset 0 4px 0 var(--color-accent); border-bottom: 2px solid var(--color-surface); }
 .rep-form { margin-bottom: 4px; }
 .rep-form .btn { min-height: 44px; }
-.rep-cajas { flex-basis: 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; border: 0; padding: 0; }
-.rep-cajas legend { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); padding: 0; }
-.rep-cajas label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--color-ink); }
-.rep-cajas input { width: 18px; height: 18px; flex: none; }
 .rep-atajos { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: 8px; }
 .rep-atajos .btn { text-decoration: none; color: inherit; border-width: 1px; font-weight: 500; }
 .rep-limite { margin-bottom: 12px; }

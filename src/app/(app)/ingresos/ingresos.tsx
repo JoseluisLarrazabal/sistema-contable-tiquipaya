@@ -135,9 +135,9 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
 
   // El concepto recién creado queda elegido: se relee el catálogo antes de elegirlo.
   async function creado(codigo: string, fondo: string) {
-    await refrescar();
+    const nuevo = (await refrescar())?.conceptos.find((c) => c.codigo === codigo);
     poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", fondo });
-    foco.current = "in-importe";
+    foco.current = nuevo && !nuevo.libre ? "in-cantidad" : "in-importe"; // con monto fijo no hay campo de importe
   }
 
   function pedirFoco(campo?: string) {
@@ -586,7 +586,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
               </>
             )}
           </aside>
-          <ConceptoOtro tipo="ingreso" abierto={otro} cuentas={cuentas} fondos={fondos} alCerrar={() => setOtro(false)} alCrear={(c, x) => void creado(c, x)} />
+          <ConceptoOtro tipo="ingreso" conMonto={rol === "CON"} abierto={otro} cuentas={cuentas} fondos={fondos} alCerrar={() => setOtro(false)} alCrear={(c, x) => void creado(c, x)} />
         </>
       )}
 

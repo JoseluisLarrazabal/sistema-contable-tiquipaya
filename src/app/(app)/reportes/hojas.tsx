@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { conTraspasos, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, totalesMovimientos, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
+import { conElBanco, destinoEntregas, conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos } from "@/lib/dinero";
 import { ETIQUETA_ESTADO, moneda, textoDiferencia } from "@/lib/arqueo";
@@ -172,11 +172,16 @@ export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingr
   // El filtro elige filas; los saldos y totales de abajo siguen siendo de toda la caja.
   const filtrado = textoFiltro(f) !== undefined;
   const movimientos = filtrado ? filtrarCaja(d, f) : d.movimientos;
-  const totales = totalesMovimientos(movimientos);
+  const totales = totalesPorLugar(d, movimientos);
   const usd = mostrarUsd(d);
-  const bob = sumarCajas(d.cajas.filter((k) => k.moneda === "BOB"));
-  const dol = usd ? sumarCajas(d.cajas.filter((k) => k.moneda === "USD")) : undefined;
+  const { efectivo, bancos } = partesCaja(d);
+  const variasEfectivo = variasCajas(efectivo);
+  const hayEfectivo = efectivo.cajas.length > 0;
+  const bob = sumarCajas(efectivo.cajas.filter((k) => k.moneda === "BOB"), variasEfectivo);
+  const dol = usd ? sumarCajas(efectivo.cajas.filter((k) => k.moneda === "USD"), variasEfectivo) : undefined;
   const varias = variasCajas(d);
+  const bancoBs = totalBancos(bancos, "BOB"), bancoUs = totalBancos(bancos, "USD");
+  const conAnulaciones = bancos.some((b) => Number(b.anulaciones_previas) !== 0);
   const entregas = [bob, dol].some((k) => k && (Number(k.entregas_recibidas) !== 0 || Number(k.entregas_hechas) !== 0));
   const mon = (m: Pick<CajaReporte["movimientos"][number], "moneda">, v: number | null, en: "BOB" | "USD") => (m.moneda === en ? celda(v) : "");
   const cols = 5 + (usd ? 4 : 2) + (varias ? 1 : 0);
@@ -187,20 +192,39 @@ export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingr
       {usd && <td className="num">{fuerte ? <b>{dinero(dol ? f(dol) : 0)}</b> : dinero(dol ? f(dol) : 0)}</td>}
     </tr>
   );
+  const otra = destinoEntregas(d);
+  const banco = { BOB: conElBanco(d, "BOB"), USD: conElBanco(d, "USD") };
+  // Cambiar de moneda entre cajas también es traspaso: ahí lo que entra en una moneda no sale en la misma.
+  const cuadran = [bob, dol].every((k) => !k || Number(k.entregas_recibidas) === Number(k.entregas_hechas));
+  const alBanco = (etq: string, lado: "depositado" | "retirado") => (banco.BOB[lado] !== 0 || (usd && banco.USD[lado] !== 0))
+    && fila(etq, (k) => banco[k.moneda][lado]);
+  const filaBanco = (key: string, etq: string, b: (typeof bancos)[number], fuerte = false) => (
+    <tr key={key} className={fuerte ? "rep-total" : undefined}>
+      <th scope="row">{etq}</th>
+      {[b.saldo_inicial, b.ingresos, b.egresos, ...(conAnulaciones ? [b.anulaciones_previas] : []), b.traspasos, b.saldo_final].map((v, i) => <td key={i} className="num">{fuerte ? <b>{dinero(v)}</b> : dinero(v)}</td>)}
+    </tr>
+  );
   return (
     <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={REPORTES[clave].titulo}>
       <Cabecera clave={clave} c={c}>
         <dl className="rep-inicial">
-          <dt>Saldo inicial{filtrado && " de toda la caja"}</dt>
-          <dd className="num">Bs {bob ? dinero(bob.saldo_inicial) : "0,00"}</dd>
-          {usd && <dd className="num">$us {dol ? dinero(dol.saldo_inicial) : "0,00"}</dd>}
+          {hayEfectivo && <>
+            <dt>Saldo inicial{bancos.length > 0 && " en efectivo"}{filtrado && " de toda la caja"}</dt>
+            <dd className="num">Bs {bob ? dinero(bob.saldo_inicial) : "0,00"}</dd>
+            {usd && <dd className="num">$us {dol ? dinero(dol.saldo_inicial) : "0,00"}</dd>}
+          </>}
+          {bancos.length > 0 && <>
+            <dt>Saldo inicial en bancos</dt>
+            {bancoBs && <dd className="num">Bs {dinero(bancoBs.saldo_inicial)}</dd>}
+            {bancoUs && <dd className="num">$us {dinero(bancoUs.saldo_inicial)}</dd>}
+          </>}
         </dl>
       </Cabecera>
       <table className="rep-tbl rep-mov">
         <caption className="sr">Movimientos de caja del periodo</caption>
         <thead>
           <tr>
-            <th scope="col">Fecha y hora</th><th scope="col">Operación</th><th scope="col">Cliente</th><th scope="col">Detalle</th><th scope="col">N.º recibo</th>{varias && <th scope="col">Caja</th>}
+            <th scope="col">Fecha y hora</th><th scope="col">Operación</th><th scope="col">Cliente</th><th scope="col">Detalle</th><th scope="col">N.º recibo</th>{varias && <th scope="col">{bancos.length > 0 ? "Caja o banco" : "Caja"}</th>}
             <th scope="col" className="num">Ingreso Bs</th>{usd && <th scope="col" className="num">Ingreso $us</th>}
             <th scope="col" className="num">Egreso Bs</th>{usd && <th scope="col" className="num">Egreso $us</th>}
           </tr>
@@ -224,32 +248,52 @@ export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingr
         <>
           <table className="rep-resumen">
             <caption>Total de lo filtrado</caption>
-            <thead><tr><th scope="col"><span className="sr">Concepto</span></th>{totales.map((t) => <th key={t.moneda} scope="col" className="num">{t.moneda === "USD" ? "Dólares $us" : "Efectivo Bs"}</th>)}</tr></thead>
+            <thead><tr><th scope="col"><span className="sr">Concepto</span></th>{totales.map((t) => <th key={t.rotulo} scope="col" className="num">{t.rotulo}</th>)}</tr></thead>
             <tbody>
-              {f.mostrar !== "egresos" && <tr><th scope="row">Ingresos</th>{totales.map((t) => <td key={t.moneda} className="num"><b>{dinero(t.ingresos)}</b></td>)}</tr>}
-              {f.mostrar !== "ingresos" && <tr><th scope="row">Egresos</th>{totales.map((t) => <td key={t.moneda} className="num"><b>{dinero(t.egresos)}</b></td>)}</tr>}
-              {totales.some((t) => t.anteriores !== 0) && <tr><th scope="row">Anulaciones de días anteriores</th>{totales.map((t) => <td key={t.moneda} className="num">{dinero(t.anteriores)}</td>)}</tr>}
+              {f.mostrar !== "egresos" && <tr><th scope="row">Ingresos</th>{totales.map((t) => <td key={t.rotulo} className="num"><b>{dinero(t.ingresos)}</b></td>)}</tr>}
+              {f.mostrar !== "ingresos" && <tr><th scope="row">Egresos</th>{totales.map((t) => <td key={t.rotulo} className="num"><b>{dinero(t.egresos)}</b></td>)}</tr>}
+              {totales.some((t) => t.anteriores !== 0) && <tr><th scope="row">Anulaciones de días anteriores</th>{totales.map((t) => <td key={t.rotulo} className="num">{dinero(t.anteriores)}</td>)}</tr>}
             </tbody>
           </table>
           {mezclaConceptos(f, movimientos) && <p className="hint rep-nota">{NOTA_MEZCLA}</p>}
-          {conTraspasos(d, movimientos) && <p className="hint rep-nota">Incluye traspasos entre cajas: cuentan en la que entrega y en la que recibe.</p>}
+          {conTraspasos(d, movimientos) && <p className="hint rep-nota">{notaTraspasos(d)}</p>}
         </>
       )}
-      <table className="rep-resumen">
-        <caption className={filtrado ? undefined : "sr"}>{filtrado ? "Saldos y totales de toda la caja, sin el filtro" : "Totales del periodo"}</caption>
-        <thead><tr><th scope="col"><span className="sr">Concepto</span></th><th scope="col" className="num">Efectivo Bs</th>{usd && <th scope="col" className="num">Dólares $us</th>}</tr></thead>
-        <tbody>
-          {fila("Saldo inicial", (k) => k.saldo_inicial)}
-          {fila("Total ingresos", (k) => k.ingresos)}
-          {fila("Total egresos", (k) => k.egresos)}
-          {d.cajas.some((k) => Number(k.anulaciones_previas) !== 0) && fila("Anulaciones de días anteriores", (k) => k.anulaciones_previas)}
-          {clave === "caja-ahorro" && fila("Total neto", (k) => k.neto)}
-          {entregas && (varias
-            ? fila("Entregas entre cajas (fuera de los totales)", (k) => k.entregas_recibidas)
-            : <>{fila("De los ingresos, recibido de otra caja", (k) => k.entregas_recibidas)}{fila("De los egresos, entregado a otra caja", (k) => k.entregas_hechas)}</>)}
-          {fila(clave === "caja-ahorro" ? "Saldo final" : "Saldo en efectivo y total en dólares", (k) => k.saldo_final, true)}
-        </tbody>
-      </table>
+      {hayEfectivo && (
+        <table className="rep-resumen">
+          <caption className={filtrado || bancos.length > 0 ? undefined : "sr"}>{filtrado ? "Saldos y totales de toda la caja, sin el filtro" : "Totales del periodo"}{bancos.length > 0 && ": efectivo"}</caption>
+          <thead><tr><th scope="col"><span className="sr">Concepto</span></th><th scope="col" className="num">Efectivo Bs</th>{usd && <th scope="col" className="num">Dólares $us</th>}</tr></thead>
+          <tbody>
+            {fila("Saldo inicial", (k) => k.saldo_inicial)}
+            {fila("Total ingresos", (k) => k.ingresos)}
+            {fila("Total egresos", (k) => k.egresos)}
+            {efectivo.cajas.some((k) => Number(k.anulaciones_previas) !== 0) && fila("Anulaciones de días anteriores", (k) => k.anulaciones_previas)}
+            {clave === "caja-ahorro" && fila("Total neto", (k) => k.neto)}
+            {variasEfectivo && <>{alBanco("De los ingresos, retirado de bancos", "retirado")}{alBanco("De los egresos, depositado en bancos", "depositado")}</>}
+            {entregas && (!variasEfectivo
+              ? <>{fila(`De los ingresos, recibido de ${otra}`, (k) => k.entregas_recibidas)}{fila(`De los egresos, entregado a ${otra}`, (k) => k.entregas_hechas)}</>
+              : cuadran ? fila("Entregas entre cajas (fuera de los totales)", (k) => k.entregas_recibidas)
+              : <>{fila("Recibido de otra caja (fuera de los totales)", (k) => k.entregas_recibidas)}{fila("Entregado a otra caja (fuera de los totales)", (k) => k.entregas_hechas)}</>)}
+            {fila(clave === "caja-ahorro" ? "Saldo final" : "Saldo en efectivo y total en dólares", (k) => k.saldo_final, true)}
+          </tbody>
+        </table>
+      )}
+      {bancos.length > 0 && (
+        <>
+          <table className="rep-tbl">
+            <caption>{filtrado ? "Bancos, sin el filtro" : "Bancos"}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Banco</th><th scope="col" className="num">Saldo inicial</th><th scope="col" className="num">Ingresos</th><th scope="col" className="num">Egresos</th>
+                {conAnulaciones && <th scope="col" className="num">Anulaciones de días anteriores</th>}<th scope="col" className="num">Traspasos</th><th scope="col" className="num">Saldo final</th>
+              </tr>
+            </thead>
+            <tbody>{bancos.map((b) => filaBanco(b.codigo, `${b.nombre} (${b.moneda === "USD" ? "$us" : "Bs"})`, b))}</tbody>
+            <tfoot>{bancoBs && filaBanco("bs", "Total bancos Bs", bancoBs, true)}{bancoUs && filaBanco("us", "Total bancos $us", bancoUs, true)}</tfoot>
+          </table>
+          <p className="hint rep-nota">Traspasos: lo que pasó entre caja y banco, o de un banco a otro. No es ingreso ni egreso.</p>
+        </>
+      )}
       <Pie c={c} />
     </article>
   );

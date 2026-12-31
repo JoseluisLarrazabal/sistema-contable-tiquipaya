@@ -82,7 +82,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
   const gestion = lectura?.ok ? lectura.datos.gestion : (e.gestion ?? abiertas.find((g) => g.fecha_inicio <= hoy)?.anio);
   const gestiones = lectura?.ok ? lectura.datos.gestiones : abiertas.map((g) => g.anio);
   const nombreLinea = lineas.find((l) => l.id === e.linea)?.nombre;
-  const filtros = [nombreLinea ? `Línea ${nombreLinea}` : "Todas las líneas", e.vista === "semanas" ? (e.modalidad ? ETIQUETA_MODALIDAD[e.modalidad] : "Todas las modalidades") : ""].filter(Boolean).join(" · ");
+  const filtros = [nombreLinea ? `Categoría: ${nombreLinea}` : "Todas las categorías", e.vista === "semanas" ? (e.modalidad ? ETIQUETA_MODALIDAD[e.modalidad] : "Todas las modalidades") : ""].filter(Boolean).join(" · ");
 
   return (
     <section className="view rep kdx" aria-labelledby="kdx-titulo">
@@ -105,8 +105,8 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
             )}
             {e.vista === "cuota" && <QueNoPagaron valor={e.requisito} />}
             {(e.vista === "semanas" || e.vista === "canaston") && (
-              <div className="field"><label htmlFor="kdx-linea">Línea</label>
-                <Combobox id="kdx-linea" name="linea" vacio="Todas las líneas" defaultValue={e.linea ?? ""} opciones={lineas.map((l) => ({ value: l.id, label: `${l.codigo} · ${l.nombre}`, claves: [l.codigo, l.nombre] }))} />
+              <div className="field"><label htmlFor="kdx-linea">Categoría</label>
+                <Combobox id="kdx-linea" name="linea" vacio="Todas las categorías" defaultValue={e.linea ?? ""} opciones={lineas.map((l) => ({ value: l.id, label: `${l.codigo} · ${l.nombre}`, claves: [l.codigo, l.nombre] }))} />
               </div>
             )}
             {e.vista === "semanas" && (

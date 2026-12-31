@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   else if (lectura.vista === "cuota") return respuestaTexto("Esta lista no tiene descarga en Excel.", 400);
   else {
     const linea = e.linea ? (await lineas()).find((l) => l.id === e.linea)?.nombre : undefined;
-    const filtros = linea ? `Línea ${linea}` : "Todas las líneas";
+    const filtros = linea ? `Categoría: ${linea}` : "Todas las categorías";
     hoja = lectura.vista === "semanas"
       ? hojaSemanas(lectura.datos, ctx.orgNombre, `${filtros} · ${e.modalidad ? ETIQUETA_MODALIDAD[e.modalidad] : "Todas las modalidades"}`)
       : hojaCanaston(lectura.datos, ctx.orgNombre, filtros);

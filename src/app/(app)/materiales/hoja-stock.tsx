@@ -7,7 +7,7 @@ import type { Material, MaterialPeriodo } from "./datos";
 const bs = (n: number | string) => formatearMonto(aCentavos(Number(n)));
 const suma = <T,>(filas: T[], f: (x: T) => number) => formatearMonto(filas.reduce((s, x) => s + aCentavos(Number(f(x))), 0));
 
-type Cab = { org: string; usuario: string; emitido: string };
+type Cab = { org: string; usuario: string; emitido: string; tipo?: string };
 type Props = Cab & ({ desde: string; hasta: string; periodo: MaterialPeriodo[]; ruta: (codigo: string) => string } | { hoy: string; filas: Material[] });
 
 const Celda = ({ q, v }: { q: number; v: number }) => <td className="num">{cant(q)}<span className="inv-valor">Bs {bs(v)}</span></td>;
@@ -21,7 +21,7 @@ export function HojaStock(p: Props) {
         <div>
           <p className="rep-org">{p.org}</p>
           <h2 className="rep-titulo">Stock de materiales</h2>
-          <p className="rep-periodo">{rango ? `Periodo: desde ${formatearFecha(p.desde)} al ${formatearFecha(p.hasta)}` : `Al ${formatearFecha(p.hoy)}`}</p>
+          <p className="rep-periodo">{rango ? `Periodo: desde ${formatearFecha(p.desde)} al ${formatearFecha(p.hasta)}` : `Al ${formatearFecha(p.hoy)}`}{p.tipo && ` · Tipo de material: ${p.tipo}`}</p>
         </div>
       </header>
       <table className="rep-tbl">
@@ -34,7 +34,7 @@ export function HojaStock(p: Props) {
           </tr>
         </thead>
         <tbody>
-          {(rango ? p.periodo : p.filas).length === 0 && <tr><td colSpan={rango ? 6 : 5} className="vacio">Todavía no hay artículos.</td></tr>}
+          {(rango ? p.periodo : p.filas).length === 0 && <tr><td colSpan={rango ? 6 : 5} className="vacio">{p.tipo ? "No hay artículos de ese tipo." : "Todavía no hay artículos."}</td></tr>}
           {rango ? p.periodo.map((f) => (
             <tr key={f.codigo}>
               <td><Link prefetch={false} href={p.ruta(f.codigo)}>{f.nombre}</Link>{!f.activo && <span className="tag-void">Inactivo</span>}</td>

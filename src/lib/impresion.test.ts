@@ -151,7 +151,7 @@ test("armarImpresion: egreso, otros ingresos, ahorro suelto y material no cambia
 test("rollo: el recibo de un cobro lleva todas sus líneas y la semana del cobro", () => {
   const c = armarImpresion([{ ...r, semana_cobro: 45, gestion_cobro: 2026 }, { ...r, operacion_id: "y", numero: 18706, semana: 46, semana_cobro: 45, gestion_cobro: 2026 }]).cobro!;
   const t = ticketDeCobro(c);
-  assert.deepEqual(t.datos, [["Señor(es)", "Perez Quispe Juan"], ["Placa", "1234 ABC"], ["Línea", "120"], ["Semana", "45 · Gestión 2026"]]);
+  assert.deepEqual(t.datos, [["Señor(es)", "Perez Quispe Juan"], ["Placa", "1234 ABC"], ["Categoría", "120"], ["Semana", "45 · Gestión 2026"]]);
   assert.equal(t.total, 18000);
   assert.equal(t.lineas.length, 1);
   assert.equal(t.sello, null);

@@ -15,6 +15,15 @@ const accionCon = crearAccion("conceptos", "/configuracion", "CON");
 const marca = (f: FormData, k: string) => f.get(k) === "si";
 const crudo = (f: FormData, k: string) => (typeof f.get(k) === "string" ? (f.get(k) as string).trim() : "");
 
+// El monto fijo del alta: vacío = importe libre (null).
+function montoFijo(f: FormData): number | null {
+  const v = crudo(f, "precio");
+  if (!v) return null;
+  const cent = parsearMonto(v);
+  if (cent === null || cent <= 0) throw new Invalida("Monto fijo: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 90, 90,50 o 1.234,00), o déjalo vacío.", "precio");
+  return cent / 100;
+}
+
 // Fecha desde la que rige un precio o una regla: puede ser futura (un precio de mañana), nunca vacía.
 function desde(f: FormData, k: string): string {
   const v = crudo(f, k);
@@ -39,8 +48,13 @@ export const guardarConcepto = accion(async (f, rpc) => {
   if (!Object.hasOwn(NATURALEZAS, naturaleza)) throw new Invalida("Elige el tipo de concepto.", "naturaleza");
   const serie = crudo(f, "serie");
   if (!serie) throw new Invalida("Elige la serie de los recibos.", "serie");
-  const libre = crudo(f, "cobro") === "libre";
-  if (!libre && SOLO_LIBRES.includes(naturaleza)) throw new Invalida("Este tipo de concepto no lleva precio fijo: el importe lo pone quien registra. Elige «Importe libre».", "cobro");
+  // El alta de Contabilidad no pregunta «Cómo se cobra»: con monto es precio fijo, vacío es libre.
+  const conMonto = nuevo && f.has("precio");
+  const monto = conMonto ? montoFijo(f) : null;
+  const libre = conMonto ? monto === null : crudo(f, "cobro") === "libre";
+  if (!libre && SOLO_LIBRES.includes(naturaleza)) {
+    throw new Invalida(`Este tipo de concepto no lleva precio fijo: el importe lo pone quien registra. ${conMonto ? "Deja vacío el monto fijo." : "Elige «Importe libre»."}`, conMonto ? "precio" : "cobro");
+  }
   // Quién cobra: una de las tres opciones, o «conservar» los roles que ya tiene (también si no es ninguna de las tres). Al crear, Contabilidad y Administración.
   const quien = crudo(f, "quien");
   const actual = nuevo ? null : (await concepto(cod))?.roles_habilitados ?? null;
@@ -49,11 +63,13 @@ export const guardarConcepto = accion(async (f, rpc) => {
   if (roles.includes("AUX") && ((libre && cod !== "10016") || !VENDIBLES.includes(naturaleza))) {
     throw new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo. Elige otra opción en «Quién puede cobrarlo».", "quien");
   }
-  await conCampo("codigo", () => rpc("guardar_concepto", {
+  const datos = {
     p_codigo: cod, p_nombre: nombre, p_naturaleza: naturaleza, p_serie: serie, p_fondo: crudo(f, "fondo") || null,
-    p_exige_persona: marca(f, "exige_persona"), p_activo: marca(f, "activo"), p_importe_libre: libre,
-    p_roles: roles, p_precio_estable: !libre && marca(f, "estable"), p_crear: nuevo,
-  }));
+    p_exige_persona: marca(f, "exige_persona"), p_activo: marca(f, "activo"), p_roles: roles, p_precio_estable: !libre && marca(f, "estable"),
+  };
+  await conCampo("codigo", () => monto === null
+    ? rpc("guardar_concepto", { ...datos, p_importe_libre: libre, p_crear: nuevo })
+    : rpc("crear_concepto_con_precio", { ...datos, p_precio: monto }));
   return !nuevo ? { ok: "Concepto guardado." } : { ok: "Concepto creado.", ir: `/configuracion/conceptos/${encodeURIComponent(cod)}` };
 });
 
@@ -139,6 +155,10 @@ export const guardarRequisito = accion(async (f, rpc) => {
 export const crearConceptoRapido = accion(async (f, rpc) => {
   const cta = crudo(f, "cuenta");
   if (!cta) throw new Invalida("Elige la cuenta de la lista.", "cuenta");
-  const valor = await rpc("crear_concepto_rapido", { p_naturaleza: crudo(f, "naturaleza"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_cuenta: cta, p_fondo: crudo(f, "fondo") }) as string;
+  const monto = montoFijo(f);
+  const valor = await rpc("crear_concepto_rapido", {
+    p_naturaleza: crudo(f, "naturaleza"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_cuenta: cta, p_fondo: crudo(f, "fondo"),
+    ...(monto !== null && { p_precio: monto }),
+  }) as string;
   return { ok: "Concepto creado.", valor };
 });

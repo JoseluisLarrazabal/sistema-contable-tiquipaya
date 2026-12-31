@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
-import { formatearPlaca, type Fila } from "@/lib/buscar";
+import { formatearPlaca, type Fila, type Suyos } from "@/lib/buscar";
 import { aBs, aCentavos, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
@@ -38,7 +38,10 @@ type Papel = "recibo" | "hoja";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 
-export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; conAhorro: boolean; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
+export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, alSuyos }: {
+  elegida: Fila | null; rol: Rol; conAhorro: boolean; alNuevo: () => void; alOcupado: (ocupado: boolean) => void;
+  alEscrito: (escrito: boolean) => void; alSuyos: (s: Suyos) => void;
+}) {
   const puedeAnular = escribe(rol);
   const papel = usePapel(); // recibo del talonario de contingencia
   const vehiculo = elegida?.vehiculo_id ?? null;
@@ -52,11 +55,13 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const [nivManual, setNivManual] = useState<string | null>(null); // lo mismo, para el ahorro de las semanas atrasadas
   const [precioEscrito, setPrecioEscrito] = useState<{ de: string; texto: string } | null>(null); // lo escrito en «Precio» y para qué cobro; vacío: la tarifa
   const [fijo, setFijo] = useState<{ de: string; actual: string; niv: string } | null>(null); // lo que se veía al guardar el habitual, para esas semanas
-  const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string }>({});
+  const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string; quitado?: boolean }>({});
   const [guardandoHabitual, setGuardandoHabitual] = useState(false);
   const precioRef = useRef<HTMLInputElement>(null);
   const ahorroRef = useRef<HTMLInputElement>(null);
   const guardarHabitualRef = useRef<HTMLButtonElement>(null);
+  const quitarHabitualRef = useRef<HTMLButtonElement>(null);
+  const tocado = useRef(false); // la cajera cambió algo de este cobro (semanas, ahorro, precio, caja)
   const [efectivoTxt, setEfectivoTxt] = useState("");
   const [caja, setCaja] = useState(""); // lo elegido para este cobro; "": la habitual
   const [cajaAhorro, setCajaAhorro] = useState("");
@@ -130,6 +135,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       return false;
     }
     setDatos(r.datos);
+    alSuyos({ de: vehiculo, suyos: r.datos.suyos });
     setCajasLeidas(r.cajas);
     if (modoCarga === "pendiente") return true;
     setCarga("ok");
@@ -211,6 +217,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     alOcupado(bloqueado);
     // Sin limpieza: al ocultarse la pantalla (Activity) el cobro sigue por confirmar y el buscador no debe creer que quedó libre.
   }, [bloqueado, alOcupado]);
+
+  useEffect(() => { alEscrito(fase === "edicion" && (tocado.current || efectivoTxt.trim() !== "")); });
 
   useEffect(() => {
     if (fase !== "enviando" && fase !== "pendiente") return;
@@ -315,6 +323,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   }
 
   function cambioDeCobro() {
+    tocado.current = true;
     clave.current = null;
     envio.current = null;
     sinRespuesta.current = false;
@@ -456,7 +465,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   }
 
   function descartar() {
-    cambioDeCobro();
+    cambioDeCobro(); // las semanas, el ahorro y la caja siguen puestos: al cambiar de vehículo se pregunta
     setEnviado(null);
     setEfectivoTxt(""); // el efectivo puesto era del cobro descartado
     setPrecioEscrito(null);
@@ -469,6 +478,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   // Tras cobrar la nivelación: se recarga el vehículo y el panel vuelve a las semanas (o a la siguiente gestión por nivelar).
   function seguirConSemanas() {
     cambioDeCobro();
+    tocado.current = false;
     setEnviado(null);
     setHecho(null);
     setNivelando(false);
@@ -487,8 +497,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     void cargarDatos("inicial");
   }
 
-  // Acción aparte del cobro: no lo registra ni cambia lo que se va a cobrar.
-  async function guardarComoHabitual(porSem: number) {
+  // Acción aparte del cobro: no lo registra ni cambia lo que se va a cobrar. porSem null: quitarlo.
+  async function cambiarHabitual(porSem: number | null) {
     const persona = datos?.habitual?.persona, vehiculo = elegida?.vehiculo_id;
     if (!persona || !vehiculo || guardandoHabitual) return;
     setGuardandoHabitual(true);
@@ -497,20 +507,21 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     const f = new FormData();
     f.set("persona", persona);
     f.set("vehiculo", vehiculo);
-    f.set("importe", textoAhorro(porSem));
+    if (porSem === null) f.set("quitar", "si");
+    else f.set("importe", textoAhorro(porSem));
     try {
       const r = await guardarHabitual(f);
-      setAvisoHabitual(r);
+      setAvisoHabitual({ ...r, quitado: porSem === null && !!r.ok });
       if (r.ok) {
         // Solo cambia el habitual: lo que se ve sigue siendo lo que se cobra ahora. El foco no se pierde con el botón que desaparece,
         // ni se le quita a quien ya pasó a otro campo.
         const foco = document.activeElement;
-        if (foco === document.body || foco === guardarHabitualRef.current) ahorroRef.current?.focus();
-        setDatos((d) => d?.habitual ? { ...d, habitual: { ...d.habitual, importe: porSem } } : d);
+        if (foco === document.body || foco === guardarHabitualRef.current || foco === quitarHabitualRef.current) ahorroRef.current?.focus();
+        setDatos((d) => d?.habitual ? { ...d, habitual: { ...d.habitual, importe: porSem } } : d); // lo que se ve no cambia (quieto)
       }
     } catch (e) {
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar
-      setAvisoHabitual({ error: "No hay conexión con el servidor. No se sabe si el ahorro habitual quedó guardado." });
+      setAvisoHabitual({ error: `No hay conexión con el servidor. No se sabe si el ahorro habitual quedó ${porSem === null ? "quitado" : "guardado"}.` });
     } finally {
       setGuardandoHabitual(false);
     }
@@ -744,14 +755,20 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                   ayuda={(lunesAtr.length ? deSemanas(lunesAct) : "") + ayudaAhorro(titularAhorro, actualDado, lunesAct, lunesAtr.length ? "Vacío o 0: la semana actual va sin ahorro." : undefined)}
                   alEscribir={(t) => { setAhorroManual(t); setAvisoHabitual({}); cambioDeCobro(); }} />
               )}
-              {ofreceAhorro && (
+              {modo === "hoja" && conAhorro && (
                 <div className="field">
                   {nuevoHabitual !== null && nuevoHabitual !== titularAhorro?.importe && fase === "edicion" && (
-                    <button ref={guardarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>
+                    <button ref={guardarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void cambiarHabitual(nuevoHabitual)}>
                       {guardandoHabitual ? "Guardando…" : `Guardar como ahorro habitual (${formatearBs(nuevoHabitual)} por semana)`}
                     </button>
                   )}
-                  <p className={avisoHabitual.error ? "err" : "hint"} role="status">{avisoHabitual.error ?? avisoHabitual.ok}</p>
+                  {!!titularAhorro?.importe && fase === "edicion" && (
+                    <button ref={quitarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void cambiarHabitual(null)}>Quitar el ahorro habitual</button>
+                  )}
+                  <p className={avisoHabitual.error ? "err" : "hint"} role="status">
+                    {avisoHabitual.error ?? avisoHabitual.ok}
+                    {avisoHabitual.quitado && ahorro + nivelado > 0 && ` Este cobro todavía lleva ${formatearBs(ahorro + nivelado)} de ahorro: bórralo si tampoco va.`}
+                  </p>
                 </div>
               )}
               {modo === "nivelacion" && fase === "edicion" && nivelando && aviso?.tipo === "falta" && vista.hayVendibles && (

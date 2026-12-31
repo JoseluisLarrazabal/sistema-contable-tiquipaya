@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { aCentavos } from "@/lib/dinero";
 import { leerCajas, type CajaCobro } from "@/lib/cajas-cobro";
 
-export type Articulo = { codigo: string; nombre: string; precio: number; cantidad: number; unidad: string };
+export type Articulo = { codigo: string; nombre: string; precio: number; cantidad: number; unidad: string; tipo: string | null };
 export type Venta = { operacion_id: string; recibo: string; comprador: string | null; total: number; anulado: boolean; hora: string };
 export type Lectura = { articulos: Articulo[]; ventas: Venta[]; cajas: CajaCobro[] | null };
 

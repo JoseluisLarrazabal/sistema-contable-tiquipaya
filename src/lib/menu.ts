@@ -29,8 +29,8 @@ const MENU: Entrada[] = [
   { etiqueta: "Egresos", icono: "trending-down", roles: LECTURA, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: [...LECTURA, "AUX"], grupo: 1, ruta: "/caja" }, // la auxiliar, solo las suyas
   { etiqueta: "Recibos", icono: "receipt-text", roles: LECTURA, grupo: 1, ruta: "/recibos" },
-  { etiqueta: "Ahorros", icono: "piggy-bank", roles: [...LECTURA, "AUX", "SEC"], grupo: 1, ruta: "/ahorros" },
-  { etiqueta: "Consulta de ahorros", icono: "receipt-text", roles: ["AUX", "SEC"], grupo: 1, ruta: "/ahorros/consulta" }, // Contabilidad llega desde «Ahorros»
+  { etiqueta: "Ahorros", icono: "piggy-bank", roles: [...LECTURA, "SEC"], grupo: 1, ruta: "/ahorros" },
+  { etiqueta: "Consulta de ahorros", icono: "receipt-text", roles: ["AUX", "SEC"], grupo: 1, ruta: "/ahorros/consulta" }, // Contabilidad llega desde «Ahorros»; la auxiliar solo tiene la consulta
   { etiqueta: "Arqueo de mi caja", icono: "wallet", roles: ["AUX", "SEC"], grupo: 1, ruta: "/caja/arqueo" },
   { etiqueta: "CxC y CxP", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/cuentas" },
   { etiqueta: "Materiales", icono: "package", roles: LECTURA, grupo: 1, ruta: "/materiales" },

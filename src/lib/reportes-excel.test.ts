@@ -101,3 +101,41 @@ test("arqueo en Excel: saldos, detalle, conteos y lo dice si no se contó", () =
   assert.ok(textos(d).includes("No se contó esta caja en el periodo."));
   assert.ok(textos(d).some((t) => t.includes("Saldo final según el sistema")));
 });
+
+test("REP-04 con bancos: efectivo y bancos en tablas aparte, y lo depositado fuera de los ingresos del banco", () => {
+  const de = (codigo: string, x: Partial<CajaReporte["cajas"][number]>) => ({ ...caja.cajas[0], codigo, nombre: codigo, anulaciones_previas: 0, ...x });
+  const h = hojaCaja("caja-ingresos", { ...caja, movimientos: [], cajas: [
+    de("ING", { saldo_inicial: 0, ingresos: 500, egresos: 100, neto: 400, saldo_final: 400, entregas_hechas: 100, entregas: [{ caja: "BN", recibidas: 0, hechas: 100 }] }),
+    de("BN", { banco: true, saldo_inicial: 1000, ingresos: 105, egresos: 3, saldo_final: 1102, entregas_recibidas: 100, entregas: [{ caja: "ING", recibidas: 100, hechas: 0 }] })] });
+  const filas = h.filas.map((f) => f.map((x) => (x as { value: unknown }).value));
+  const i = filas.findIndex((f) => f[0] === "Banco");
+  assert.deepEqual(filas[i + 1], ["BN", "Bs", 1000, 5, 3, 0, 100, 1102]);
+  assert.deepEqual(filas[i + 2], ["Total bancos", "Bs", 1000, 5, 3, 0, 100, 1102]);
+  assert.deepEqual(filas.find((f) => f[0] === "ING" && f[1] === "Bs")!.slice(2), [0, 500, 100, 0, 400, 400]);
+});
+
+test("REP-04 con varias cajas: lo depositado y lo cambiado de moneda tienen su renglón", () => {
+  const de = (codigo: string, x: Partial<CajaReporte["cajas"][number]>) => ({ ...caja.cajas[0], codigo, nombre: codigo, moneda: "BOB" as const, anulaciones_previas: 0, ...x });
+  const h = hojaCaja("caja-ingresos", { ...caja, movimientos: [], cajas: [
+    de("ING", { egresos: 100, entregas_hechas: 100, entregas: [{ caja: "BN", recibidas: 0, hechas: 100 }] }),
+    de("DOS", { ingresos: 70, entregas_recibidas: 70, entregas: [{ caja: "USD", recibidas: 70, hechas: 0 }] }),
+    de("USD", { moneda: "USD", egresos: 10, entregas_hechas: 10, entregas: [{ caja: "DOS", recibidas: 0, hechas: 10 }] }),
+    de("BN", { banco: true, ingresos: 100, entregas_recibidas: 100, entregas: [{ caja: "ING", recibidas: 100, hechas: 0 }] })] });
+  const filas = h.filas.map((f) => f.map((x) => (x as { value: unknown }).value));
+  const fila = (etq: string) => filas.find((f) => f[0] === etq);
+  const dep = fila("De los egresos, depositado en bancos")!;
+  assert.deepEqual([dep[1], dep[4]], ["Bs", 100]);
+  assert.equal(fila("Recibido de otra caja, fuera del total")![3], 70);
+});
+
+test("REP-04 con una sola caja en dólares: el total sale como en pantalla, sin lo cambiado de moneda", () => {
+  const de = (codigo: string, x: Partial<CajaReporte["cajas"][number]>) => ({ ...caja.cajas[0], codigo, nombre: codigo, moneda: "BOB" as const, saldo_inicial: 0, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 0, entregas_recibidas: 0, entregas_hechas: 0, entregas: [], ...x });
+  const filas = hojaCaja("caja-ingresos", { ...caja, movimientos: [], cajas: [
+    de("ING", { ingresos: 696, entregas_recibidas: 696, entregas: [{ caja: "USD", recibidas: 696, hechas: 0 }] }),
+    de("DOS", { ingresos: 1 }),
+    de("USD", { moneda: "USD", egresos: 100, entregas_hechas: 100, entregas: [{ caja: "ING", recibidas: 0, hechas: 100 }] }),
+    de("BN", { banco: true })] }).filas.map((f) => f.map((x) => (x as { value: unknown }).value));
+  const total = filas.find((f) => f[0] === "Total (sin las entregas entre cajas)" && f[1] === "$us")!;
+  assert.equal(total[4], 0); // egresos, como en pantalla
+  assert.equal(filas.find((f) => f[0] === "Entregado a otra caja, fuera del total" && f[1] === "$us")![4], 100);
+});

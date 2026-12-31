@@ -11,16 +11,19 @@ export type Datos =
   | { clave: "nivelaciones"; datos: Nivelaciones };
 export type Lectura = ({ ok: true } & Datos) | { ok: false; codigo?: string; mensaje: string };
 
-export type CajaFiltro = { id: string; codigo: string; nombre: string; tipo: string; moneda: string };
+export type CajaFiltro = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; uso: string | null };
 
-// Lo que puede separar un reporte: las cajas de ahorro en el de ahorro; las de ingresos en los demás, y en los de ingresos también los bancos.
+// De qué puede ser un reporte: las cajas de ahorro en el de ahorro; las de ingresos en los demás, y los bancos en los de ingresos y en «Ingresos
+// y egresos» (ahí sin el banco de ahorro: es dinero de los socios). Cajas primero, después los bancos.
 export async function cajasDelReporte(supabase: SupabaseClient, clave: ClaveReporte): Promise<CajaFiltro[]> {
   if (clave === "nivelaciones") return []; // no se separa por caja
-  const tipos = clave === "arqueo" ? ["ingresos", "ahorro"] : clave === "caja-ahorro" ? ["ahorro"] : clave === "caja-ingresos" ? ["ingresos"] : ["ingresos", "banco"]; // un banco no se arquea
-  const q = supabase.from("v_cajas_catalogo").select("id, codigo, nombre, tipo, moneda").in("tipo", tipos);
+  const tipos = clave === "arqueo" ? ["ingresos", "ahorro"] : clave === "caja-ahorro" ? ["ahorro"] : ["ingresos", "banco"]; // un banco no se arquea
+  const q = supabase.from("v_cajas_catalogo").select("id, codigo, nombre, tipo, moneda, uso").in("tipo", tipos);
   // En el arqueo sale elegida la primera: antes la de ingresos en bolivianos.
   const r = await (clave === "arqueo" ? q.order("moneda").order("tipo", { ascending: false }).order("codigo") : q.order("codigo"));
-  const lista = (r.data ?? []) as CajaFiltro[];
+  const todas = (r.data ?? []) as CajaFiltro[];
+  const lista = clave === "caja-ingresos" ? todas.filter((c) => c.uso !== "ahorro") : todas;
+  lista.sort((a, b) => (clave === "arqueo" ? 0 : Number(a.tipo === "banco") - Number(b.tipo === "banco")));
   return clave === "arqueo" ? propiaPrimero(supabase, lista) : lista; // el delegado abre en su caja
 }
 
@@ -35,7 +38,7 @@ export async function leerReporte(supabase: SupabaseClient, clave: ClaveReporte,
     clave === "ingresos-documento" ? await supabase.rpc("reporte_ingresos", ingresos)
     : clave === "resumen-ingresos" ? await supabase.rpc("resumen_ingresos", ingresos)
     : clave === "nivelaciones" ? await supabase.rpc("reporte_nivelaciones", args)
-    : await supabase.rpc("reporte_caja", { p_tipo: clave === "caja-ahorro" ? "ahorro" : "ingresos", ...args });
+    : await supabase.rpc("reporte_caja", { p_tipo: clave === "caja-ahorro" ? "ahorro" : "ingresos_bancos", ...args });
   if (r.error) return { ok: false, codigo: r.error.code, mensaje: r.error.message };
   const porCaja = cajas.length > 0 && (clave === "caja-ahorro" || clave === "caja-ingresos");
   return { ok: true, clave, datos: porCaja ? soloCajas(r.data as CajaReporte, cajas) : r.data } as Lectura;

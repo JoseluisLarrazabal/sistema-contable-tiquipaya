@@ -182,7 +182,7 @@ select pg_temp.con();
 select matches(pg_temp.err(format($$select public.kardex_vehiculo(%L, 1999)$$, pg_temp.v('v45'))), '^P0001: la gestión va de 2000 a 2200', 'gestión inválida');
 select matches(pg_temp.err(format($$select public.kardex_vehiculo(%L)$$, null::uuid)), '^P0002: vehículo no encontrado', 'sin vehículo');
 select matches(pg_temp.err($$select public.semanas_sin_comprar(2027, null, 'taxi')$$), '^P0001: la modalidad debe ser', 'una modalidad sin cobro no tiene semanas');
-select matches(pg_temp.err($$select public.semanas_sin_comprar(2027, gen_random_uuid())$$), '^P0002: línea no encontrada', 'línea inexistente');
+select matches(pg_temp.err($$select public.semanas_sin_comprar(2027, gen_random_uuid())$$), '^P0002: categoría no encontrada', 'línea inexistente');
 select matches(pg_temp.err($$select public.elegibilidad_canaston(2027, '2027-12-23')$$), '^P0001: la fecha de corte no puede ser futura: hoy es 22/12/2027', 'corte futuro');
 select pg_temp.adm();
 

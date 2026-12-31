@@ -100,7 +100,7 @@ function Tercio({ r }: { r: ReciboImpreso }) {
   const sello = selloDe(r);
   const datos = ([["Glosa", r.glosa || r.concepto_nombre], ["Respaldo", r.respaldo], [sale ? "Sale de" : "Entra a", r.caja_nombre], ["Cuenta por pagar", r.deuda_codigo],
     ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`], ["Tipo de cambio", tasaRecibo(r)]] as [string, string | null | undefined][]).filter(([, v]) => v);
-  const placa = r.placa && `${placaTexto(r.placa)}${r.movil ? ` · Móvil ${r.movil}` : ""}${r.linea ? ` · Línea ${r.linea}` : ""}`;
+  const placa = r.placa && `${placaTexto(r.placa)}${r.movil ? ` · Móvil ${r.movil}` : ""}${r.linea ? ` · Categoría: ${r.linea}` : ""}`;
   const son = letras(r.total, r.moneda === "USD");
   // En letra normal la tira admite un renglón más de lo mínimo (cinco); con más, letra chica. Las medidas son letras por renglón, por lo bajo.
   const filas = (texto: string | null | undefined, porFila: number) => Math.max(1, Math.ceil((texto?.length ?? 0) / porFila));

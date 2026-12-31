@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { avisos, formatearFecha, formatearPlaca, placaDe, prepararFilas, type Fila } from "@/lib/buscar";
+import { delTitular, filaDe, formatearFecha, formatearPlaca, homonimosDe, placaDe, prepararFilas, type Fila, type Suyo, type Suyos } from "@/lib/buscar";
 import { buscarSocios } from "@/lib/acciones-busqueda";
 import type { Rol } from "@/lib/menu";
 import { ETIQUETA_MODALIDAD, UUID } from "@/lib/socios-entrada";
@@ -20,7 +20,16 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
   const [ocupado, setOcupado] = useState(false); // cobro en vuelo o por confirmar: no se puede cambiar de vehículo
   // Lo escribe Cobro al cambiar de fase y NO se limpia al ocultarse la pantalla (Activity): con un cobro por confirmar, la llegada desde otra pantalla no lo pisa.
   const ocupadoRef = useRef(false);
-  const alOcupado = useCallback((o: boolean) => { ocupadoRef.current = o; setOcupado(o); }, []);
+  const [porConfirmar, setPorConfirmar] = useState<{ de: string; a: Fila } | null>(null); // cambiar de vehículo borraría lo escrito
+  const alOcupado = useCallback((o: boolean) => {
+    ocupadoRef.current = o;
+    setOcupado(o);
+    if (o) setPorConfirmar(null); // ya se está cobrando lo escrito
+  }, []);
+  // Lo escrito y sin registrar: pasar a otro vehículo del titular lo borra, y se pregunta antes.
+  const escritoRef = useRef(false);
+  const alEscrito = useCallback((e: boolean) => { escritoRef.current = e; }, []);
+  const [suyos, setSuyos] = useState<Suyos | null>(null); // los vehículos del titular: llegan con los datos del cobro
   const [llegada, setLlegada] = useState<string | null>(null); // por qué la llegada desde la lista no cambió el vehículo
   const manual = useRef(0); // cuenta lo que hace la cajera: toda búsqueda automática en curso queda cancelada
   const auto = useRef(false); // la elección en curso es la automática, no una de la cajera
@@ -45,8 +54,15 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
   }, []);
   const nuevoDeLaCajera = useCallback(() => { manual.current++; setLlegada(null); nuevoCobro(); }, [nuevoCobro]);
   const elegir = (f: Fila) => caja.current?.elegir(f);
+  function cambiarA(s: Suyo) {
+    if (!elegida?.vehiculo_id || s.vehiculo_id === elegida.vehiculo_id) return setPorConfirmar(null);
+    const a = filaDe(elegida, s);
+    if (escritoRef.current) setPorConfirmar({ de: elegida.vehiculo_id, a });
+    else elegir(a);
+  }
   const alElegirManual = (f: Fila) => { // la llegada automática (auto) no cuenta como acción de la cajera
     if (!auto.current) { manual.current++; setLlegada(null); }
+    setPorConfirmar(null);
     setElegida(f);
   };
 
@@ -103,12 +119,24 @@ export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boo
             <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
           </div>
         </div>
-        <div className="veh" aria-live="polite" aria-atomic="true">
+        <div className="veh">
+          {/* La lista de vehículos queda fuera: con la región atómica se volvería a leer entera en cada aviso. */}
+          <div aria-live="polite" aria-atomic="true">
           {llegada && <p className="err" role="alert"><Icono nombre="circle-alert" />{llegada}</p>}
-          {elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} deTalonario={!!papel} /> : <Vacia />}
+          {elegida ? <Ficha f={elegida} filas={filas} suyos={suyos} alCambiar={cambiarA} ocupado={ocupado} deTalonario={!!papel} /> : <Vacia />}
+          {elegida && porConfirmar?.de === elegida.vehiculo_id && !ocupado && (
+            <div className="warns">
+              <Aviso otros={<>
+                <button type="button" className="btn" onClick={() => { setPorConfirmar(null); elegir(porConfirmar.a); }}>Cambiar a {placaDe(porConfirmar.a)}</button>
+                <button type="button" className="btn" autoFocus onClick={() => setPorConfirmar(null)}>Seguir con {placaDe(elegida)}</button>
+              </>}><b>Lo escrito para {placaDe(elegida)} no se registró y se borra al cambiar.</b></Aviso>
+            </div>
+          )}
+          </div>
+          {elegida && <VehiculosDelTitular f={elegida} suyos={suyos} alCambiar={cambiarA} ocupado={ocupado} />}
         </div>
       </div>
-      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} conAhorro={conAhorro} elegida={elegida} alNuevo={nuevoDeLaCajera} alOcupado={alOcupado} />
+      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} conAhorro={conAhorro} elegida={elegida} alNuevo={nuevoDeLaCajera} alOcupado={alOcupado} alEscrito={alEscrito} alSuyos={setSuyos} />
     </>
   );
 }
@@ -122,16 +150,26 @@ function Vacia() {
   );
 }
 
-function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: Fila[]; alElegir: (f: Fila) => void; ocupado: boolean; deTalonario: boolean }) {
-  const { homonimos, otrosVehiculos } = avisos(f, filas);
+function Ficha({ f, filas, suyos, alCambiar, ocupado, deTalonario }: { f: Fila; filas: Fila[]; suyos: Suyos | null; alCambiar: (s: Suyo) => void; ocupado: boolean; deTalonario: boolean }) {
+  const homonimos = homonimosDe(f, filas);
+  const { titulares } = delTitular(f, suyos);
   const anterior = f.placa_historica && f.placa_coincidente ? formatearPlaca(f.placa_coincidente) : null;
   return (
     <>
+      {f.es_doble && (
+        <div className="warns warns-arriba">
+          <Aviso otros={titulares.map((t) => <button key={t.vehiculo_id} type="button" className="btn" disabled={ocupado} onClick={() => alCambiar(t)}>Pasar a {placaDe(t)}</button>)}>
+            <b>Este vehículo es la doble herramienta de {f.nombre}.</b>
+            {titulares.length > 0 && ` ${titulares.length === 1 ? "Su vehículo titular es" : "Sus vehículos titulares son"} ${titulares.map(placaDe).join(", ")}.`}
+          </Aviso>
+        </div>
+      )}
       {f.vehiculo_id ? (
-        <div className="veh-main">
+        <div className="veh-main veh-cobro">
           <div className="plate">{placaDe(f)}</div>
-          <div className="kv"><span className="k">Línea</span><span className="v">{f.linea ?? "—"}</span></div>
-          {f.nro_movil && <div className="kv"><span className="k">Móvil</span><span className="v num">{f.nro_movil}</span></div>}
+          <div className="kv"><span className="k">Categoría</span><span className="v">{f.linea ?? "—"}</span></div>
+          {(f.modalidad === "radio_movil" || f.nro_movil) && <div className="kv"><span className="k">N.º de radiomóvil</span><span className="v num">{f.nro_movil || "Sin número"}</span></div>}
+          {f.es_doble != null && <div className="kv"><span className="k">Herramienta</span><span className="v">{f.es_doble ? "Doble herramienta" : "Titular"}</span></div>}
           <Titular f={f} />
           {f.modalidad && <Modalidad vehiculo={f.vehiculo_id} valor={f.modalidad} />}
         </div>
@@ -141,7 +179,7 @@ function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: F
           <p>Esta persona no tiene ningún vehículo registrado.</p>
         </div>
       )}
-      {(f.baja_fecha || anterior || homonimos.length > 0 || otrosVehiculos.length > 0) && (
+      {(f.baja_fecha || anterior || homonimos.length > 0) && (
         <div className="warns">
           {f.baja_fecha && <Aviso><b>Vehículo de baja desde el {formatearFecha(f.baja_fecha)}.</b> {deTalonario ? "Solo se registran recibos de esa fecha o anteriores." : "No se le puede cobrar: vehículo dado de baja."}</Aviso>}
           {anterior && <Aviso><b>Buscaste una placa anterior ({anterior}).</b> El vehículo ahora tiene la placa {placaDe(f)}.</Aviso>}
@@ -151,11 +189,6 @@ function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: F
               {homonimos[0].documento_enmascarado ? `, documento ${homonimos[0].documento_enmascarado}` : ""}
               {homonimos[0].placa_actual ? ` (placa ${formatearPlaca(homonimos[0].placa_actual)})` : ""}.
             </Aviso>
-          )}
-          {otrosVehiculos.length > 0 && (
-            <Aviso otros={otrosVehiculos.map((o) => (
-              <button key={o.vehiculo_id} type="button" className="btn" disabled={ocupado} onClick={() => alElegir(o)}>{placaDe(o)}</button>
-            ))}><b>Este titular tiene más vehículos en esta búsqueda: </b></Aviso>
           )}
         </div>
       )}
@@ -192,6 +225,27 @@ function Aviso({ children, otros }: { children: React.ReactNode; otros?: React.R
       <Icono nombre="triangle-alert" />
       <span>{children}</span>
       {otros}
+    </div>
+  );
+}
+
+// Todos los vehículos del titular, para pasar de uno a otro.
+function VehiculosDelTitular({ f, suyos, alCambiar, ocupado }: { f: Fila; suyos: Suyos | null; alCambiar: (s: Suyo) => void; ocupado: boolean }) {
+  const { lista } = delTitular(f, suyos);
+  return lista.length > 0 && (
+    <div className="veh-suyos">
+      <span className="k" id="suyos-t">Vehículos de {f.nombre}</span>
+      <ul aria-labelledby="suyos-t">
+        {lista.map((s) => (
+          <li key={s.vehiculo_id}>
+            <button type="button" aria-current={s.vehiculo_id === f.vehiculo_id ? "true" : undefined} disabled={ocupado && s.vehiculo_id !== f.vehiculo_id} onClick={() => alCambiar(s)}>
+              <b className="num">{placaDe(s)}</b>
+              <span>{ETIQUETA_MODALIDAD[s.modalidad as keyof typeof ETIQUETA_MODALIDAD] ?? s.modalidad}{s.nro_movil && ` · móvil ${s.nro_movil}`}</span>
+              <span className={s.es_doble ? "etq etq-aviso" : "etq"}>{s.es_doble ? "Doble herramienta" : "Titular"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

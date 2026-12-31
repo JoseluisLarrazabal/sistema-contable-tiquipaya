@@ -26,14 +26,14 @@ test("kardex: una fila por semana y otra por cada anulada, con su motivo; import
 
 test("semanas sin comprar y Canastón: una fila por vehículo y su total", () => {
   const lista = { gestion: 2027, total: { vehiculos: 1, semanas: 3 }, vehiculos: [{ vehiculo_id: "v", codigo: "V1", placa: "1001AAA", titular: "Juan", linea: "L", modalidad: "camioneta", movil: "S11", compradas: 1, sin_comprar: 3, previas: 0, niveladas: 0, condonadas: 2, semanas: [2, 3, 4] }] } as unknown as ListaSemanas;
-  const s = valores(hojaSemanas(lista, "SMTT", "Todas las líneas").filas as unknown[][]);
+  const s = valores(hojaSemanas(lista, "SMTT", "Todas las categorías").filas as unknown[][]);
   assert.deepEqual(s.at(-2), ["1001 AAA", "S11", "V1", "Juan", "L", "Camioneta", 1, "", "", 2, 3, "2 a 4"]);
   assert.equal(s.at(-1)?.[10], 3);
 
   const d = { gestion: 2027, corte: "2027-12-20", limite: null, minimo: 48, minimo_cero: 52, precio: 90,
     resumen: { total: 2, elegibles: 0, no_elegibles: 1, sin_datos: 1, exentos: 0, faltante: 3, monto: 270 },
     vehiculos: [{ codigo: "V1", placa: null, titular: null, linea: null, modalidad: "volqueta", cobra: "frecuencia_camioneta", estado: "sin_datos", compradas: null, previas: null, niveladas: null, niveladas_tarde: null, minimo: null, faltante: null, monto: null, motivo: null }] } as unknown as Canaston;
-  const c = valores(hojaCanaston(d, "SMTT", "Todas las líneas").filas as unknown[][]);
+  const c = valores(hojaCanaston(d, "SMTT", "Todas las categorías").filas as unknown[][]);
   assert.deepEqual(c.at(-2)?.slice(0, 13), ["Sin placa", "", "V1", "", "", "Volqueta", "Sin datos", "", "", "", "", "", ""]); // sin datos: celdas vacías, nunca ceros
   assert.deepEqual(c.at(-1)?.slice(11), [3, 270]);
 });
