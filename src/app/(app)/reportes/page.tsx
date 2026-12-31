@@ -113,6 +113,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
             </div>
           )}
           <button type="submit" className="btn btn-primary">Ver</button>
+          {p.ok && textoFiltro(filtro) && <Link className="btn btn-secundario" href={ruta(clave, p.desde, p.hasta, codigos)}>Quitar filtros</Link>}
           <span className="rep-atajos">
             {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, codigos, parametrosFiltro(filtro))}>{a.etiqueta}</Link>)}
           </span>
