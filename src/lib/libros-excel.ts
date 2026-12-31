@@ -90,7 +90,7 @@ export function hojaDiario(d: Diario, org: string, emision: string, v: Vista = {
 
 // La hoja para filtrar y sumar: una fila por línea con todos los datos del asiento repetidos, sin subtotales que se sumen dos veces.
 export function hojaDatosDiario(d: Diario): HojaExcel {
-  const filas: Row[] = [["Fecha contable", "Gestión", "N.º asiento", "Tipo", "Origen", "N.º comprobante", "Glosa", "Código", "Cuenta contable", "Subcuenta", "Debe (Bs)", "Haber (Bs)", "Fondo", "Persona", "Dólares", "T.C.",
+  const filas: Row[] = [["Fecha contable", "Gestión", "N.º asiento", "Tipo", "Origen", "N.º comprobante", "Glosa", "Código", "Cuenta contable", "Subcuenta", "Debe (Bs)", "Haber (Bs)", "Fondo", "Persona o activo", "Dólares", "T.C.",
     "Glosa de la línea", "Observación"].map((h) => texto(h, true))];
   for (const a of d.asientos) {
     for (const l of a.lineas) {
@@ -140,7 +140,7 @@ export function hojaMayor(d: Mayor, org: string, emision: string, v: Vista = {})
 
 // La hoja para filtrar y sumar el Mayor: una fila por movimiento con la cuenta repetida, sin saldo anterior ni totales.
 export function hojaDatosMayor(d: Mayor): HojaExcel {
-  const filas: Row[] = [["Código", "Cuenta contable", "Fecha contable", "N.º asiento", "N.º comprobante", "Glosa", "Debe (Bs)", "Haber (Bs)", "Saldo (Bs)", "D/A", "Fondo", "Subcuenta", "Persona", "Dólares", "T.C.", "Glosa de la línea", "Observación"].map((h) => texto(h, true))];
+  const filas: Row[] = [["Código", "Cuenta contable", "Fecha contable", "N.º asiento", "N.º comprobante", "Glosa", "Debe (Bs)", "Haber (Bs)", "Saldo (Bs)", "D/A", "Fondo", "Subcuenta", "Persona o activo", "Dólares", "T.C.", "Glosa de la línea", "Observación"].map((h) => texto(h, true))];
   for (const m of d.movimientos) {
     filas.push([texto(d.cuenta.codigo), texto(d.cuenta.nombre), fecha(m.fecha), texto(numeroAsiento(m.numero)), texto(m.comprobante), texto(m.glosa), num(cero(m.debe)), num(cero(m.haber)), num(Math.abs(m.saldo)), texto(ladoSaldo(m.saldo, d.cuenta.naturaleza)),
       texto(m.fondo_nombre ?? m.fondo), texto(m.subcuenta), texto(m.persona), num(m.importe_me), tc(m.tc), texto(m.glosa_linea), texto([marca(m), contrarioMayor(m.saldo) ? CONTRARIO : ""].filter(Boolean).join("; "))]);
@@ -156,7 +156,7 @@ export function hojaSubcuentas(d: Subcuentas, org: string, emision: string): Hoj
   const filas = cabecera("subcuentas", d, lineasFiltro("subcuentas", d), [], org, emision, 8);
   filas.push(...tarjeta(d, 8), [], encabezados(["Subcuenta", "Nombre", "Saldo anterior (Bs)", "D/A", "Debe (Bs)", "Haber (Bs)", "Saldo final (Bs)", "D/A"]));
   for (const p of d.personas) {
-    filas.push(fila(p, p.subcuenta, p.nombre ?? "Sin persona", !!p.vehiculos));
+    filas.push(fila(p, p.subcuenta, p.nombre ?? (d.cuenta.de_activos ? "Sin activo" : "Sin persona"), !!p.vehiculos));
     for (const v of p.vehiculos ?? []) filas.push(fila(v, v.subcuenta, `   ${nombreVehiculo(v)}`, false));
   }
   filas.push(fila(d.total, undefined, "Total de la cuenta", true).map((c) => ({ ...(c as object), ...OSCURO })), ...firmas(8));

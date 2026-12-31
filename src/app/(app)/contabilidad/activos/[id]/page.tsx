@@ -12,6 +12,7 @@ import { escribe } from "@/lib/menu";
 import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
 import { Pagina, Tabla } from "../../../configuracion/pagina";
+import { ComprobanteCompra } from "../comprobante-compra";
 import { asientoDe, exigirLectura, leerConfiguracion, type Activo, type Categoria } from "../datos";
 import { FormActivo, FormAnularBaja, FormAnularMovimiento, FormBaja, FormDeterioro, FormMejora, FormReclasificar } from "../form-activo";
 
@@ -43,6 +44,7 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/activos/[id]
         <>
           <AvisoPagina />
           <Datos a={activo} />
+          {escribe(rol) && activo.compra_operacion_id && <ComprobanteCompra operacion={activo.compra_operacion_id} comprobante={activo.compra_comprobante!} anulable={!activo.compra_anulada} />}
           {escribe(rol) && activo.estado !== "baja" && <FormActivo activo={activo} categorias={categorias} />}
           <Historia h={h.data as Vida} anula={escribe(rol) && activo.estado !== "baja"} />
           {escribe(rol) && activo.estado !== "baja" && (
@@ -55,7 +57,7 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/activos/[id]
               <FormBaja activo={activo} recibos={(await leerConfiguracion(supabase)).recibos} hoy={hoyIso()} />
             </>
           )}
-          {escribe(rol) && activo.estado === "baja" && <FormAnularBaja id={activo.id} />}
+          {escribe(rol) && activo.estado === "baja" && !activo.compra_anulada && <FormAnularBaja id={activo.id} />}
         </>
       }
     />
@@ -85,8 +87,10 @@ function Datos({ a }: { a: Activo }) {
       {a.estado !== "baja" && <><dt>Valor neto</dt><dd><b>Bs {formatearMonto(valores(a).neto)}</b></dd></>}
       <dt>Ubicación</dt><dd>{a.ubicacion ?? "—"}</dd>
       <dt>Responsable</dt><dd>{a.responsable ?? "—"}</dd>
+      {a.compra_comprobante && <><dt>Comprobante de la compra</dt><dd>{a.compra_comprobante}{a.compra_anulada && " (anulado)"}</dd></>}
       <dt>Asiento de la compra</dt><dd>{a.asiento_id ? <Link href={rutaAsiento(a.asiento_id)}>{asientoDe(a)}</Link> : "—"}</dd>
-      {a.baja_fecha && <><dt>{a.baja_recibo ? "Venta" : "Baja"}</dt><dd>
+      {a.compra_anulada && <><dt>Compra anulada</dt><dd>{formatearFecha(a.baja_fecha!)}. El dinero volvió a la caja y el activo ya no cuenta; si se compró, regístralo de nuevo.</dd></>}
+      {a.baja_fecha && !a.compra_anulada && <><dt>{a.baja_recibo ? "Venta" : "Baja"}</dt><dd>
         {formatearFecha(a.baja_fecha)}{a.baja_recibo && `, recibo ${a.baja_recibo} por Bs ${formatearMonto(aCentavos(Number(a.baja_importe)))}`}.{" "}
         {a.baja_asiento_id ? <Link href={rutaAsiento(a.baja_asiento_id)}>Asiento {a.baja_asiento_numero}/{a.baja_fecha.slice(0, 4)}</Link> : "Sin asiento: nunca estuvo en los libros."}
       </dd></>}

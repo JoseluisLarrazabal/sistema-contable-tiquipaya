@@ -360,7 +360,7 @@ select.input { appearance: auto; }
 .pla-nov { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(180px, 2fr) minmax(110px, 1fr) minmax(180px, 2fr) auto; gap: 8px 12px; align-items: end; }
 .pla-nov .btn { min-height: 44px; justify-self: start; }
 @media (max-width: 760px) { .pla-nov { grid-template-columns: minmax(0, 1fr); padding-bottom: 12px; border-bottom: 1px solid var(--color-rule); } }
-.frm-campos > .acc { grid-column: 1 / -1; }
+.frm-campos > :is(.acc, .eg-ben) { grid-column: 1 / -1; }
 .acc > .frm-campos { margin: 12px 14px; }
 .acc > .cfg-detalle { max-height: none; }
 @media (max-width: 920px) { .soc-cols { grid-template-columns: minmax(0, 1fr); } }

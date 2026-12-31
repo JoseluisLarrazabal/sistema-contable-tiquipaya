@@ -165,9 +165,9 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
             <div className="field lib-cuenta"><label htmlFor="lib-persona">Subcuenta</label><FiltroSubcuenta id="lib-persona" opciones={personas} valor={elegida} /></div>
           )}
           {!personas && mayor && (mayor.persona || (mayor.personas?.length ?? 0) > 0) && (
-            <div className="field lib-cuenta"><label htmlFor="lib-persona">Persona</label>
+            <div className="field lib-cuenta"><label htmlFor="lib-persona">{mayor.cuenta.de_activos ? "Activo" : "Persona"}</label>
               <select id="lib-persona" name="persona" className="input" defaultValue={persona ?? ""}>
-                <option value="">Todas las personas</option>
+                <option value="">{mayor.cuenta.de_activos ? "Todos los activos" : "Todas las personas"}</option>
                 {mayor.personas?.map((x) => <option key={x.id} value={x.id}>{x.subcuenta ? `${x.nombre} · ${x.subcuenta}` : x.nombre}</option>)}
                 {mayor.persona && !mayor.personas?.some((x) => x.id === mayor.persona!.id) && <option value={mayor.persona.id}>{mayor.persona.nombre}</option>}
               </select>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bienesDe, coincide, detalleMovimiento, faltaCategoria, hojaActivos, mesesTerminados, porCategoria, tasaAnual, totales, valores, type Reporte } from "./activos.ts";
+import { bienesDe, bienesQueSePreguntan, coincide, detalleMovimiento, enGrupos, faltaCategoria, hojaActivos, mesesTerminados, porCategoria, tasaAnual, totales, valores, type Reporte } from "./activos.ts";
 
 test("mesesTerminados: solo fines de mes ya cumplidos, contando hoy si lo es", () => {
   assert.deepEqual(mesesTerminados("2028-03-20", 3), ["2028-02-29", "2028-01-31", "2027-12-31"]);
@@ -68,4 +68,15 @@ test("bienesDe: cada grupo del plan ofrece sus bienes, con los años del D.S. 24
   assert.deepEqual(bienesDe("1230304").find((b) => b.bien.endsWith("madera")), { bien: "Tinglados y cobertizos de madera", anios: 5, gasto: "6210102" });
   assert.deepEqual(bienesDe("1230807").map((b) => [b.anios, b.gasto]), [[10, "6210103"], [4, "6210104"], [8, "6210105"], [8, "6210106"], [8, "6210106"], [4, "6210106"], [5, "6210108"]]);
   assert.deepEqual(bienesDe("1230901"), [], "un grupo nuevo no supone nada");
+});
+
+test("la lista de categorías sale en grupos según la cuenta, y solo las mixtas preguntan qué bien es", () => {
+  const c = (cuenta_activo: string | null) => ({ cuenta_activo });
+  assert.deepEqual(enGrupos([c("1250101"), c("1230801"), c(null), c("1230101"), c("1230302"), c("9990101"), c("1230201")]).map((g) => [g.grupo, g.categorias.map((x) => x.cuenta_activo)]), [
+    ["Terrenos", ["1230101"]], ["Edificaciones", ["1230201"]], ["Obras complementarias y en curso", ["1230302"]],
+    ["Bienes de uso y otros activos fijos", ["1230801"]], ["Intangibles", ["1250101"]], ["Otras", [null, "9990101"]],
+  ]);
+  assert.equal(bienesQueSePreguntan("1230302").find((b) => b.bien === "Tinglados y cobertizos de madera")?.anios, 5);
+  assert.equal(bienesQueSePreguntan("1230804").find((b) => b.bien === "Herramientas en general")?.anios, 4);
+  for (const sin of ["1230801", "1250101", null, undefined]) assert.deepEqual(bienesQueSePreguntan(sin), []);
 });

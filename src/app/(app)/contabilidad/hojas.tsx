@@ -272,7 +272,7 @@ export function HojaSubcuentas({ d, c }: { d: Subcuentas; c: Cab }) {
                 <th scope="col" className="num">Saldo final (Bs)</th></tr>
             </thead>
             {d.personas.map((p) => {
-              const nombre = p.nombre ?? "Sin persona";
+              const nombre = p.nombre ?? (k.de_activos ? "Sin activo" : "Sin persona");
               return (
                 <tbody key={p.id ?? "sin"}>
                   <tr className={p.vehiculos ? "rep-conc" : undefined}><td className="mono">{codigo(p, nombre, p.id)}</td><td>{nombre}</td>{cifras(p)}</tr>
@@ -283,12 +283,12 @@ export function HojaSubcuentas({ d, c }: { d: Subcuentas; c: Cab }) {
               );
             })}
             <tfoot>
-              <tr className="lib-total"><th scope="row" colSpan={2}>Total de la cuenta · {d.total.subcuentas} {d.total.subcuentas === 1 ? "persona" : "personas"}</th>{cifras(d.total)}</tr>
+              <tr className="lib-total"><th scope="row" colSpan={2}>Total de la cuenta · {d.total.subcuentas} {k.de_activos ? (d.total.subcuentas === 1 ? "activo" : "activos") : d.total.subcuentas === 1 ? "persona" : "personas"}</th>{cifras(d.total)}</tr>
             </tfoot>
           </table>
         </div>
       )}
-      <Final c={c} nota="El código de la subcuenta es el de la cuenta y el número de la persona. En las deudas por cobrar sigue el de su vehículo; 0000 es lo que no corresponde a ninguno. El total es el del Libro Mayor de la cuenta. D: saldo deudor. A: saldo acreedor." />
+      <Final c={c} nota={`${k.de_activos ? "El código de la subcuenta es el de la cuenta y el número del activo (AF)." : "El código de la subcuenta es el de la cuenta y el número de la persona. En las deudas por cobrar sigue el de su vehículo; 0000 es lo que no corresponde a ninguno."} El total es el del Libro Mayor de la cuenta. D: saldo deudor. A: saldo acreedor.`} />
     </article>
   );
 }

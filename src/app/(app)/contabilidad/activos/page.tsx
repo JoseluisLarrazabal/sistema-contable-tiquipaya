@@ -48,7 +48,7 @@ async function Activos() {
         <Link href="/contabilidad/activos/reporte" className="btn">Reporte y comparación con los libros</Link>
       </div>
       <p className="hint">
-        El asiento de la compra se hace aparte y aquí se anota su número. La depreciación y la baja sí hacen su asiento, cuando se registran. {cats.length === 0 && "Antes de registrar un activo, define las categorías en «Categorías y vida útil»."}
+        «Nuevo activo» registra la compra con su comprobante y su asiento; lo que ya está en los libros se registra sin mover dinero. La depreciación y la baja hacen su asiento cuando se registran. {cats.length === 0 && "Antes de registrar un activo, define las categorías en «Categorías y vida útil»."}
       </p>
       <div className="recent" role="region" aria-label="Activos" tabIndex={0}>
         <table className="tbl cta-tabla tbl-envuelve apilada">
@@ -72,13 +72,13 @@ async function Activos() {
             {filas.map((f) => (
               <tr key={f.id}>
                 <td className="nw" data-rotulo="Código"><Link href={`/contabilidad/activos/${f.id}`}>{f.codigo}</Link></td>
-                <td data-rotulo="Activo">{f.nombre}{f.estado === "baja" && <span className="tag-void">Baja</span>}<span className="hint">{f.categoria_nombre}</span></td>
+                <td data-rotulo="Activo">{f.nombre}{f.estado === "baja" && <span className="tag-void">{f.compra_anulada ? "Anulado" : "Baja"}</span>}<span className="hint">{f.categoria_nombre}</span></td>
                 <td className="nw" data-rotulo="Compra">{formatearFecha(f.fecha_compra)}</td>
                 <td className="num" data-rotulo="Costo Bs">{formatearMonto(valores(f).costo)}</td>
                 <td className="num" data-rotulo="Depreciado Bs">{bs(f.acumulada)}</td>
                 <td className="num" data-rotulo="Valor neto Bs">{f.estado === "baja" ? "—" : formatearMonto(valores(f).neto)}</td>
                 <td data-rotulo="Ubicación">{f.ubicacion ?? "—"}{f.responsable && <span className="hint">{f.responsable}</span>}</td>
-                <td data-rotulo="Estado">{ESTADOS[f.estado]}</td>
+                <td data-rotulo="Estado">{f.compra_anulada ? "Compra anulada" : ESTADOS[f.estado]}</td>
                 <td className="num" data-rotulo="Asiento">{asientoDe(f)}</td>
               </tr>
             ))}

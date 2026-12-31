@@ -1,53 +1,68 @@
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
-import { valores, type Configuracion, type TipoMovimiento } from "@/lib/activos";
+import { enGrupos, valores, type Configuracion, type TipoMovimiento } from "@/lib/activos";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { dinero } from "@/lib/reportes";
 import { anularBajaActivo, anularMovimiento, darBajaActivo, guardarActivo, reclasificarActivo, registrarDeterioro, registrarMejora } from "./acciones";
 import type { Activo, Categoria } from "./datos";
 
-// Ficha del activo: sirve para dar de alta y para corregir. Las listas llevan key: al guardar, muestran lo guardado y no lo que había al abrir. El código no se escribe: lo numera el sistema.
-export function FormActivo({ activo, categorias }: { activo: Activo | null; categorias: Categoria[] }) {
-  const fijo = !!(activo?.con_depreciacion || activo?.con_movimientos); // lo que ya está contado en los libros no se corrige aquí
+export const vidaDe = (c: Categoria) => (!c.deprecia ? "no se deprecia" : c.vida_util_anios ? `se deprecia en ${c.vida_util_anios} años` : "falta la vida útil");
+
+// Las categorías en sus grupos, para el alta, la ficha y «Reclasificar».
+export function OpcionesCategoria({ categorias, texto }: { categorias: Categoria[]; texto: (c: Categoria) => string }) {
+  return enGrupos(categorias).map((g) => (
+    <optgroup key={g.grupo} label={g.grupo}>
+      {g.categorias.map((c) => <option key={c.codigo} value={c.codigo}>{texto(c)}</option>)}
+    </optgroup>
+  ));
+}
+
+// Corregir la ficha de un activo (el alta está en form-alta). Las listas llevan key: al guardar, muestran lo guardado y no lo que había al abrir.
+export function FormActivo({ activo, categorias }: { activo: Activo; categorias: Categoria[] }) {
+  const comprado = !!activo.compra_operacion_id; // su compra movió dinero: categoría, fecha y costo quedan como se registraron
+  const contado = activo.con_depreciacion || activo.con_movimientos; // lo que ya está contado en los libros no se corrige aquí
+  const fijo = comprado || contado;
   return (
-    <FormAccion accion={guardarActivo} boton={activo ? "Guardar cambios" : "Registrar activo"}>
-      {activo && <input type="hidden" name="id" value={activo.id} />}
-      <Campo id="codigo" name="codigo" etiqueta="Código" readOnly value={activo?.codigo ?? "Se numera solo"} ayuda="Lo asigna el sistema al registrar el activo y no cambia." />
+    <FormAccion accion={guardarActivo} boton="Guardar cambios">
+      <input type="hidden" name="id" value={activo.id} />
+      <Campo id="codigo" name="codigo" etiqueta="Código" readOnly value={activo.codigo} ayuda="Lo asigna el sistema al registrar el activo y no cambia." />
       <div className="field">
         <label htmlFor="categoria">Categoría</label>
         {fijo && <input type="hidden" name="categoria" value={activo.categoria} />}
-        <select key={activo?.categoria} id="categoria" name={fijo ? undefined : "categoria"} className="input" defaultValue={activo?.categoria ?? ""} required disabled={fijo} aria-describedby={fijo ? "categoria-a" : undefined}>
+        <select key={activo.categoria} id="categoria" name={fijo ? undefined : "categoria"} className="input" defaultValue={activo.categoria} required disabled={fijo} aria-describedby={fijo ? "categoria-a" : undefined}>
           <option value="">Elige una categoría</option>
-          {categorias.map((c) => (
-            <option key={c.codigo} value={c.codigo}>{c.nombre} · {!c.deprecia ? "no se deprecia" : c.vida_util_anios ? `se deprecia en ${c.vida_util_anios} años` : "falta la vida útil"}</option>
-          ))}
+          <OpcionesCategoria categorias={categorias} texto={(c) => `${c.nombre} · ${vidaDe(c)}`} />
         </select>
-        {fijo && <span id="categoria-a" className="hint">Con depreciación, mejoras, reclasificaciones o deterioro registrados, la categoría, la compra, la disponibilidad, el costo y lo ya depreciado no se cambian. Si están mal, anula antes esos registros. La categoría se cambia con «Reclasificar».</span>}
+        {fijo && <span id="categoria-a" className="hint">{contado
+          ? "Con depreciación, mejoras, reclasificaciones o deterioro registrados, la categoría, la compra, la disponibilidad, el costo y lo ya depreciado no se cambian. Si están mal, anula antes esos registros."
+          : "La categoría, la fecha de compra y el costo son los de la compra registrada. Si están mal, anula la compra y regístrala de nuevo."} La categoría se cambia con «Reclasificar».</span>}
       </div>
-      <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} defaultValue={activo?.nombre} ayuda="Como saldrá en la lista y en los reportes." />
-      <Campo id="fecha_compra" name="fecha_compra" etiqueta="Fecha de compra" type="date" required readOnly={fijo} defaultValue={activo?.fecha_compra} />
-      <Campo id="en_uso_desde" name="en_uso_desde" etiqueta="Disponible para usarse desde" type="date" readOnly={fijo} defaultValue={activo && activo.en_uso_desde !== activo.fecha_compra ? activo.en_uso_desde : ""} ayuda="Vacío si es la fecha de compra. Se deprecia desde ese mes, entero." />
-      <Campo id="costo" name="costo" etiqueta="Costo (Bs)" required readOnly={fijo} inputMode="decimal" defaultValue={activo ? String(activo.costo) : ""} ayuda="Lo que costó al comprarlo, con hasta 2 decimales." />
-      <Campo id="dep_inicial" name="dep_inicial" etiqueta="Ya depreciado antes de usar el sistema (Bs)" readOnly={fijo} inputMode="decimal" defaultValue={activo && Number(activo.dep_inicial) > 0 ? String(activo.dep_inicial) : ""} ayuda="Solo para lo comprado antes. Vacío si se compró este año o si no se deprecia." />
-      <Campo id="dep_inicial_hasta" name="dep_inicial_hasta" etiqueta="Depreciado hasta" type="date" readOnly={fijo} defaultValue={activo?.dep_inicial_hasta ?? ""} ayuda="El último mes ya depreciado, con cualquier día de ese mes. El cálculo sigue desde el siguiente." />
-      <Campo id="valor_residual" name="valor_residual" etiqueta="Valor residual (Bs)" inputMode="decimal" defaultValue={activo && Number(activo.valor_residual) > 0 ? String(activo.valor_residual) : ""} ayuda="Lo que se espera que valga al final: no se deprecia. Vacío es cero." />
-      <Campo id="vida_util_anios" name="vida_util_anios" etiqueta="Vida útil propia (años)" inputMode="numeric" maxLength={3} defaultValue={activo?.vida_propia ?? ""} ayuda="Vacía es la de su categoría. Solo si este activo dura distinto." />
-      {activo?.con_depreciacion && <Campo id="motivo" name="motivo" etiqueta="Motivo del cambio" maxLength={200} ayuda="Obligatorio si cambias la vida útil o el valor residual. Vale hacia adelante y queda en el historial." />}
-      <Campo id="ubicacion" name="ubicacion" etiqueta="Ubicación" maxLength={100} defaultValue={activo?.ubicacion ?? ""} />
-      <Campo id="responsable" name="responsable" etiqueta="Responsable" maxLength={100} defaultValue={activo?.responsable ?? ""} />
-      <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo?.asiento_numero ? String(activo.asiento_numero) : ""} ayuda={activo?.asiento_anulado ? "Este asiento se anuló después de anotarlo. Escribe el que lo reemplaza, o déjalo vacío." : "Opcional. El asiento se hace aparte: aquí solo se anota su número y se comprueba contra los que existen."} />
-      <Campo id="asiento_anio" name="asiento_anio" etiqueta="Año del asiento" inputMode="numeric" maxLength={4} defaultValue={activo?.asiento_fecha?.slice(0, 4) ?? ""} ayuda="Solo si el número se repite: cada año la numeración empieza de nuevo." />
-      {activo && (
-        <div className="field">
-          <label htmlFor="estado">Estado</label>
-          <select key={activo.estado} id="estado" name="estado" className="input" defaultValue={activo.estado}>
-            <option value="en_uso">En uso</option>
-            <option value="en_reparacion">En reparación</option>
-          </select>
-          <span className="hint">Para dejar de tenerlo se da de baja, con su motivo: no se borra.</span>
-        </div>
-      )}
+      <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} defaultValue={activo.nombre} ayuda="Como saldrá en la lista y en los reportes." />
+      <Campo id="fecha_compra" name="fecha_compra" etiqueta="Fecha de compra" type="date" required readOnly={fijo} defaultValue={activo.fecha_compra} />
+      <Campo id="en_uso_desde" name="en_uso_desde" etiqueta="Disponible para usarse desde" type="date" readOnly={contado} defaultValue={activo.en_uso_desde !== activo.fecha_compra ? activo.en_uso_desde : ""} ayuda="Vacío si es la fecha de compra. Se deprecia desde ese mes, entero." />
+      <Campo id="costo" name="costo" etiqueta="Costo (Bs)" required readOnly={fijo} inputMode="decimal" defaultValue={String(activo.costo)} ayuda="Lo que costó al comprarlo, con hasta 2 decimales." />
+      {!comprado && <>
+        <Campo id="dep_inicial" name="dep_inicial" etiqueta="Ya depreciado antes de usar el sistema (Bs)" readOnly={contado} inputMode="decimal" defaultValue={Number(activo.dep_inicial) > 0 ? String(activo.dep_inicial) : ""} ayuda="Solo para lo comprado antes. Vacío si se compró este año o si no se deprecia." />
+        <Campo id="dep_inicial_hasta" name="dep_inicial_hasta" etiqueta="Depreciado hasta" type="date" readOnly={contado} defaultValue={activo.dep_inicial_hasta ?? ""} ayuda="El último mes ya depreciado, con cualquier día de ese mes. El cálculo sigue desde el siguiente." />
+      </>}
+      <Campo id="valor_residual" name="valor_residual" etiqueta="Valor residual (Bs)" inputMode="decimal" defaultValue={Number(activo.valor_residual) > 0 ? String(activo.valor_residual) : ""} ayuda="Lo que se espera que valga al final: no se deprecia. Vacío es cero." />
+      <Campo id="vida_util_anios" name="vida_util_anios" etiqueta="Vida útil propia (años)" inputMode="numeric" maxLength={3} defaultValue={activo.vida_propia ?? ""} ayuda="Vacía es la de su categoría. Solo si este activo dura distinto." />
+      {activo.con_depreciacion && <Campo id="motivo" name="motivo" etiqueta="Motivo del cambio" maxLength={200} ayuda="Obligatorio si cambias la vida útil o el valor residual. Vale hacia adelante y queda en el historial." />}
+      <Campo id="ubicacion" name="ubicacion" etiqueta="Ubicación" maxLength={100} defaultValue={activo.ubicacion ?? ""} />
+      <Campo id="responsable" name="responsable" etiqueta="Responsable" maxLength={100} defaultValue={activo.responsable ?? ""} />
+      {!comprado && <>
+        <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo.asiento_numero ? String(activo.asiento_numero) : ""} ayuda={activo.asiento_anulado ? "Este asiento se anuló después de anotarlo. Escribe el que lo reemplaza, o déjalo vacío." : "Opcional. Si la compra se anotó en un asiento, escribe su número: se comprueba contra los que existen."} />
+        <Campo id="asiento_anio" name="asiento_anio" etiqueta="Año del asiento" inputMode="numeric" maxLength={4} defaultValue={activo.asiento_fecha?.slice(0, 4) ?? ""} ayuda="Solo si el número se repite: cada año la numeración empieza de nuevo." />
+      </>}
+      <div className="field">
+        <label htmlFor="estado">Estado</label>
+        <select key={activo.estado} id="estado" name="estado" className="input" defaultValue={activo.estado}>
+          <option value="en_uso">En uso</option>
+          <option value="en_reparacion">En reparación</option>
+        </select>
+        <span className="hint">Para dejar de tenerlo se da de baja, con su motivo: no se borra.</span>
+      </div>
     </FormAccion>
   );
 }
@@ -99,7 +114,7 @@ export function FormMejora({ activo }: { activo: Activo }) {
     <details className="acc">
       <summary>Registrar una mejora</summary>
       <p className="hint">Una mejora aumenta la capacidad, el rendimiento o la vida del bien y suma a su costo. Una reparación lo deja como estaba y es gasto, no va aquí. El criterio lo da la contadora.</p>
-      <p className="hint">El dinero ya salió por una compra o un egreso: se anota el número de su asiento, que tiene que haber cargado la cuenta de este activo. No se hace otro asiento y la mejora toma la fecha de ese.</p>
+      <p className="hint">El dinero ya salió por una compra o un egreso: se anota el número de su asiento, que tiene que haber cargado la cuenta de este activo. La mejora toma la fecha de ese asiento y otro, del mismo día, pasa el importe a la subcuenta del activo sin cambiar el saldo de la cuenta.</p>
       <FormAccion accion={registrarMejora} boton="Registrar la mejora" aviso secundario>
         <input type="hidden" name="id" value={activo.id} />
         <input type="hidden" name="neto" value={(valores(activo).neto / 100).toFixed(2)} />
@@ -124,7 +139,7 @@ export function FormReclasificar({ activo, categorias, hoy }: { activo: Activo; 
           <label htmlFor="rec-categoria">Categoría nueva</label>
           <select id="rec-categoria" name="categoria" className="input" defaultValue="" required>
             <option value="">Elige una categoría</option>
-            {categorias.filter((c) => c.codigo !== activo.categoria).map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}{!c.deprecia && " · no se deprecia"}</option>)}
+            <OpcionesCategoria categorias={categorias.filter((c) => c.codigo !== activo.categoria)} texto={(c) => (c.deprecia ? c.nombre : `${c.nombre} · no se deprecia`)} />
           </select>
           <ErrorCampo name="categoria" />
         </div>
@@ -154,7 +169,7 @@ export function FormDeterioro({ activo, hoy }: { activo: Activo; hoy: string }) 
 }
 
 const ANULAR: Record<TipoMovimiento, string> = {
-  mejora: "La mejora deja de sumar al costo. El asiento que la pagó no se toca.",
+  mejora: "La mejora deja de sumar al costo y se anula el pase a la subcuenta del activo. El asiento que la pagó no se toca.",
   reclasificacion: "Hace el asiento contrario con la misma fecha y el activo vuelve a su categoría.",
   deterioro: "Hace el asiento contrario con la misma fecha y el valor neto vuelve a subir.",
 };

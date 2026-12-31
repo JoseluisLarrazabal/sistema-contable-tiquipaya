@@ -120,3 +120,14 @@ const GRUPOS_BIEN: Record<string, [bien: string, gasto: string, fila?: string][]
 };
 export const bienesDe = (codigo: string): { bien: string; anios: number; gasto: string }[] =>
   (GRUPOS_BIEN[codigo.slice(0, 5)] ?? []).map(([bien, gasto, fila = bien]) => ({ bien, gasto, anios: VIDAS_REFERENCIA.find(([b]) => b === fila)![1] }));
+
+// La lista «Categoría» sale en grupos según la cuenta del activo; lo que no cae en ninguno va en «Otras».
+const GRUPOS_CATEGORIA: [prefijo: string, grupo: string][] = [["12301", "Terrenos"], ["12302", "Edificaciones"], ["12303", "Obras complementarias y en curso"],
+  ["12308", "Bienes de uso y otros activos fijos"], ["125", "Intangibles"]];
+export function enGrupos<T extends { cuenta_activo: string | null }>(categorias: T[]): { grupo: string; categorias: T[] }[] {
+  const de = (c: T) => GRUPOS_CATEGORIA.find(([p]) => c.cuenta_activo?.startsWith(p))?.[1] ?? "Otras";
+  return [...GRUPOS_CATEGORIA.map(([, g]) => g), "Otras"].map((grupo) => ({ grupo, categorias: categorias.filter((c) => de(c) === grupo) })).filter((g) => g.categorias.length > 0);
+}
+// Las categorías que mezclan bienes preguntan cuál es, para proponer sus años. Lo que no está en la tabla se escribe a mano.
+const MIXTAS = ["1230301", "1230302", "1230804", "1230806"];
+export const bienesQueSePreguntan = (cuenta: string | null | undefined) => (cuenta && MIXTAS.includes(cuenta) ? bienesDe(cuenta) : []);
