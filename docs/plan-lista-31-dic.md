@@ -15,7 +15,7 @@
 5. **Activos.** Categorías en grupos: terrenos, edificaciones, obras complementarias y en curso, bienes de uso y otros, e intangibles.
    - Vida útil del D.S. 24051 en todo lo que tenga fila en su tabla (CEO y CTO). Donde la categoría mezcla bienes (`1230301`, `1230302`, `1230804`, `1230806`), el alta pregunta qué bien es y llena los años; la lista ya está en `src/lib/activos.ts`. Lo que la tabla no trae (software, otros intangibles) queda en blanco, para escribirlo a mano.
    - Correlación (CEO): subcuenta propia del activo, cuenta de gasto de su categoría y subcuenta propia de depreciación acumulada, con el mismo número en las dos subcuentas.
-   - Falta el fondo que paga la depreciación de cada categoría: lo elige la contadora en Configuración.
+   - Fondo que paga la depreciación de cada categoría: puesto en #226 (elección delegada por el CTO, 31-dic); la contadora lo cambia en Configuración.
 6. **Ajuste desde el arqueo** (CEO: correcto). Motivo, respaldo y «Registrar el ajuste» al cerrar con diferencia. Solo Contabilidad y Administración.
 7. **Arqueo con el día anterior sin cerrar (corrección aprobada, 31-dic).** El CEO describe algo distinto del diagnóstico anterior: el arqueo salía como reconteo de ayer y no dejaba pasar a hoy. En el código hay dos causas: `arqueo_datos` ofrece como pendiente el conteo sin cerrar de otro día, y con un precierre abierto `registrar_conteo` anota todo conteo en esa fecha y pide motivo. Sin ver la captura no se sabe cuál fue: se corrigen las dos.
    - El arqueo abre en el día de hoy, sin motivo. Lo pendiente de ayer sale en un aviso con su botón. Son dos arqueos y ninguno reemplaza al otro.
