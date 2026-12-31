@@ -369,6 +369,7 @@ function Diferencia({ d, soloLectura, autoriza, posterior, pendiente, enviar }: 
     <div className="caja">
       <p><b>{d.caja_nombre}:</b> <span className={centavos(d.diferencia) === 0 ? undefined : "dif-mal"}>{texto}</span> <span className="hint">(conteo del {dma(d.fecha)}{d.dia && d.dia !== d.fecha ? `, cierre del ${dma(d.dia)}` : ""})</span></p>
       {posterior && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{posterior}</span></p>}
+      {d.despues && d.ajustable && !soloLectura && autoriza && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>Después la contó {d.despues} y cuadró: cuenta tú antes de ajustar.</span></p>}
       {a ? (
         <>
           <dl className="lines cie-ajuste">

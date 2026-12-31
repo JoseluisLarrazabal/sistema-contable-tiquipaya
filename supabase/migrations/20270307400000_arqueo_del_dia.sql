@@ -29,7 +29,8 @@ select pg_temp.parchar_dia('app.conteo_reemplazado(uuid,uuid)', 'where c.org_id 
 -- ============================================================ el ajuste: una diferencia, una sola vez, y solo la que sigue en pie
 -- El conteo que manda en una caja es el último que se contó: uno posterior desmiente al anterior aunque sean de días distintos.
 -- Dos excepciones. Si se terminó un día viejo después de contar uno más nuevo CON diferencia, sigue mandando el del día nuevo (el
--- viejo que cuadra no la borra). Con un precierre abierto manda el suyo, salvo que después se contara hoy y diera otra cosa; el
+-- viejo que cuadra no la borra). Con un precierre abierto manda el suyo, salvo que después se contara hoy y diera otra cosa:
+-- entonces solo recupera el mando si ya tiene su ajuste registrado (que el de hoy quede superado no revive la diferencia). El
 -- control de la auxiliar sobre su caja sigue sin anular el conteo que otra persona hizo para el precierre (cierre por caja).
 create function app.conteo_vigente(p_org uuid, p_caja uuid, p_precierre uuid) returns uuid
 language sql stable security definer set search_path = ''
@@ -43,7 +44,9 @@ as $$
      d as (select * from x order by dia desc, n desc limit 1)
   select case
     when s.id is not null then
-      case when u.dia > s.dia and u.diferencia <> s.diferencia and app.conteo_superado(p_org, u.id) is null
+      case when u.dia > s.dia and u.diferencia <> s.diferencia
+        and not exists (select 1 from app.arqueo_ajuste j join app.arqueo_ajuste_hecho h on h.org_id = j.org_id and h.ajuste_id = j.id
+                        where j.org_id = p_org and j.conteo_id = s.id)
         and not (exists (select 1 from app.usuario_rol r where r.org_id = p_org and r.user_id = u.creado_por and r.activo and r.rol = 'AUX')
                  and not exists (select 1 from app.usuario_rol r where r.org_id = p_org and r.user_id = s.creado_por and r.activo and r.rol = 'AUX'))
         then u.id else s.id end
@@ -66,7 +69,10 @@ as $$
       then 'Ese conteo ya no sirve: cuenta de nuevo la caja.'
     else coalesce(app.conteo_superado(c.org_id, c.id),
       case when app.conteo_vigente(c.org_id, c.caja_id, p.id) <> c.id
-        then 'Un conteo posterior de esta caja es el que vale: con esta diferencia ya no se ajusta.' end)
+        -- Un día pasado solo se vuelve a contar si está en precierre.
+        then 'Un conteo posterior de esta caja es el que vale: cuenta de nuevo '
+          || case when c.precierre_id = p.id or app.conteo_dia(c) = app.hoy(c.org_id)
+               then format('ese día (%s).', to_char(app.conteo_dia(c), 'DD/MM/YYYY')) else 'la caja.' end end)
   end
   from app.arqueo_conteo c
   cross join lateral app.precierre_de_caja(c.org_id, c.caja_id) p
@@ -93,6 +99,12 @@ select pg_temp.parchar_dia('public.cierre_estado()', 'join lateral (select x.* f
 select pg_temp.parchar_dia('public.cierre_estado()', 'when case when pc.id is not null then c.precierre_id is distinct from pc.id',
   'when app.ajuste_razon(c.org_id, c.id) is not null then app.ajuste_razon(c.org_id, c.id)
           when case when pc.id is not null then c.precierre_id is distinct from pc.id');
+
+-- La excepción de la auxiliar deja ajustar aunque después a otra persona le cuadrara la caja: se avisa antes, con su nombre.
+select pg_temp.parchar_dia('public.cierre_estado()', '''ajustable'', m.razon is null, ''razon'', m.razon,', '''ajustable'', m.razon is null, ''razon'', m.razon,
+          ''despues'', (select coalesce(app.nombre_de(x.org_id, x.creado_por), (select e.email::text from auth.users e where e.id = x.creado_por))
+              from (select * from app.arqueo_conteo y where y.org_id = c.org_id and y.caja_id = c.caja_id and y.n > c.n order by y.n desc limit 1) x
+              where x.diferencia = 0 and x.creado_por <> auth.uid() and app.conteo_superado(x.org_id, x.id) is null),');
 
 -- ============================================================ lo de días anteriores va en su propia línea
 -- «Movido por cada usuario» queda con lo del día contado; lo anterior que ningún arqueo cerrado vio, aparte. El esperado no cambia.

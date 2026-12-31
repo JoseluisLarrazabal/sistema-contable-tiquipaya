@@ -8,7 +8,7 @@ export type CajaCierre = {
   destino_id: string | null; destino_nombre: string | null; importe: number | string; posterior: number | string;
 };
 export type DiferenciaCierre = {
-  conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null;
+  conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null; despues?: string | null; // quién contó después y le cuadró
   ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
 };
 export type CierreHecho = { fecha: string; hora: string; usuario: string | null; cajas?: string[];
