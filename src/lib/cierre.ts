@@ -8,7 +8,7 @@ export type CajaCierre = {
   destino_id: string | null; destino_nombre: string | null; importe: number | string; posterior: number | string;
 };
 export type DiferenciaCierre = {
-  conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null;
+  conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null; despues?: string | null; // quién contó después y le cuadró
   ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
 };
 export type CierreHecho = { fecha: string; hora: string; usuario: string | null; cajas?: string[];
@@ -27,6 +27,9 @@ export type EstadoCierre = {
   ultimo_cierre: CierreHecho | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
+
+// El arqueo abre en hoy; `dia`: uno anterior que quedó sin cerrar.
+export const rutaArqueo = (caja: string, dia?: string) => `/caja/arqueo?caja=${caja}${dia ? `&dia=${dia}` : ""}`;
 
 // `cierre`: la fecha que llevaba el pase al cerrar el día, si después se cambió. `sugerida`: el siguiente día hábil; null si ya no se puede mover.
 export const dma = (f: string) => f.split("-").reverse().join("/");

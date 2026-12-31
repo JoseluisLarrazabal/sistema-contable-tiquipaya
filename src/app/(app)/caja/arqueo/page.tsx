@@ -6,6 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { Icono } from "@/components/icono";
 import { UUID } from "@/lib/socios-entrada";
+import { fechaReal } from "@/lib/fechas";
 import { Arqueo, type Datos, type Historial } from "./arqueo";
 
 export const metadata = { title: "Arqueo de caja" };
@@ -34,6 +35,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
   const propias = ctx.rol === "AUX" || ctx.rol === "SEC"; // solo cuentan las suyas; la auxiliar además las cierra
   const sp = await searchParams;
   const pedida = Array.isArray(sp.caja) ? sp.caja[0] : sp.caja;
+  // Se abre en hoy; «dia» solo para terminar uno que quedó sin cerrar.
+  const dia = typeof sp.dia === "string" && fechaReal(sp.dia) ? sp.dia : "hoy";
   const supabase = await crearCliente();
   // Las cajas de efectivo que se le ofrecen para contar: un banco no se arquea.
   const lista = await supabase.rpc("cajas_arqueo");
@@ -43,7 +46,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
   const deEnlace = !propias && pedida && UUID.test(pedida) && !ofrecidas.some((c) => c.id === pedida) ? pedida : undefined;
   const id = deEnlace ?? (ofrecidas.find((c) => c.id === pedida) ?? ofrecidas[0])?.id;
   const [datos, historial] = id
-    ? await Promise.all([supabase.rpc("arqueo_datos", { p_caja: id }), supabase.rpc("arqueos_anteriores", { p_caja: id, p_limite: 30 })])
+    ? await Promise.all([supabase.rpc("arqueo_datos", { p_caja: id, p_dia: dia }), supabase.rpc("arqueos_anteriores", { p_caja: id, p_limite: 30 })])
     : [null, null];
   const errDatos = manejar("arqueo_datos", datos?.error ?? null) || manejar("arqueos_anteriores", historial?.error ?? null);
   const cajas = deEnlace && datos?.data ? [...ofrecidas, (datos.data as Datos).caja as CajaFila] : ofrecidas;
@@ -67,7 +70,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
               </li>
             ))}
           </ul>
-          <Arqueo key={id} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={ctx.rol !== "SEC"} ajusta={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
+          <Arqueo key={`${id}|${dia}`} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={ctx.rol !== "SEC"} ajusta={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
         </>
       )}
     </section>

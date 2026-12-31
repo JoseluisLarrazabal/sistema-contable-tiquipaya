@@ -115,6 +115,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
         <Link href="/caja/cierre" className="btn">{aux ? "Cerrar mis cajas" : "Cierre del día"}</Link>
         {!aux && <>
         <Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
+        <Link href="/caja/traspasos?modo=cajas" className="btn">Entre cajas</Link>
         <Link href="/caja/banco" className="btn">Banco</Link>
         <Link href="/caja/contingencia" className="btn">Contingencia</Link>
         <Link href="/caja/correcciones" className="btn">Correcciones</Link>

@@ -6,6 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { mensajeDeError, MENSAJE_GENERICO } from "@/lib/errores";
 import { UUID } from "@/lib/socios-entrada";
 import { MAX_CANTIDAD, SIN_CANTIDADES } from "@/lib/arqueo";
+import { fechaReal } from "@/lib/fechas";
 
 export type UsuarioMov = { usuario: string; entradas: number | string; salidas: number | string; neto: number | string; operaciones: number; anulaciones: number };
 export type Conteo = {
@@ -14,7 +15,9 @@ export type Conteo = {
   // Dólares contados en una caja en bolivianos: solo informativos, sin conversión.
   cortes_usd: { corte: number; cantidad: number }[]; contado_usd: number | string;
   responsable_nombre: string | null; supervisor_nombre: string | null; // los que se imprimen en las firmas
-  usuarios: UsuarioMov[]; del_delegado: boolean; estado: "cerrado" | "pendiente" | "recontado";
+  usuarios: UsuarioMov[]; // lo del día contado
+  anteriores?: { entradas: number | string; salidas: number | string } | null; // lo de días anteriores sin cerrar (falta si la base aún no tiene la migración)
+  del_delegado: boolean; estado: "cerrado" | "pendiente" | "recontado";
   cierre: { justificacion: string | null; cerrado_por: string | null; fecha: string; hora: string } | null;
   dia: string | null; motivo: string | null; // dia: el del precierre en que se contó; motivo: por qué se volvió a contar
   anulaciones: { recibo: string; anulacion: string; importe: number | string; motivo: string | null; usuario: string | null; fecha: string; hora: string }[];
@@ -30,14 +33,14 @@ const falla = (e: { code?: string | null; message?: string; hint?: string | null
 };
 
 // Las tres acciones se autorizan solas (el proxy no cubre las Server Actions). El esperado y la diferencia los calcula la base.
-export async function guardarConteo(clave: string, caja: string, cortes: Record<string, number>, motivo: string, cortesUsd: Record<string, number>): Promise<Respuesta> {
+export async function guardarConteo(clave: string, caja: string, cortes: Record<string, number>, motivo: string, cortesUsd: Record<string, number>, dia: string): Promise<Respuesta> {
   await exigirRol("CON", "ADM", "AUX", "SEC"); // qué caja puede contar cada quien lo decide la base
   const buenos = (o: unknown) => typeof o === "object" && o !== null && Object.entries(o).every(([k, v]) => /^\d{1,4}(\.\d{1,2})?$/.test(k) && Number.isInteger(v) && v >= 0 && v <= MAX_CANTIDAD);
-  if (!UUID.test(clave) || !UUID.test(caja) || !buenos(cortes) || !buenos(cortesUsd) || typeof motivo !== "string") return { ok: false, error: MENSAJE_GENERICO };
+  if (!UUID.test(clave) || !UUID.test(caja) || !buenos(cortes) || !buenos(cortesUsd) || typeof motivo !== "string" || !fechaReal(dia)) return { ok: false, error: MENSAJE_GENERICO };
   // Sin ninguna cantidad escrita no se contó nada; los ceros escritos valen y no se guardan.
   if (Object.keys(cortes).length + Object.keys(cortesUsd).length === 0) return { ok: false, error: SIN_CANTIDADES };
   const conBilletes = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0));
-  const { data, error } = await (await crearCliente()).rpc("registrar_conteo", { p_clave: clave, p_caja: caja, p_cortes: conBilletes(cortes), p_motivo: motivo.trim() === "" ? null : motivo, p_cortes_usd: conBilletes(cortesUsd) });
+  const { data, error } = await (await crearCliente()).rpc("registrar_conteo", { p_clave: clave, p_caja: caja, p_cortes: conBilletes(cortes), p_motivo: motivo.trim() === "" ? null : motivo, p_cortes_usd: conBilletes(cortesUsd), p_dia: dia });
   return error ? falla(error) : { ok: true, conteo: data as Conteo };
 }
 
