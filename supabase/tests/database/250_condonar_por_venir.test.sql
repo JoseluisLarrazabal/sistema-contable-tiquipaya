@@ -1,6 +1,6 @@
 -- CTO, 30-dic: condonar semanas «Por venir». Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027. Fixture de la prueba 233.
 begin;
-select plan(33);
+select plan(42);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -189,6 +189,32 @@ select pg_temp.adm();
 select matches(pg_temp.cond('f', 45, false, 'x'), '^42501: ', 'solo Contabilidad: ADM no');
 select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
 select matches(pg_temp.cond('f', 45, false, 'x'), '^P0002: vehículo no encontrado', 'otra organización no');
+
+-- ============================================================ cambiar de titular con semanas condonadas por delante
+select set_config('request.jwt.claims', null, true);
+select pg_temp.veh('t', 'hoja_ruta', '1007AAA', 52, 52);
+select pg_temp.adm();
+insert into ids select 'otro', public.guardar_persona(null, 'S-002', 'Otra Persona Ficticia', '7654321', 'natural');
+select pg_temp.con();
+select is(pg_temp.cond('t', 10) || pg_temp.cond('t', 30) || pg_temp.cond('t', 31), 'okokok', 't: una que ya llegó y dos por venir');
+create function pg_temp.transfiere(p_fecha date) returns text language sql as $$
+  select pg_temp.err(format('select public.transferir_vehiculo(%L, %L, %L, %L)', pg_temp.v('t'), pg_temp.v('otro'), p_fecha, 'venta')) $$;
+select pg_temp.adm();
+select matches(pg_temp.transfiere('2027-06-10'), '^P0001: Este vehículo tiene semanas condonadas .*\(semana 30 de 2027, 31 de 2027\)', 'no se transfiere, y dice cuáles');
+select matches(pg_temp.err(format('select public.corregir_titular(%L, %L, null, %L)', pg_temp.v('t'), pg_temp.v('otro'), 'estaba mal')),
+  '^P0001: Este vehículo tiene semanas condonadas', 'ni corrigiendo el titular');
+select is(pg_temp.err(format('select public.corregir_titular(%L, %L, %L, %L)', pg_temp.v('t'), pg_temp.v('socio'), '2020-02-01', 'fecha mal')), 'ok', 'corregir solo la fecha, sí');
+select lives_ok(format('select public.dar_baja_vehiculo(%L, %L, %L)', pg_temp.v('t'), '2027-06-09', 'prueba'), 't de baja');
+create function pg_temp.reactiva(p_persona text) returns text language sql as $$
+  select pg_temp.err(format('select public.reactivar_vehiculo(%L, %L, %L, %L, %L)', pg_temp.v('t'), '1007AAA', pg_temp.v(p_persona), '2027-06-10', 'vuelve')) $$;
+select matches(pg_temp.reactiva('otro'), '^P0001: Este vehículo tiene semanas condonadas', 'reactivar a nombre de otro, tampoco');
+select is(pg_temp.reactiva('socio'), 'ok', 'al mismo titular, sí');
+select pg_temp.con();
+select is(pg_temp.cond('t', 30, false, 'cambia de dueño') || pg_temp.cond('t', 31, false, 'cambia de dueño'), 'okok', 'Contabilidad quita las que vienen');
+select pg_temp.adm();
+select set_config('test.hoy', '2027-06-24', true);
+select is(pg_temp.transfiere('2027-06-24'), 'ok', 'con la que ya llegó condonada, se transfiere');
+select set_config('test.hoy', '2027-06-10', true);
 
 select * from finish();
 rollback;

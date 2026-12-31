@@ -70,6 +70,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
   const r = k.resumen;
   const derecho = k.semanas.filter((s) => s.estado === "derecho" || s.estado === "derecho_debe").length;
   const perdonadas = gruposCondonados(k.semanas);
+  const porLlegar = k.semanas.filter((s) => s.estado === "condonada" && s.lunes > k.hoy).length; // el mínimo las suma recién cuando llegan
   const empezada = k.semanas.some((s) => s.lunes <= k.hoy); // de una gestión que no empezó no se condona
   const anuladas = [
     ...k.nivelaciones.filter((x) => x.anulada).map((x) => ({ de: `la nivelación de ${x.cantidad} ${u}`, x })),
@@ -87,7 +88,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
           <p className="kdx-resumen">
             <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · {!!r.regularizadas && <><b>{r.regularizadas}</b> nivelada{r.regularizadas === 1 ? "" : "s"} · </>}<b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
             {!!r.cubiertas && <> · <b>{r.cubiertas}</b> que no se deben (del sistema anterior, niveladas o sobre el mínimo)</>}
-            {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}</>}
+            {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}{porLlegar > 0 && ` (${porLlegar} aún no ${porLlegar === 1 ? "llega" : "llegan"})`}</>}
             {derecho > 0 && <> · <b>{derecho}</b> con derecho al trabajo</>}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
