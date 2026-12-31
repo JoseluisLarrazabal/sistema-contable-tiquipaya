@@ -4,7 +4,10 @@ import { crearAccion } from "@/lib/accion";
 import { fecha, uuid } from "@/lib/configuracion-entrada";
 import { uuidOpcional } from "@/lib/socios-entrada";
 import { formatearFecha } from "@/lib/buscar";
+import { montoMoneda } from "@/lib/arqueo";
+import { aCentavos } from "@/lib/dinero";
 import { fechaReal } from "@/lib/fechas";
+import { s, validarEgreso } from "@/lib/egresos-entrada";
 import { asientoAnio, asientoNumero, categoria, costo, datosCalculo, depInicial, estado, fechaCompra, Invalida, marcado, texto, vidaUtil } from "@/lib/activos-entrada";
 
 // Alta y corrección, mejoras, reclasificación, deterioro y la baja de activos fijos. Solo Contabilidad y Administración escriben; el resto consulta.
@@ -39,6 +42,30 @@ export const guardarActivo = accion(async (f, rpc) => {
     throw campo ? new Invalida((e as Invalida).message, campo) : e; // bajo su campo
   }
   return id ? { ok: "Activo guardado." } : { ok: "Activo registrado.", ir: "/contabilidad/activos" };
+});
+
+// Alta que paga: en una sola transacción quedan el activo, el egreso con su comprobante y el asiento. La «clave» evita comprar dos veces al reintentar.
+export const comprarActivo = accion(async (f, rpc) => {
+  const fechaDeCompra = fechaCompra(f, "fecha_compra");
+  const nombre = texto(f, "nombre", "Nombre", 100, true), cat = categoria(f, "categoria");
+  // Las mismas reglas de un egreso para el dinero; el concepto lo pone la base.
+  const pago = validarEgreso({ caja: s(f.get("caja")), concepto: "compra", importe: s(f.get("costo")), fondo: "", persona: s(f.get("persona")),
+    beneficiario: s(f.get("beneficiario")), glosa: s(f.get("glosa")), respaldo: s(f.get("respaldo")) });
+  if (!pago.ok) throw new Invalida(pago.error, pago.campo === "importe" ? "costo" : pago.campo);
+  const { caja, importe, glosa, respaldo, persona_id, beneficiario } = pago.datos;
+  // El residual va en Bs y el importe puede estar en dólares: que no pase del costo lo comprueba la base.
+  const calculo = datosCalculo(f, fechaDeCompra, Infinity);
+  const r = (await rpc("comprar_activo", { p_clave: crudo(f, "clave"), p_aceptar_duplicado: f.get("confirmar") === "si", p_datos: {
+    categoria: cat, nombre, fecha_compra: fechaDeCompra, costo: importe, caja, glosa, respaldo, persona_id, beneficiario,
+    ubicacion: texto(f, "ubicacion", "Ubicación", 100, false), responsable: texto(f, "responsable", "Responsable", 100, false),
+    en_uso_desde: calculo.en_uso_desde, valor_residual: calculo.valor_residual, vida_util_anios: calculo.vida_util_anios,
+  } })) as { id: string; comprobante: string; previo?: { comprobante: string; total: number; moneda: string; creado_por_email: string | null } };
+  if (r.previo) {
+    const { comprobante, total, moneda, creado_por_email: quien } = r.previo;
+    return { ok: "", si: "Sí, es otra compra: registrar",
+      confirmar: `Hoy ya se registró la compra de un activo a este proveedor: ${comprobante} por ${montoMoneda(aCentavos(total), moneda)}${quien ? `, registrada por ${quien}` : ""}. ¿Es otra compra?` };
+  }
+  return { ok: `Compra registrada: ${r.comprobante}.`, ir: `/contabilidad/activos/${r.id}` };
 });
 
 // No se borra: se da de baja con motivo, y si está en los libros sale su asiento. El motivo queda en la bitácora.

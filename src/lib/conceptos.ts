@@ -46,6 +46,8 @@ export const USOS: Record<string, Uso> = {
   deuda_salida: { etiqueta: "Deudas: dinero que sale (pagos y préstamos entregados)", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
   banco_comision: { etiqueta: "Banco: comisión que cobra", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
   banco_interes: { etiqueta: "Banco: interés que abona", aplica: (c) => c.naturaleza === "ingreso_libre" && c.importe_libre, requisito: "un ingreso con importe libre" },
+  // Lo pone el sistema y no se reparte desde Configuración: la cuenta la da la categoría del activo.
+  activo_compra: { etiqueta: "Compra de activo fijo", serie: "EG", aplica: () => false, requisito: "el concepto que crea el sistema" },
 };
 
 // Qué requisito del Canastón paga (o registra) un concepto. La cuota y el Pro-Canastón se cobran por gestión; la multa cuenta mientras se deba.
@@ -134,7 +136,7 @@ export const sumaCentavos = (f: Reparto[]) => f.reduce((t, x) => t + centavos(x.
 // Lo que le falta a un concepto activo para poder cobrarse (en palabras de contabilidad).
 export function faltas(c: Concepto, regla: Regla | undefined): string[] {
   const f: string[] = [];
-  if (!regla) f.push("la cuenta contable");
+  if (!regla && c.uso !== "activo_compra") f.push("la cuenta contable");
   if (!c.importe_libre && c.precio_vigente === null) f.push("el precio");
   const rep = regla && repartoDe(regla);
   if (rep && c.precio_vigente !== null && sumaCentavos(rep) !== centavos(c.precio_vigente)) f.push("un reparto que sume el precio");

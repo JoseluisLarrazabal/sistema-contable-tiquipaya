@@ -10,7 +10,7 @@ export type ClaveLibro = "diario" | "mayor" | "subcuentas" | "sumas";
 export const LIBROS: Record<ClaveLibro, { titulo: string; corto: string; detalle: string; maxDias: number }> = {
   diario: { titulo: "Libro Diario", corto: "Diario", detalle: "Asientos por fecha", maxDias: 366 },
   mayor: { titulo: "Libro Mayor", corto: "Mayor", detalle: "Una cuenta", maxDias: 366 },
-  subcuentas: { titulo: "Saldos por subcuenta contable", corto: "Subcuentas", detalle: "Cada socio y vehículo", maxDias: 366 },
+  subcuentas: { titulo: "Saldos por subcuenta contable", corto: "Subcuentas", detalle: "Socios, vehículos y activos", maxDias: 366 },
   sumas: { titulo: "Balance de Sumas y Saldos", corto: "Sumas y Saldos", detalle: "Todas las cuentas", maxDias: 366 },
 };
 // El Diario va por páginas de asientos enteros: con 60 mil asientos en el año cada página tarda 0,2 s en la base.
@@ -50,7 +50,7 @@ export type MovimientoMayor = { fecha: string; numero: number; asiento_id: strin
   fondo?: string | null; fondo_nombre?: string | null; persona?: string | null; subcuenta?: string | null; importe_me?: number | null; tc?: number | null; debe: number; haber: number; saldo: number };
 // excede: la base no armó las filas (pasan del tope) y dice cuántas eran en filas; los totales, saldos y avisos vienen igual.
 // personas y vehiculos: los que la cuenta tiene, para acotar el Mayor a uno.
-export type Mayor = { desde: string; hasta: string; cuenta: { id: string; codigo: string; nombre: string; naturaleza: "deudora" | "acreedora"; moneda: "BOB" | "USD"; plan: string };
+export type Mayor = { desde: string; hasta: string; cuenta: { id: string; codigo: string; nombre: string; naturaleza: "deudora" | "acreedora"; moneda: "BOB" | "USD"; plan: string; de_activos?: boolean }; // de_activos: sus subcuentas son activos, no personas
   fondo?: Referencia; subcuenta?: string; sin_placa?: boolean; sin_vehiculo?: boolean; persona?: { id: string; nombre: string }; vehiculo?: { id: string; placa: string }; personas?: { id: string; nombre: string; subcuenta?: string }[]; vehiculos?: { id: string; placa: string }[];
   excede?: boolean; filas?: number; saldo_anterior: number; movimientos: MovimientoMayor[]; total: { movimientos: number; debe: number; haber: number }; saldo_final: number; pendientes: Pendientes };
 
@@ -258,7 +258,7 @@ export function lineasFiltro(libro: ClaveLibro, d: Diario | Mayor | Subcuentas |
   }
   if (libro === "mayor") {
     const x = d as Mayor;
-    return alcance([...(x.subcuenta ? [`Subcuenta contable: ${x.subcuenta}`] : []), ...(x.persona ? [`Persona: ${x.persona.nombre}. Solo cuentan sus movimientos.`] : []), ...(x.vehiculo ? [`Vehículo: placa ${x.vehiculo.placa}. Solo cuentan sus movimientos.`] : []),
+    return alcance([...(x.subcuenta ? [`Subcuenta contable: ${x.subcuenta}`] : []), ...(x.persona ? [`${x.cuenta.de_activos ? "Activo" : "Persona"}: ${x.persona.nombre}. Solo cuentan sus movimientos.`] : []), ...(x.vehiculo ? [`Vehículo: placa ${x.vehiculo.placa}. Solo cuentan sus movimientos.`] : []),
       ...(x.sin_placa ? ["Sin vehículo. Solo cuentan los movimientos que no son de ninguno."] : []), ...delFondo(x.fondo)]);
   }
   if (libro === "subcuentas") return alcance(delFondo((d as Subcuentas).fondo));

@@ -170,7 +170,7 @@ select matches(pg_temp.err(format('select public.registrar_deterioro(%L, %L)', p
 select pg_temp.como('c');
 
 select is(pg_temp.mejora('m', 'e_m', 840), 'ok', 'mejora de 840 en julio');
-select results_eq($$select count(*), pg_temp.saldo('1230801') from app.asiento$$, $$select asientos, equipos from antes$$, 'sin asiento nuevo: el costo ya estaba en el libro');
+select results_eq($$select count(*), pg_temp.saldo('1230801') from app.asiento$$, $$select asientos + 1, equipos from antes$$, 'el costo ya estaba en el libro: solo se pasa a la subcuenta del activo, sin mover el saldo');
 select is(pg_temp.calculo('m', '2027-07-31'), 120.00, 'la cuota cambia hacia adelante: 5.040 en 42 meses');
 select is((select acumulada from public.activos_fijos() where id = pg_temp.v('m')), 600.00, 'lo depreciado no se toca');
 select matches(pg_temp.mejora('m', 'e_m', 840), '^P0001: Del asiento \d+/2027 quedan Bs 0,00', 'el mismo egreso no se suma dos veces');
@@ -236,7 +236,7 @@ rollback to disponible;
 select matches(pg_temp.reclas('o', '2027-10-15', 'ED', '2027-10-01'), '^P0001: la fecha en que quedó disponible no puede ser anterior', 'nunca antes de la reclasificación');
 select is(pg_temp.reclas('o', '2027-10-15', 'ED'), 'ok', 'obra en curso a edificación');
 select results_eq($$select * from pg_temp.lineas((select asiento_id from app.activo_movimiento where id = pg_temp.mov('o', 'reclasificacion')))$$,
-  $$values ('1230201', 36000.00, 0.00, null::text), ('1230303', 0.00, 36000.00, null)$$, 'el costo con sus pagos pasa de obra a edificación');
+  $$values ('1230201', 36000.00, 0.00, null::text), ('1230303', 0.00, 6000.00, null), ('1230303', 0.00, 30000.00, null)$$, 'el costo con sus pagos pasa de obra a edificación');
 select is(pg_temp.calculo('o', '2027-10-31'), 300.00, 'se deprecia desde el mes en que se reclasifica: 36.000 en 120 meses');
 savepoint vuelta;
 select is(pg_temp.ficha('o', jsonb_build_object('categoria', 'ED', 'nombre', 'Activo o', 'fecha_compra', '2027-03-01', 'costo', 30000, 'en_uso_desde', '2027-10-15', 'valor_residual', 1000, 'vida_util_anios', 20) || pg_temp.num('c_o')), 'ok', 'ya como edificación, con residual y vida propios');

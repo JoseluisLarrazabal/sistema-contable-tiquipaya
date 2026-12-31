@@ -68,7 +68,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
             </div>
             {c ? (
               <div className="field"><span className="etq-campo">Fondo habitual</span><input type="hidden" name="fondo" value={c.fondo ?? ""} />
-                <p className="cfg-codigo"><b>{c.fondo ?? "Ninguno"}</b></p><span className="hint">Se cambia en <Link href="/configuracion/fondos/distribucion">Distribución por fondo</Link>.</span></div>
+                <p className="cfg-codigo"><b>{c.fondo ?? "Ninguno"}</b></p><span className="hint">{c.uso === "activo_compra" ? "La compra de activos no lleva fondo." : <>Se cambia en <Link href="/configuracion/fondos/distribucion">Distribución por fondo</Link>.</>}</span></div>
             ) : (
               <div className="field">
                 <label htmlFor="fondo">Fondo habitual (opcional)</label>
@@ -117,6 +117,8 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
   const simple = NATURALEZAS[c.naturaleza]?.simple;
   const lineasRegla = regla?.lineas.length ?? 0;
   const usosPosibles = Object.entries(USOS).filter(([, u]) => u.aplica(c));
+  // El de la compra de activos no tiene cuenta propia ni cambia de uso.
+  if (c.uso === "activo_compra") return <p className="hint">Lo usa «Nuevo activo», en Contabilidad, Activos fijos: la cuenta de cada compra es la de la categoría del activo. No se cobra ni se paga desde otra pantalla.</p>;
   return (
     <>
       {!c.importe_libre && (
@@ -178,7 +180,7 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
       <div className="caja">
         <h2 className="sec">Uso</h2>
         <p className="hint">Algunos conceptos tienen un papel especial en la ventanilla. Solo un concepto puede tener cada uso.</p>
-        {!edita ? <p>{c.uso ? `Hoy es el concepto de «${USOS[c.uso]?.etiqueta ?? c.uso}».` : "Sin uso especial."}</p> : usosPosibles.length === 0 && !c.uso ? <p className="hint">Este concepto no tiene usos disponibles: {Object.values(USOS).map((u) => `«${u.etiqueta}» pide ${u.requisito}`).join("; ")}.</p> : (
+        {!edita ? <p>{c.uso ? `Hoy es el concepto de «${USOS[c.uso]?.etiqueta ?? c.uso}».` : "Sin uso especial."}</p> : usosPosibles.length === 0 && !c.uso ? <p className="hint">Este concepto no tiene usos disponibles: {Object.entries(USOS).filter(([k]) => k !== "activo_compra").map(([, u]) => `«${u.etiqueta}» pide ${u.requisito}`).join("; ")}.</p> : (
           <FormAccion accion={guardarUso} boton="Guardar uso">
             <input type="hidden" name="concepto" value={c.codigo} />
             <input type="hidden" name="actual" value={c.uso ?? ""} />

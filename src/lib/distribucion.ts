@@ -4,9 +4,9 @@ import { formatearBs } from "./dinero.ts";
 // CFG-02: a qué fondo va cada concepto. La base manda (guardar_distribucion); esto arma la tabla y avisa antes de enviar.
 export type CambioFondo = { concepto: string; vigente_desde: string; fondo: string | null };
 
-// Fuera de la lista: ahorros, traspasos, saldos iniciales y cobros o pagos de deudas, que no van a un fondo. Si alguno ya tiene uno, se lista para quitárselo.
+// Fuera de la lista: ahorros, traspasos, saldos iniciales, cobros o pagos de deudas y la compra de activos, que no van a un fondo. Si alguno ya tiene uno, se lista para quitárselo.
 export const llevaFondo = (c: Pick<Concepto, "naturaleza" | "fondo" | "serie" | "uso">) =>
-  c.fondo !== null || !(["ahorro", "traspaso", "cobro_cxc"].includes(c.naturaleza) || ["AP", "AJ"].includes(c.serie) || !!c.uso?.startsWith("deuda_"));
+  c.fondo !== null || !(["ahorro", "traspaso", "cobro_cxc"].includes(c.naturaleza) || ["AP", "AJ"].includes(c.serie) || !!c.uso?.startsWith("deuda_") || c.uso === "activo_compra");
 
 // Lo que pasa con el fondo en una fecha, hoy o después. `cambios` y `reglas` son los de este concepto.
 export function destinoEn(c: Pick<Concepto, "naturaleza" | "importe_libre" | "fondo">, reglas: Regla[], cambios: CambioFondo[], hoy: string, fecha: string): string {

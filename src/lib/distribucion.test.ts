@@ -33,6 +33,7 @@ test("lo que no va a un fondo no se lista, salvo que ya tenga uno que quitar", (
   const l = (x: Partial<Concepto>) => llevaFondo(concepto({ serie: "IN", uso: null, ...x }));
   assert.deepEqual([l({ naturaleza: "ahorro" }), l({ naturaleza: "ahorro", fondo: "ADM" }), l({ naturaleza: "traspaso" }), l({ serie: "AP" }), l({ naturaleza: "egreso", uso: "deuda_salida" })], [false, true, false, false, false]);
   assert.deepEqual([l({}), l({ naturaleza: "egreso" }), l({ naturaleza: "egreso", uso: "banco_comision" })], [true, true, true]);
+  assert.equal(l({ naturaleza: "egreso", serie: "EG", uso: "activo_compra" }), false); // su asiento no lleva fondo
 });
 
 test("el modo de una regla: reparte, lleva fondo o ninguno", () => {

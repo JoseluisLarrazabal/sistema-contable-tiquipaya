@@ -5,12 +5,13 @@
 ## Cómo se usa
 
 1. **Una vez, en «Configuración», «Categorías y vida útil de los activos»:** cada categoría lleva su vida útil, la cuenta del activo, la del gasto, la de la depreciación acumulada y el fondo que paga el gasto. Una categoría por cuenta: si dos edificios van a cuentas distintas, son dos categorías. Las del plan modelo ya vienen creadas con sus cuentas (11 que se deprecian, 3 terrenos y obras en curso), sin vida útil ni fondo: mientras falten dicen «Falta completar» y su depreciación no se registra. Abajo se eligen las cuentas de ganancia y pérdida por la venta o la baja, y las dos del deterioro (gasto y deterioro acumulado; en el plan modelo, `6410105` y `1240201`). No vienen elegidas.
-2. **Activos comprados antes de usar el sistema:** en la ficha se escribe lo ya depreciado y hasta qué mes. El cálculo sigue desde el siguiente. El costo y lo depreciado también tienen que estar en los saldos de apertura.
+   **Nuevo activo registra la compra** (31-dic): concepto «Compra de activo fijo», caja o banco (de ahí la moneda), proveedor, respaldo y glosa. Al guardar quedan a la vez el activo, el egreso con su comprobante y el asiento (Debe la subcuenta del activo, Haber la caja o el banco). No se pide el número de asiento. La ficha muestra el comprobante, se reimprime y la compra se anula desde ahí, desde «Egresos» o desde «Cajas».
+2. **Activos que ya están en los libros** (comprados antes o a crédito): en el alta se marca la casilla; no sale dinero ni se hace asiento, y ahí se escribe lo ya depreciado y hasta qué mes. El cálculo sigue desde el siguiente. El costo y lo depreciado también tienen que estar en los saldos de apertura.
    En la ficha van además, los tres opcionales: **disponible para usarse desde** (vacío = la fecha de compra; puede ser futura, para lo comprado que todavía no se usa), **valor residual** (vacío = 0) y **vida útil propia** (vacía = la de su categoría). La tasa anual se muestra calculada y el método es línea recta.
 3. **Depreciación:** «Contabilidad», «Activos fijos», «Depreciación». Se elige el fin de mes, el sistema muestra el cálculo activo por activo y Contabilidad lo registra. Se puede registrar mes a mes o el año entero de una vez: el total es el mismo.
 4. **Venta:** se cobra en «Otros ingresos» con un concepto que vaya a la cuenta de ganancia. Después, en la ficha del activo, «Venta o baja», se elige ese recibo. **Baja sin venta:** lo mismo, sin recibo.
 5. **Mejora, reclasificación y deterioro:** en la ficha del activo, cada una con fecha, motivo, historial y anulación.
-   - **Mejora:** se anota el número del asiento que pagó la obra (el egreso o la compra) y el importe que suma al costo. No hace asiento nuevo y toma la fecha de ese asiento. Se puede escribir una vida útil más larga.
+   - **Mejora:** se anota el número del asiento que pagó la obra (el egreso o la compra) y el importe que suma al costo. Toma la fecha de ese asiento y otro del mismo día pasa el importe a la subcuenta del activo, sin cambiar el saldo de la cuenta. Se puede escribir una vida útil más larga.
    - **Reclasificación:** se elige la categoría nueva. El caso común es la obra en curso que pasa a edificación; empieza a depreciarse ese mes, o desde la fecha de disponibilidad que se escriba.
    - **Deterioro:** importe en que el bien vale menos. Se revierte solo anulando el registro.
 6. **Reporte:** costo (con las mejoras aparte), depreciación del año, acumulada, deterioro, valor neto, residual y vida útil que aplica a la fecha que se pida, los movimientos del año y la comparación contra los libros por cuenta. Se imprime o baja en Excel.
@@ -54,6 +55,39 @@
 
 - El método y el fondo los confirma la contadora. Las vidas útiles iniciales son las del D.S. 24051 (CTO, 28-dic) y ella puede cambiarlas. En el plan modelo `4310102` y `6410106` (ganancia y pérdida) y las cuentas de activos quedan encendidas desde la migración `20270207300000`; la `20270210350000` las eligió para la venta y la baja, y `6410105` y `1240201` para el deterioro, solo donde nadie había elegido.
 - El dinero de la venta entra por un recibo normal para que la caja y el arqueo no cambien.
+
+## Compra, subcuentas y vida útil (31-dic, puntos 1 y 5)
+
+Migraciones `20270307100000_activos_subcuentas` y `20270307200000_activos_compra`; pruebas 253 (compra), 254 (anulación) y 255 (subcuentas); casos (e) y (f) de `concurrencia_activos.sh`.
+
+**Subcuentas**
+
+- Es el mismo mecanismo de socios y vehículos con un tercer titular: `asiento_linea.activo_id`. Una línea no lleva a la vez activo y persona u obligación.
+- El número de la subcuenta es el del código del activo (`AF-0002` es `…-0002`), igual en la cuenta del activo, en la acumulada y en el deterioro acumulado, y se conserva al reclasificar. El gasto de depreciación es compartido.
+- Una cuenta «tiene subcuentas de activos» cuando ya tiene alguna línea con activo. Los asientos manuales no exigen ni pueden indicar activo.
+- Lo anterior (y lo registrado como «ya está en los libros») queda sin subcuenta: la historia no se reescribe. Una baja o reclasificación saca de la subcuenta lo que ella tiene y el resto de la cuenta sin subcuenta.
+- El asiento de depreciación lleva el gasto agrupado y una línea por activo en la acumulada. Con más de unos 1.000 activos la comprobación del asiento se vuelve lenta (`shortcut` en la migración).
+
+**Compra**
+
+- El concepto `COMPRA-ACTIVO` (uso `activo_compra`) lo crea la migración en las organizaciones con categorías, y la función lo crea si falta. No lleva regla contable: la cuenta es la de la categoría. «Egresos» lo rechaza.
+- Reglas de caja, periodo, cierre, saldo y banco: las de un egreso. **El dinero sale con la fecha de hoy** (egreso y asiento); la fecha de compra es solo la del activo (factura o recibo), puede ser anterior y nunca futura. En dólares, la tasa de hoy y el costo queda en Bs.
+- Entre la fecha de compra y el día del pago, el activo ya sale en el reporte y ya se deprecia desde su mes, pero su costo no está en los libros: la comparación lo cuenta desde el pago. Ninguna reclasificación, deterioro o baja puede llevar una fecha anterior al pago; una mejora sí (instalación pagada antes), y cuenta en los libros desde la suya. Si la compra se anula, a una fecha anterior al pago el activo no sale en el reporte.
+- Una compra con fecha de una gestión anterior a la de hoy se rechaza: se registra como deuda por pagar y el activo con «Ya está en los libros».
+- Reintentar el mismo envío no compra dos veces. Además, si hoy ya hay una compra viva en la misma moneda y al mismo proveedor, pide confirmar antes de guardar (como en «Egresos»).
+- El importe tiene el tope de los egresos (Bs o $us 999.999,99), por el monto en letras del comprobante. Una compra mayor se registra con la casilla y su pago aparte, o hay que subir el tope.
+- Categoría, costo y lo ya depreciado de un activo comprado no se editan. La fecha de compra sí, mientras no tenga depreciación ni movimientos, y entre el inicio de la gestión del pago y el día del pago.
+- Con una compra vigente, la categoría no cambia su cuenta del activo (la acumulada queda fija cuando hay depreciación).
+- El asiento de una compra registrada no se puede anotar como la compra de otro activo. El concepto de la compra no lleva fondo ni sale en «Distribución por fondo».
+- En «Ya está en los libros» se puede anotar, opcional, el número del asiento de la compra (lo comprado a crédito): así una mejora no lo cuenta otra vez.
+- **Anular la compra** usa la anulación de egresos. Se rechaza si el activo tiene depreciación, mejora, reclasificación, deterioro o baja vigentes. Si pasa, el activo queda dado de baja («Compra anulada») con la fecha de la anulación, para que el reporte a fechas anteriores siga cuadrando; no se revive.
+- La web publicada sigue funcionando entre la migración y el despliegue: `guardar_activo` no cambia de firma y `activos_fijos()` solo agrega columnas.
+
+**Vida útil y grupos**
+
+- La lista de categorías sale en grupos según la cuenta del activo. En `1230301`, `1230302`, `1230804` y `1230806` el alta pregunta «¿Qué bien es?» y propone los años; lo demás se escribe a mano. No se cambió ningún fondo ni ninguna vida útil de categoría.
+
+**Fuera de alcance:** la mejora se sigue pagando aparte y enlazando por el número de su asiento.
 
 ## Falta o no está verificado
 

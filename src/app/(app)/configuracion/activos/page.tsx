@@ -1,5 +1,5 @@
 import { FormAccion } from "@/components/form-accion";
-import { faltaCategoria, VIDAS_REFERENCIA } from "@/lib/activos";
+import { enGrupos, faltaCategoria, VIDAS_REFERENCIA } from "@/lib/activos";
 import { escribe } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import { exigirLectura, leerConfiguracion, type Categoria } from "../../contabilidad/activos/datos";
@@ -46,21 +46,24 @@ async function Categorias({ edita }: { edita: boolean }) {
             <th scope="col">Estado</th>
           </tr>
         </thead>
-        <tbody>
-          {filas.length === 0 && <tr><td colSpan={8} className="vacio">Todavía no hay categorías.{edita && " Crea la primera con el formulario de abajo."}</td></tr>}
-          {filas.map((c) => ({ ...c, falta: faltaCategoria(c) })).map((c) => (
-            <tr key={c.codigo}>
-              <td>{c.codigo}</td>
-              <td>{c.nombre}</td>
-              <td>{c.deprecia ? "Sí" : "No"}</td>
-              <td className="num">{c.vida_util_anios ?? "—"}</td>
-              <td>{[c.cuenta_activo, c.cuenta_gasto, c.cuenta_acumulada].filter(Boolean).join(", ") || "Sin elegir"}</td>
-              <td>{c.fondo ?? "—"}</td>
-              <td className="num">{c.en_uso}</td>
-              <td>{c.falta.length > 0 ? <><b>Falta completar:</b> {c.falta.join(", ")}</> : "Completa"}</td>
-            </tr>
-          ))}
-        </tbody>
+        {filas.length === 0 && <tbody><tr><td colSpan={8} className="vacio">Todavía no hay categorías.{edita && " Crea la primera con el formulario de abajo."}</td></tr></tbody>}
+        {enGrupos(filas).map((g) => (
+          <tbody key={g.grupo}>
+            <tr><th scope="rowgroup" colSpan={8}>{g.grupo}</th></tr>
+            {g.categorias.map((c) => ({ ...c, falta: faltaCategoria(c) })).map((c) => (
+              <tr key={c.codigo}>
+                <td>{c.codigo}</td>
+                <td>{c.nombre}</td>
+                <td>{c.deprecia ? "Sí" : "No"}</td>
+                <td className="num">{c.vida_util_anios ?? "—"}</td>
+                <td>{[c.cuenta_activo, c.cuenta_gasto, c.cuenta_acumulada].filter(Boolean).join(", ") || "Sin elegir"}</td>
+                <td>{c.fondo ?? "—"}</td>
+                <td className="num">{c.en_uso}</td>
+                <td>{c.falta.length > 0 ? <><b>Falta completar:</b> {c.falta.join(", ")}</> : "Completa"}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </Tabla>
       <details className="acc">
         <summary>Vidas útiles del D.S. 24051</summary>

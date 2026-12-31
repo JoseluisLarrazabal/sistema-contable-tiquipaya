@@ -12,6 +12,7 @@ export type Activo = {
   asiento_id: string | null; dep_inicial: number; dep_inicial_hasta: string | null; acumulada: number; depreciado_hasta: string | null; con_depreciacion: boolean;
   baja_fecha: string | null; baja_asiento_id: string | null; baja_asiento_numero: number | null; baja_recibo: string | null; baja_importe: number | null;
   en_uso_desde: string; valor_residual: number; vida_propia: number | null; mejoras: number; deterioro: number; con_movimientos: boolean;
+  compra_operacion_id: string | null; compra_comprobante: string | null; compra_anulada: boolean; // la compra registrada en «Nuevo activo»
 };
 
 export type Categoria = { codigo: string; nombre: string; deprecia: boolean; vida_util_anios: number | null; cuenta_activo: string | null; cuenta_gasto: string | null; cuenta_acumulada: string | null; fondo: string | null; en_uso: number };
