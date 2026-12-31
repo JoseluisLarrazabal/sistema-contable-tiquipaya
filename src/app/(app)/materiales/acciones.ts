@@ -36,8 +36,8 @@ function leerMinimo(f: FormData) {
   return t ? Number(t) : null;
 }
 const minimo = crearAccion("materiales", "/materiales", "CON", "ADM")(async (f, rpc) => {
-  await rpc("guardar_minimo", { p_articulo: String(f.get("articulo") ?? ""), p_minimo: leerMinimo(f), p_unidad: String(f.get("unidad") ?? "") });
-  return { ok: "Unidad y stock mínimo guardados." };
+  await rpc("guardar_minimo", { p_articulo: String(f.get("articulo") ?? ""), p_minimo: leerMinimo(f), p_unidad: String(f.get("unidad") ?? ""), p_tipo: String(f.get("tipo") ?? "") });
+  return { ok: "Unidad, tipo y stock mínimo guardados." };
 });
 export async function guardarMinimo(f: FormData) {
   return minimo(f);
@@ -72,7 +72,7 @@ const alta = crearAccion("materiales", "/materiales", "CON")(async (f, rpc) => {
     p_datos: {
       codigo, nombre: v("nombre"), precio: precio / 100, ...(v("fondo") ? { fondo: v("fondo") } : {}),
       cuenta_inventario: v("cuenta_inventario"), cuenta_venta: v("cuenta_venta"), cuenta_costo: v("cuenta_costo"),
-      unidad: v("unidad"), ...(min === null ? {} : { minimo: min }),
+      unidad: v("unidad"), ...(min === null ? {} : { minimo: min }), ...(v("tipo") ? { tipo: v("tipo") } : {}),
     },
   });
   return { ok: "Artículo creado.", ir: "/materiales" };

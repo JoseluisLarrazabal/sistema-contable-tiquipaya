@@ -15,6 +15,7 @@ import { PieEnvio, useEnvio } from "../cuentas/use-envio";
 import { useImprimir } from "../cuentas/use-imprimir";
 import { consultarVenta, registrarVenta, releerVenta } from "./acciones";
 import type { Lectura } from "./datos";
+import { tiposUsados } from "../materiales/datos";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 import { CajaOBanco, useCajas } from "../caja/entra-a";
@@ -26,6 +27,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const [comprador, setComprador] = useState("");
   const [anular, setAnular] = useState<string | null>(null);
   const [filtro, setFiltro] = useState("");
+  const [tipo, setTipo] = useState("");
   const buscador = useRef<ControlBusqueda>(null);
   const imp = useImprimir();
   const cajas = useCajas(datos?.cajas);
@@ -73,8 +75,10 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
     return n === null ? [] : [{ ...a, n }];
   });
   // Un artículo en el que ya se escribió no se oculta: se sigue viendo lo que se va a cobrar.
-  const visibles = articulos.filter((a) => a.codigo in cantidades || coincide(a.nombre, filtro));
-  const coinciden = articulos.filter((a) => coincide(a.nombre, filtro)).length;
+  const tipos = tiposUsados(articulos);
+  const pasaFiltro = (a: (typeof articulos)[number]) => coincide(a.nombre, filtro) && (!tipo || a.tipo === tipo);
+  const visibles = articulos.filter((a) => a.codigo in cantidades || pasaFiltro(a));
+  const coinciden = articulos.filter(pasaFiltro).length;
   const total = lineas.reduce((s, l) => s + l.n * l.precio, 0);
   const falta = lineas.find((l) => l.n > l.cantidad);
 
@@ -93,6 +97,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
     envio.nuevo();
     setComprador("");
     setFiltro("");
+    setTipo("");
     imp.limpiar();
     buscador.current?.limpiar();
     setTimeout(() => document.querySelector<HTMLInputElement>(".ven-tbl input:not(:disabled)")?.focus(), 0);
@@ -112,7 +117,16 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
               {/* Enter aquí no cobra: el campo está dentro del formulario de la venta. */}
               <input id={id("filtro")} type="search" className="input" autoComplete="off" spellCheck={false} aria-describedby={id("filtro-n")} value={filtro}
                 onChange={(e) => setFiltro(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-              <span id={id("filtro-n")} className="hint" role="status">{filtro.trim() ? `${coinciden === 1 ? "Coincide 1" : `Coinciden ${coinciden}`} de ${articulos.length}. Lo que ya elegiste no se oculta.` : ""}</span>
+              <span id={id("filtro-n")} className="hint" role="status">{filtro.trim() || tipo ? `${coinciden === 1 ? "Coincide 1" : `Coinciden ${coinciden}`} de ${articulos.length}. Lo que ya elegiste no se oculta.` : ""}</span>
+            </div>
+          )}
+          {tipos.length > 0 && (
+            <div className="field">
+              <label htmlFor={id("tipo")}>Tipo de material</label>
+              <select id={id("tipo")} className="input" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                <option value="">Todos</option>
+                {tipos.map((t) => <option key={t}>{t}</option>)}
+              </select>
             </div>
           )}
           <div className="recent" role="region" aria-label="Artículos en venta" tabIndex={0}>
@@ -120,7 +134,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
               <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Stock</th><th scope="col" className="num">Cantidad</th></tr></thead>
               <tbody>
                 {datos && articulos.length === 0 && <tr><td colSpan={4} className="vacio">Todavía no hay artículos con precio. Los crea Contabilidad en Materiales.</td></tr>}
-                {articulos.length > 0 && coinciden === 0 && <tr><td colSpan={4} className="vacio">Ningún artículo coincide con «{filtro.trim()}».</td></tr>}
+                {articulos.length > 0 && coinciden === 0 && <tr><td colSpan={4} className="vacio">{filtro.trim() ? `Ningún artículo coincide con «${filtro.trim()}».` : `No hay artículos del tipo «${tipo}».`}</td></tr>}
                 {visibles.map((a) => {
                   // Tras cobrar, las existencias ya bajaron: lo escrito no se vuelve a comparar.
                   const pasa = fase !== "hecho" && (cantidadEntera(cantidades[a.codigo] ?? "") ?? 0) > a.cantidad;

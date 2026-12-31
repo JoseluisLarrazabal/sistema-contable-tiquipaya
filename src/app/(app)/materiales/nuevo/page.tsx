@@ -6,6 +6,9 @@ import { cuentasImputables, noEsDinero, fondos } from "../../configuracion/datos
 import { hoyIso } from "@/lib/fechas";
 import { crearArticulo } from "../acciones";
 import { CampoUnidad } from "../unidad";
+import { CampoTipo } from "../tipo";
+import { exigirLectura, tiposParaElegir, type Material } from "../datos";
+import { crearCliente } from "@/lib/supabase/server";
 
 export const metadata = { title: "Nuevo artículo" };
 
@@ -15,7 +18,8 @@ export default function Page() {
 
 async function Formulario() {
   const hoy = hoyIso();
-  const [cuentas, lista] = await Promise.all([cuentasImputables(), fondos()]);
+  const [cuentas, lista, m] = await Promise.all([cuentasImputables(), fondos(), crearCliente().then((s) => s.rpc("materiales"))]);
+  exigirLectura(m.error);
   const de = (clase: string) => cuentas.filter((c) => c.clase === clase && noEsDinero(c) && c.moneda === "BOB" && !c.requiere_auxiliar);
   return (
     <FormAccion accion={crearArticulo} boton="Crear artículo">
@@ -23,6 +27,7 @@ async function Formulario() {
       <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} ayuda="Como saldrá en el recibo." />
       <Campo id="precio" name="precio" etiqueta="Precio de venta (Bs)" required inputMode="decimal" ayuda="Lo que paga el socio. Rige desde hoy." />
       <CampoUnidad />
+      <CampoTipo tipos={tiposParaElegir(m.data as Material[])} />
       <Campo id="minimo" name="minimo" etiqueta="Stock mínimo (opcional)" inputMode="numeric" maxLength={6} ayuda="Avisa cuando queden menos." />
       <div className="field">
         <label htmlFor="fondo">Fondo</label>
