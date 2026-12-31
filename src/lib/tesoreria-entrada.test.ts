@@ -159,7 +159,7 @@ test("traspaso: entre caja y banco, o entre cajas; banco a banco no se ofrece", 
   assert.deepEqual(codigos(destinos(cajas, "banco", caja("ING"))), ["BN1", "BN2"]);
   assert.deepEqual(codigos(destinos(cajas, "banco", caja("BN1"))), ["ING", "ING-USD"]);
   assert.deepEqual(codigos(destinos(cajas, "banco", caja("BNA"))), ["AHO"]);
-  assert.deepEqual(codigos(destinos(cajas, "cajas", caja("ING"))), ["ING", "ING-USD"]);
+  assert.deepEqual(codigos(destinos(cajas, "cajas", caja("ING"))), ["ING-USD"]); // nunca la misma caja
   assert.deepEqual(codigos(destinos(cajas, "cajas", undefined)), ["ING", "ING-USD", "AHO"]);
 });
 

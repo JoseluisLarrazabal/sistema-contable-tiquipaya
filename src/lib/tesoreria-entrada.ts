@@ -79,7 +79,7 @@ export type ModoTraspaso = "banco" | "cajas";
 export const rutaTraspasos = (modo: ModoTraspaso) => (modo === "cajas" ? "/caja/traspasos?modo=cajas" : "/caja/traspasos");
 
 export function destinos<T extends CajaTraspaso>(cajas: T[], modo: ModoTraspaso, origen: CajaTraspaso | undefined): T[] {
-  return cajas.filter((c) => (modo === "cajas" ? c.tipo !== "banco" : !origen || (c.tipo === "banco") !== (origen.tipo === "banco")) && (!origen || c.lado === origen.lado));
+  return cajas.filter((c) => (modo === "cajas" ? c.tipo !== "banco" : !origen || (c.tipo === "banco") !== (origen.tipo === "banco")) && (!origen || (c.lado === origen.lado && c.codigo !== origen.codigo)));
 }
 export const origenes = <T extends CajaTraspaso>(cajas: T[], modo: ModoTraspaso): T[] => (modo === "cajas" ? cajas.filter((c) => c.tipo !== "banco") : cajas);
 
