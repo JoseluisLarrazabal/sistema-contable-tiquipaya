@@ -4,18 +4,20 @@ import { Fragment, useId, useState, type CSSProperties } from "react";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
-import { armarArbol, conPuntos, filasVisibles, NIVELES_PLAN, resta, type FilaArbol, type NodoPlan } from "@/lib/plan-arbol";
+import { alternarPlegado, armarArbol, conPuntos, filasVisibles, NIVELES_PLAN, panelPuesto, resta, type Abierta, type FilaArbol, type NodoPlan } from "@/lib/plan-arbol";
 import { dinero } from "@/lib/reportes";
 import { Cambios, FormAgregar } from "./cuentas";
 import { useCambiosAbiertos } from "./llave";
 import { PersonasCuenta } from "./personas";
 import type { DatosUso } from "./uso";
 
-type Abierta = { id: string; que: "cambiar" | "personas" };
-
 // `n` viene en el sentido de la cuenta. Si la cuenta resta en su grupo, su saldo normal se ve con signo menos.
 export const Saldo = ({ n, resta: menos }: { n: number; resta?: boolean }) =>
   n === 0 ? <span className="lib-nada">—</span> : <>{menos && n > 0 && "−"}{dinero(Math.abs(n))}{n < 0 && <span className="lib-contrario" title="Saldo contrario a la naturaleza de la cuenta"> contr.</span>}</>;
+
+// Arriba y al pie del panel de cambios, que es alto.
+const CerrarPanel = ({ cuenta, onClick }: { cuenta: NodoPlan; onClick: () => void }) =>
+  <button type="button" className="btn plan-cerrar" aria-label={`Cerrar los cambios de ${conPuntos(cuenta.codigo)} ${cuenta.nombre}`} onClick={onClick}>Cerrar</button>;
 
 // Arranca plegado en los subgrupos. Las filas plegadas siguen en la página, así que el papel las lleva todas (globals.css).
 // En un borrador (`borrador`) no hay saldos, personas ni papel: es el plan que se está armando, con las apagadas a la vista.
@@ -36,11 +38,17 @@ export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org,
   // El código de una persona abre su cuenta con ella ya buscada.
   const delCodigo = vista.persona ? vista.filas.find((f) => f.personas) : undefined;
   const ver: Abierta | null = abierta !== undefined ? abierta : delCodigo ? { id: delCodigo.id, que: "personas" } : null;
-  const alternar = (x: string) => setCerradas((antes) => {
-    const s = new Set(antes);
-    if (!s.delete(x)) s.add(x);
-    return s;
-  });
+  if (panelPuesto(abierta, cambia) !== abierta) setAbierta(null); // «Cerrar ahora»
+  const alternar = (x: string) => {
+    const tapada = ver?.id === x && ver.que === "cambiar";
+    if (tapada) setAbierta(null);
+    setCerradas((antes) => alternarPlegado(antes, x, tapada));
+  };
+  // El foco vuelve al «Cambiar» de la fila: el botón que se pulsó desaparece con el panel.
+  const cerrarPanel = (x: string) => {
+    document.getElementById(`${id}c${x}`)?.focus();
+    setAbierta(null);
+  };
   const abrir = (f: FilaArbol, que: Abierta["que"]) => setAbierta(ver?.id === f.id && ver.que === que ? null : { id: f.id, que });
   const aviso = buscando
     ? `${vista.halladas} ${vista.halladas === 1 ? "cuenta" : "cuentas"}.${vista.ocultas ? ` Hay ${vista.ocultas} ${vista.ocultas === 1 ? "apagada" : "apagadas"} sin mostrar.` : ""}`
@@ -108,7 +116,7 @@ export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org,
                             <span>{datos}</span>
                             {!f.activa && <span className="etq etq-aviso">Apagada</span>}
                             {f.personas && <button type="button" className="enlace lib-pantalla" aria-expanded={que === "personas"} aria-label={`Personas de ${f.nombre}`} onClick={() => abrir(f, "personas")}>Personas</button>}
-                            {cambia && <button type="button" className="enlace lib-pantalla" aria-expanded={que === "cambiar"} aria-label={`Cambiar ${conPuntos(f.codigo)} ${f.nombre}`} onClick={() => abrir(f, "cambiar")}>Cambiar</button>}
+                            {cambia && <button type="button" id={`${id}c${f.id}`} className="enlace lib-pantalla" aria-expanded={que === "cambiar"} aria-label={`Cambiar ${conPuntos(f.codigo)} ${f.nombre}`} onClick={() => abrir(f, "cambiar")}>Cambiar</button>}
                           </span>
                         </th>
                         {!borrador && <td className="num"><Saldo n={f.saldo} resta={resta(f)} /></td>}
@@ -116,8 +124,13 @@ export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org,
                       {que && (
                         <tr className={`plan-panel lib-pantalla${plegada}`}>
                           <td colSpan={borrador ? 2 : 3}>
-                            {que === "cambiar" ? <Cambios plan={plan.id} c={f} cuentas={cuentas} borrador={borrador} usos={usos} />
-                              : <PersonasCuenta key={`${f.id} ${vista.persona ?? ""}`} cuenta={f} hoy={hoy} inicial={vista.persona ?? ""} />}
+                            {que === "cambiar" ? (
+                              <>
+                                <CerrarPanel cuenta={f} onClick={() => cerrarPanel(f.id)} />
+                                <Cambios plan={plan.id} c={f} cuentas={cuentas} borrador={borrador} usos={usos} />
+                                <CerrarPanel cuenta={f} onClick={() => cerrarPanel(f.id)} />
+                              </>
+                            ) : <PersonasCuenta key={`${f.id} ${vista.persona ?? ""}`} cuenta={f} hoy={hoy} inicial={vista.persona ?? ""} />}
                           </td>
                         </tr>
                       )}

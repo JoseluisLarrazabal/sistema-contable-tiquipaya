@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { armarArbol, avisosPlan, buscarEnArbol, conPuntos, filasVisibles, type NodoPlan, resta } from "./plan-arbol.ts";
+import { alternarPlegado, armarArbol, avisosPlan, buscarEnArbol, conPuntos, filasVisibles, type NodoPlan, panelPuesto, resta } from "./plan-arbol.ts";
 
 const c = (codigo: string, nombre: string, x: Partial<NodoPlan> = {}): NodoPlan => ({
   id: codigo, codigo, nombre, nivel: [1, 2, 3, 5, 7].indexOf(codigo.length) + 1, naturaleza: "deudora", clase: "activo", imputable: codigo.length === 7,
@@ -59,4 +59,21 @@ test("resta: la naturaleza contraria a la de su clase, no un código fijo", () =
   assert.equal(resta({ clase: "patrimonio", naturaleza: "deudora" }), true);
   assert.equal(resta({ clase: "activo", naturaleza: "deudora" }), false);
   assert.equal(resta({ clase: "pasivo", naturaleza: "acreedora" }), false);
+});
+
+test("con los cambios cerrados se quita su panel; el de personas y lo que manda la búsqueda se quedan", () => {
+  const cambiar = { id: "11101", que: "cambiar" as const }, personas = { id: "11201", que: "personas" as const };
+  assert.equal(panelPuesto(cambiar, false), null);
+  assert.equal(panelPuesto(cambiar, true), cambiar);
+  assert.equal(panelPuesto(personas, false), personas);
+  assert.equal(panelPuesto(undefined, false), undefined);
+});
+
+test("la flecha pliega y despliega; con el panel de cambios encima, solo deja a la vista", () => {
+  const abierta = new Set<string>(), plegada = new Set(["11101"]);
+  assert.deepEqual([...alternarPlegado(abierta, "11101", false)], ["11101"]);
+  assert.deepEqual([...alternarPlegado(plegada, "11101", false)], []);
+  assert.deepEqual([...alternarPlegado(abierta, "11101", true)], []);
+  assert.deepEqual([...alternarPlegado(plegada, "11101", true)], []);
+  assert.deepEqual([...plegada], ["11101"], "no cambia el conjunto que recibe");
 });

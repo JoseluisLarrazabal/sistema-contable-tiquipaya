@@ -23,6 +23,19 @@ export function avisosPlan({ fuera, dos_gestiones }: Pick<PlanArbol, "fuera" | "
   ];
 }
 
+// El panel abierto bajo una fila. null: se cerró a propósito; sin elegir (undefined): manda lo buscado.
+export type Abierta = { id: string; que: "cambiar" | "personas" };
+
+// Con los cambios del plan cerrados, el de cambios se quita (y no vuelve solo al abrirlos). «Personas» no depende de eso.
+export const panelPuesto = <T extends Abierta | null | undefined>(a: T, cambia: boolean) => (!cambia && a?.que === "cambiar" ? null : a);
+
+// La flecha de una fila. `tapada`: su panel de cambios está abierto encima de las cuentas de dentro, así que se dejan a la vista, nunca se pliegan.
+export function alternarPlegado(cerradas: ReadonlySet<string>, id: string, tapada: boolean): Set<string> {
+  const s = new Set(cerradas);
+  if (!s.delete(id) && !tapada) s.add(id);
+  return s;
+}
+
 // Por nivel del código: 1, 2, 3, 5 y 7 cifras.
 export const NIVELES_PLAN = ["Clase", "Grupo", "Subgrupo", "Cuenta", "Subcuenta"];
 
