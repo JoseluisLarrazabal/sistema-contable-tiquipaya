@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Pedido | CTO y CEO, 31-dic. El CEO contesta punto por punto; el CTO avisa cuando estén los diez |
-| Estado | **En curso.** Los diez aprobados por el CEO y el CTO (31-dic) |
+| Estado | **Terminado el 31-dic.** Puntos 1 y 5 en #220; 2, 3, 4, 9 y 10 en #222; 6, 7 y 8 en #224. Límites y lo que falta del sindicato, en [`handoff.md`](handoff.md) |
 | Fuera | Quitar radiomóviles y volquetas de las categorías (CTO, 31-dic) |
 
 ## Contestados
@@ -27,4 +27,4 @@
 
 ## Después de los diez
 
-- **Quitar a la auxiliar la «Caja especial de ahorros Secretaria»** (`AHO-SEC`; CTO, 31-dic: «no es de la auxiliar, hay que quitarla»). Es una asignación en `app.caja_usuario`. Mirar antes quién la cuenta y la cierra.
+- **Quitar a la auxiliar la «Caja especial de ahorros Secretaria»** (`AHO-SEC`; CTO, 31-dic: «no es de la auxiliar, hay que quitarla»). Hecho en #225: no tenía movimientos ni arqueos y no hay usuario con el rol de secretaria, así que queda sin responsable y la cierra Contabilidad.
