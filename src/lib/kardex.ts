@@ -103,7 +103,7 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
     else errores.push("La gestión no es válida.");
   }
   const vehiculo = vista === "vehiculo" ? id(uno(sp.v), "El vehículo") : undefined;
-  const linea = vista === "semanas" || vista === "canaston" ? id(uno(sp.linea), "La línea") : undefined;
+  const linea = vista === "semanas" || vista === "canaston" ? id(uno(sp.linea), "La categoría") : undefined;
   let modalidad: string | undefined;
   const m = vista === "semanas" ? uno(sp.modalidad) : undefined;
   if (m !== undefined) {

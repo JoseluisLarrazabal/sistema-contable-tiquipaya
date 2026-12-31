@@ -161,7 +161,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
               <li key={`${f.persona_id}-${f.vehiculo_id}`} id={idOp(i)} role="option" aria-selected={i === activo}
                 onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(f)}>
                 <span className="pl">{placaDe(f)}</span>
-                <span className="ln">{f.linea}</span>
+                <span className="ln">{f.linea && <><span className="sub">Categoría</span>{f.linea}</>}</span>
                 <span>
                   {f.nombre}
                   {f.placa_historica && f.placa_coincidente && <span className="sub"> · placa anterior {formatearPlaca(f.placa_coincidente)}</span>}
