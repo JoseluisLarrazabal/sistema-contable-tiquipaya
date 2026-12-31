@@ -11,11 +11,12 @@ import { crearCliente } from "@/lib/supabase/server";
 import { guardarContrato, guardarFechas } from "../acciones";
 import { exigirPlanilla } from "../datos";
 import { Alta } from "./alta";
+import { Plegable } from "./plegable";
 
 export const metadata = { title: "Trabajadores" };
 
 type Contrato = { desde: string; cargo: string | null; haber: number };
-type Trabajador = { id: string; nombre: string; documento: string | null; ingreso: string; retiro: string | null; cargo: string | null; haber: number | null; contratos: Contrato[] };
+type Trabajador = { id: string; nombre: string; documento: string | null; telefono: string | null; ingreso: string; retiro: string | null; cargo: string | null; haber: number | null; contratos: Contrato[] };
 
 export default function Page() {
   return <Suspense fallback={<p className="hint" role="status">Cargando…</p>}><Pantalla /></Suspense>;
@@ -39,32 +40,43 @@ async function Pantalla() {
       {lista.length === 0 ? <p className="rep-vacio">Todavía no hay trabajadores.</p> : lista.map((t) => (
         <details key={t.id} className="acc">
           <summary>{t.nombre}: {[t.cargo, t.haber !== null && `Bs ${dinero(t.haber)}`].filter(Boolean).join(", ")}{t.retiro && ` · retiro ${formatearFecha(t.retiro)}`}</summary>
-          <p className="hint">{t.documento ? `Documento ${t.documento}. ` : ""}Ingresó el {formatearFecha(t.ingreso)}.</p>
+          <dl className="cta-datos">
+            <dt>C.I.</dt><dd className="num">{t.documento ?? "—"}</dd>
+            <dt>Teléfono</dt><dd className="num">{t.telefono ?? "—"}</dd>
+            <dt>Fecha de ingreso</dt><dd className="num">{formatearFecha(t.ingreso)}</dd>
+            {t.retiro && <><dt>Fecha de retiro</dt><dd className="num">{formatearFecha(t.retiro)}</dd></>}
+            <dt>Cargo</dt><dd>{t.cargo ?? "—"}</dd>
+            <dt>Haber básico del mes</dt><dd className="num">{t.haber === null ? "—" : `Bs ${dinero(t.haber)}`}</dd>
+          </dl>
+          <h2 className="sec pla-sub">Historial de cargo y haber</h2>
           <div className="cfg-scroll pla-hist" role="region" aria-label={`Cargo y haber de ${t.nombre}`} tabIndex={0}>
             <table className="cfg-tabla">
               <thead><tr><th scope="col">Desde</th><th scope="col">Cargo</th><th scope="col" className="imp">Haber Bs</th></tr></thead>
               <tbody>{t.contratos.map((c) => <tr key={c.desde}><td>{formatearFecha(c.desde)}</td><td>{c.cargo ?? "—"}</td><td className="imp">{dinero(c.haber)}</td></tr>)}</tbody>
             </table>
           </div>
-          <h2 className="sec pla-sub">Cambio de cargo o haber</h2>
-          <FormAccion key={JSON.stringify(t.contratos)} accion={guardarContrato} boton="Guardar cargo y haber" aviso secundario>
-            <input type="hidden" name="trabajador" value={t.id} />
-            <Campo id={`desde-${t.id}`} name="desde" type="date" min={t.ingreso} max={t.retiro ?? undefined} etiqueta="Desde" required ayuda="Lo anterior se conserva. Con la misma fecha de un renglón, lo corrige." />
-            <Campo id={`cargo-${t.id}`} name="cargo" etiqueta="Cargo" maxLength={80} defaultValue={t.contratos[0]?.cargo ?? ""} />
-            <Campo id={`haber-${t.id}`} name="haber" className="input num" inputMode="decimal" etiqueta="Haber básico del mes (Bs)" required />
-          </FormAccion>
-          <h2 className="sec pla-sub">Retiro y fecha de ingreso</h2>
-          <FormAccion key={`${t.ingreso}|${t.retiro}`} accion={guardarFechas} boton="Guardar fechas" aviso secundario>
-            <input type="hidden" name="trabajador" value={t.id} />
-            <Campo id={`ing-${t.id}`} name="ingreso" type="date" etiqueta="Fecha de ingreso" defaultValue={t.ingreso} />
-            <Campo id={`ret-${t.id}`} name="retiro" type="date" min="2027-01-01" etiqueta="Fecha de retiro" defaultValue={t.retiro ?? ""} ayuda="Vacía no cambia nada. Con ella se hace el finiquito en Planillas." />
-          </FormAccion>
-          {t.retiro && (
-            <FormAccion accion={guardarFechas} boton={<>Quitar la fecha de retiro<span className="sr-only"> de {t.nombre}</span></>} aviso secundario>
+          <Plegable key={JSON.stringify(t.contratos)} titulo="Cambiar cargo o haber">
+            <p className="hint">Es para un aumento o un cambio de cargo.</p>
+            <FormAccion accion={guardarContrato} boton="Guardar cargo y haber" aviso secundario>
               <input type="hidden" name="trabajador" value={t.id} />
-              <input type="hidden" name="quitar" value="si" />
+              <Campo id={`desde-${t.id}`} name="desde" type="date" min={t.ingreso} max={t.retiro ?? undefined} etiqueta="Desde" required ayuda="Lo anterior se conserva. Con la misma fecha de un renglón, lo corrige." />
+              <Campo id={`cargo-${t.id}`} name="cargo" etiqueta="Cargo" maxLength={80} defaultValue={t.cargo ?? ""} />
+              <Campo id={`haber-${t.id}`} name="haber" className="input num" inputMode="decimal" etiqueta="Haber básico del mes (Bs)" required defaultValue={t.haber === null ? "" : dinero(t.haber)} />
             </FormAccion>
-          )}
+          </Plegable>
+          <Plegable key={`${t.ingreso}|${t.retiro}`} titulo="Corregir ingreso o poner retiro">
+            <FormAccion accion={guardarFechas} boton="Guardar fechas" aviso secundario>
+              <input type="hidden" name="trabajador" value={t.id} />
+              <Campo id={`ing-${t.id}`} name="ingreso" type="date" etiqueta="Fecha de ingreso" defaultValue={t.ingreso} />
+              <Campo id={`ret-${t.id}`} name="retiro" type="date" min="2027-01-01" etiqueta="Fecha de retiro" defaultValue={t.retiro ?? ""} ayuda="Vacía no cambia nada. Con ella se hace el finiquito en Planillas." />
+            </FormAccion>
+            {t.retiro && (
+              <FormAccion accion={guardarFechas} boton={<>Quitar la fecha de retiro<span className="sr-only"> de {t.nombre}</span></>} aviso secundario>
+                <input type="hidden" name="trabajador" value={t.id} />
+                <input type="hidden" name="quitar" value="si" />
+              </FormAccion>
+            )}
+          </Plegable>
         </details>
       ))}
     </section>

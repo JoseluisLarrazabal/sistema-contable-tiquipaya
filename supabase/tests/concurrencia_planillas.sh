@@ -7,6 +7,7 @@
 #  (d) pagar un sueldo contra anular la planilla, en los dos órdenes, y dos pagos del mismo sueldo
 #  (e) aprobar contra el cierre del mes, en los dos órdenes
 #  (f) dos «aprobar» del mismo finiquito: un solo asiento y una sola deuda
+#  (g) doble envío del alta de un trabajador nuevo: una persona y un trabajador
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=eeeeeeee-0000-0000-0000-0000000000f1
@@ -162,6 +163,13 @@ dos j "select public.aprobar_finiquito('$F','$VISTA','2027-03-05');" "select pub
 comprobar "(f) pasa uno" "ok fail" "$(res j)"
 contiene j-2 'ya está aprobado' "(f) el otro recibe «ya está aprobado»"
 comprobar "(f) un asiento y una deuda" "1/1" "$(q -c "select (select count(*) from app.asiento where org_id = '$ORG' and glosa like 'Finiquito%') || '/' || (select count(*) from app.obligacion where org_id = '$ORG' and descripcion like 'Finiquito%')")"
+
+# ---------------------------------------------------------------- (g) doble envío del alta de un trabajador nuevo
+ALTA="select public.registrar_trabajador_nuevo('Nuevo Inventado', '5550001', null, '2027-03-01', 'Portería', 3000);"
+dos k "$ALTA" "$ALTA"
+comprobar "(g) responden los dos" "ok ok" "$(res k)"
+grep -q '"existe"' "$OUT/k-2.out" && ok "(g) el segundo recibe que el C.I. ya existe" || fallo "(g) el segundo (respuesta: $(cat "$OUT/k-2.out"))"
+comprobar "(g) una persona y un trabajador" "1/1" "$(q -c "select count(distinct p.id) || '/' || count(t.id) from app.persona p left join app.trabajador t on t.org_id = p.org_id and t.persona_id = p.id where p.org_id = '$ORG' and p.documento = '5550001'")"
 
 grep -l 'deadlock' "$OUT"/*.err >/dev/null 2>&1 && fallo "hubo deadlock" || ok "sin deadlock"
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
