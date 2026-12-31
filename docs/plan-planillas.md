@@ -101,7 +101,7 @@ Sueldos (`6110101`), sueldos por pagar (`2130101`), aguinaldos, indemnización, 
 
 ## Pagar desde Planillas (28-dic, punto 23)
 
-Pedido del CTO: «imprimir boletas; pagar desde Planillas e imprimir la boleta, media hoja carta». El formato definitivo de la boleta lo pasará después: se usa el actual. Sin migración.
+Pedido del CTO: «imprimir boletas; pagar desde Planillas e imprimir la boleta, media hoja carta». El formato definitivo de la boleta llegó después: ver «Formato de la boleta». Sin migración.
 
 - **Quién:** paga Contabilidad, como en Cuentas. Administración ve la planilla y las boletas, sin botones de pago.
 - **Un solo camino de pago:** la acción, la RPC, la validación y la clave guardada son los de la ficha de Cuentas (`src/app/(app)/contabilidad/planillas/pago.tsx`, `src/lib/planilla-pago.ts`). Un envío sin respuesta se recupera en cualquiera de las dos pantallas. La retención y la nueva fecha del saldo siguen en Cuentas: un envío guardado allí con retención, fecha, nombre o glosa no se manda desde Planillas (se avisa, con enlace, y solo se puede descartar si no se guardó).
@@ -109,6 +109,19 @@ Pedido del CTO: «imprimir boletas; pagar desde Planillas e imprimir la boleta, 
 - **Pagar a todos:** una sola caja o banco, con confirmación en la pantalla. Un pago y un recibo de egreso por persona, uno detrás de otro; lo que falla se dice con nombre y motivo, y lo que entró queda. Con banco hay un número para todos y, si hace falta, uno propio por persona (cheques). Avisa si la caja no alcanza. Tras un rechazo se releen los saldos (salvo si venció la sesión: se perdería el resumen). Una parte recuperada dice cuánto queda y no entra en las boletas pagadas. Los recibos se imprimen en grupos de 60.
 - **Después:** recibo y boleta de la persona, o todos los de la tanda.
 - **Finiquito:** el mismo pago por persona, con su recibo.
-- **Boleta:** siempre media hoja carta, dos por hoja, sin mirar el papel del puesto. Usa letra chica según los renglones, las líneas del encabezado y los datos que se parten en dos (`boletaDensa`; con 4 líneas de encabezado, desde 6 renglones); probado con 5, 6, 7, 8 y 21 renglones. Si aun así no cabe (nombres de concepto muy largos o muchos porcentajes), crece y ocupa más de media hoja, sin cortarse.
+- **Boleta:** siempre media hoja carta, dos por hoja, sin mirar el papel del puesto. Usa letra chica según los renglones y los datos que se parten en dos (`boletaDensa`; con letra normal entran 7 renglones); probado con 5, 6, 7, 8 y 21 renglones. Si aun así no cabe (nombres de concepto muy largos o muchos porcentajes), crece y ocupa más de media hoja, sin cortarse.
 
 Recorrido en una pila local con datos ficticios (28-dic): pago total y parcial, caja sin saldo, banco, respuesta perdida (una persona y en la tanda), recarga con un envío pendiente, finiquito, roles ADM y AUX, 390 y 1366 px, y los PDF de 1, 3 y 4 boletas. Cada pago quedó una sola vez.
+
+## Formato de la boleta (30-dic)
+
+Se rehízo con la foto de la boleta de aguinaldo del sindicato (hoja de cálculo impresa). La foto tiene datos de una persona: no está en el repositorio. Sin migración: `src/app/(app)/contabilidad/planillas/[id]/boletas.tsx` y `.bol-*` en `globals.css`.
+
+- **Orden:** nombre del sindicato y líneas del encabezado, con el emblema a la derecha; «BOLETA DE PAGO» con mes y año (mensual) o «BOLETA DE PAGO AGUINALDO» con el año; «(Expresado en bolivianos)»; datos en dos columnas; franjas crema de Ingresos y Descuentos; totales; líquido pagable con el monto en letras terminado en «Bolivianos.»; firmas del trabajador y de Contabilidad.
+- **Importes** como en la foto (1,500.00), solo en esta boleta. El resto del sistema sigue con 1.500,00.
+- **«Otros descuentos 0.00»** sale cuando no hay ningún descuento.
+- **Encabezado:** son las líneas de Configuración, Planillas. Vacío, no sale ninguna. En producción hay que cargar las dos de la foto (fundación y resolución).
+- **Sueldo:** el haber básico vigente; en el aguinaldo, el promedio. **Haber básico:** lo ganado por ese concepto en la planilla (prorrateado por días, o el aguinaldo).
+- **Mes** del aguinaldo: el de la planilla (diciembre). La foto dice noviembre.
+- **Emblema:** `emblema-tiquipaya.webp`, el de los demás documentos. Dice «fundado el 26 de enero de 1988» y la foto, «16 de enero de 1955»: **pendiente** confirmar la fecha (ver también `plan-reskin-quivo.md`).
+- **Probado** con datos ficticios en la base local: PDF de 1, 2, 3 y 4 personas (mensual y aguinaldo), 5, 6, 7, 8 y 21 renglones, nombres y conceptos largos y encabezado de 2 y 4 líneas; cada boleta mide 395 pt y caben dos por hoja.

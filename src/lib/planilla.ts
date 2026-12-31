@@ -12,8 +12,8 @@ export type ResultadoLinea = {
   meses?: MesPromedio[] | null; promedio_motivo?: string | null; // solo aguinaldo: de dónde sale el promedio (haber_basico)
   tramos?: { desde: string; haber_basico: number; dias: number }[]; // solo si el haber cambió dentro del mes
 };
-export const haberTexto = (r: ResultadoLinea) =>
-  r.tramos ? r.tramos.map((t) => `${dinero(t.haber_basico)} (${t.dias} ${t.dias === 1 ? "día" : "días"})`).join(" y ") : r.haber_basico === null ? "—" : dinero(r.haber_basico);
+export const haberTexto = (r: ResultadoLinea, importe: (n: number) => string = dinero) =>
+  r.tramos ? r.tramos.map((t) => `${importe(t.haber_basico)} (${t.dias} ${t.dias === 1 ? "día" : "días"})`).join(" y ") : r.haber_basico === null ? "—" : importe(r.haber_basico);
 // «el periodo de la fecha 31/01/2027 está cerrado» no dice qué hacer.
 export const conQueHacer = (error: string) => error.replace(/^el periodo de la fecha (\S+) está (cerrado|en revisión)\.?$/i,
   (_, fecha, estado) => `El mes de la fecha ${fecha} está ${estado}. ${estado === "cerrado" ? "Reábrelo" : "Vuelve a abrirlo"} en Contabilidad, Cierre de mes, y repite.`);
@@ -49,10 +49,11 @@ export const TEXTOS: Record<ClasePlanilla, { hoja: string; base: string; dias: s
   mensual: { hoja: "Planilla de sueldos", base: "Haber básico", dias: "Días", rubro: "Sueldo" },
   aguinaldo: { hoja: "Planilla de aguinaldos", base: "Promedio", dias: "Días del año", rubro: "Aguinaldo" },
 };
-// La boleta va en media hoja carta: cuándo necesita letra chica. Ocupan casi un renglón cada línea del encabezado desde la tercera
-// y cada vez que un dato (nombre, cargo, haber por tramos) pasa a otra línea, más o menos cada 28 letras.
+// La boleta va en media hoja carta: cuándo necesita letra chica. Con letra normal entran 7 renglones de importes; cada vez que un dato
+// (nombre, cargo, haber por tramos) pasa a otra línea, más o menos cada 24 letras, ocupa uno. El encabezado cabe al lado del emblema
+// hasta 4 líneas: desde ahí, cada línea de más (una larga se parte cada 64 letras) ocupa otro.
 export const boletaDensa = (renglones: number, encabezado: string | null, datos: string[] = []) =>
-  renglones + Math.max(encabezado?.split("\n").length ?? 0, 2) + datos.reduce((n, d) => n + Math.floor(d.length / 28), 0) > 9;
+  renglones + Math.max((encabezado?.split("\n").reduce((n, l) => n + Math.ceil(l.length / 64), 0) ?? 0) - 4, 0) + datos.reduce((n, d) => n + Math.floor(d.length / 24), 0) > 7;
 export const periodoPlanilla = (p: { clase: ClasePlanilla; mes: string }) => (p.clase === "mensual" ? mesTexto(p.mes) : `gestión ${p.mes.slice(0, 4)}`);
 export const tituloPlanilla = (p: { clase: ClasePlanilla; mes: string }) => (p.clase === "mensual" ? `Sueldos de ${mesTexto(p.mes)}` : `Aguinaldos de ${p.mes.slice(0, 4)}`);
 

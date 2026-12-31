@@ -14,7 +14,7 @@ Lo fija el documento, no el puesto: ya no existe la lista «Papel de los recibos
 | 1/3 de carta (21,6 × 9,3 cm) | Egresos y **cuentas por pagar** (pago y préstamo recibido), con el formato del RECIBO-COBRO del sindicato y las tres firmas |
 | Carta | Kardex, reportes, stock, estados financieros y Contabilidad. Mayor y Sumas y Saldos, en carta horizontal (antes A4) |
 | Oficio | Hoja de ruta, sobre su formulario |
-| Sin cambios, no están en la tabla del CTO | Arqueos, constancias de traspaso y boletas de pago: media carta |
+| Sin cambios, no están en la tabla del CTO | Arqueos, constancias de traspaso y boletas de pago: media carta. La boleta de pago tiene el formato de la hoja del sindicato (30-dic, [`plan-planillas.md`](plan-planillas.md)) |
 
 La función es `papelDe` (`src/lib/impresion.ts`). `imprimir_recibos` dice si el recibo mueve una deuda y cuál (`deuda`, `deuda_codigo`; migración `20270301000000`).
 

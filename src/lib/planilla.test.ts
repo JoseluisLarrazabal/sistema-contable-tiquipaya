@@ -66,11 +66,10 @@ test("conQueHacer: el periodo que no está abierto dice qué hacer; lo demás qu
     "El mes de la fecha 31/01/2027 está cerrado. Reábrelo en Contabilidad, Cierre de mes, y repite.");
 });
 
-test("boleta con letra chica: cuentan los renglones y las líneas del encabezado", () => {
+test("boleta con letra chica: cuentan los renglones, los datos que se parten y un encabezado que no cabe junto al emblema", () => {
   const cuatro = "a\nb\nc\nd";
-  assert.deepEqual([5, 6, 7, 8].map((n) => boletaDensa(n, cuatro)), [false, true, true, true]);
-  assert.deepEqual([6, 7].map((n) => boletaDensa(n, "a\nb\nc")), [false, true]);
-  assert.deepEqual([7, 8].map((n) => boletaDensa(n, null)), [false, true]);
-  assert.equal(boletaDensa(5, cuatro, ["Elena Nombremuylargo Inventada de la Santisima Trinidad"]), true);
-  assert.equal(boletaDensa(5, cuatro, ["Ana Ficticia Rojas", "Portero", "2.600,00"]), false);
+  for (const encabezado of [null, "a\nb", cuatro]) assert.deepEqual([7, 8].map((n) => boletaDensa(n, encabezado)), [false, true]);
+  assert.deepEqual([6, 7].map((n) => boletaDensa(n, `${"x".repeat(70)}\nb\nc\nd`)), [false, true]);
+  assert.equal(boletaDensa(6, cuatro, ["Elena Nombremuylargo Inventada de la Santisima Trinidad"]), true);
+  assert.equal(boletaDensa(5, cuatro, ["Ana Ficticia Rojas", "Portero", "2,600.00"]), false);
 });
