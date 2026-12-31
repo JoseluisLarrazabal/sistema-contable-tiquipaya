@@ -22,60 +22,83 @@ revoke execute on function app.conteo_dia(app.arqueo_conteo) from public, anon, 
 
 -- Un conteo de otro día no reemplaza a este: el de hoy y el que quedó de ayer se cierran cada uno.
 select pg_temp.parchar_dia('app.conteo_reemplazado(uuid,uuid)', 'where c.org_id = p_org and c.id = p_conteo',
-  'where c.org_id = p_org and c.id = p_conteo and app.conteo_dia(x) = app.conteo_dia(c)');
+  'left join app.precierre pc on pc.org_id = c.org_id and pc.id = c.precierre_id
+    left join app.precierre px on px.org_id = x.org_id and px.id = x.precierre_id
+    where c.org_id = p_org and c.id = p_conteo and coalesce(px.fecha, x.fecha) = coalesce(pc.fecha, c.fecha)'); -- sin llamar a conteo_dia por fila: se volvía cuadrático
 
--- ============================================================ el ajuste: una diferencia, una sola vez
--- Dos conteos de días distintos pueden ver el mismo faltante. Registrar un ajuste ya deja sin valor a los contados antes
--- (conteo_superado); lo que falta es el orden: con un día en precierre, su diferencia va primero. Si el ajuste del día de hoy se
--- registrara antes, el conteo de ayer no lo vería y se ajustaría dos veces. Devuelve por qué no se puede, o null.
-create function app.ajuste_fuera_de_turno(p_org uuid, p_conteo uuid, p_precierre uuid) returns text
-language sql stable security definer set search_path = ''
-as $$
-  select format('Primero termina el día %s, que sigue en precierre.', to_char(p.fecha, 'DD/MM/YYYY'))
-  from app.arqueo_conteo c
-  join app.precierre p on p.org_id = c.org_id and p.id = p_precierre
-  where c.org_id = p_org and c.id = p_conteo and c.precierre_id is distinct from p.id and app.conteo_dia(c) > p.fecha
-$$;
-revoke execute on function app.ajuste_fuera_de_turno(uuid, uuid, uuid) from public, anon, authenticated;
-
--- El conteo que manda en una caja: el del precierre abierto y, si no, el último. Si se contó hoy y después se terminó un día anterior,
--- manda el de hoy mientras siga sirviendo: su diferencia no desaparece de la lista porque el día viejo cuadre.
+-- ============================================================ el ajuste: una diferencia, una sola vez, y solo la que sigue en pie
+-- El conteo que manda en una caja es el último que se contó: uno posterior desmiente al anterior aunque sean de días distintos.
+-- Dos excepciones. Si se terminó un día viejo después de contar uno más nuevo CON diferencia, sigue mandando el del día nuevo (el
+-- viejo que cuadra no la borra). Con un precierre abierto manda el suyo, salvo que después se contara hoy y diera otra cosa; el
+-- control de la auxiliar sobre su caja sigue sin anular el conteo que otra persona hizo para el precierre (cierre por caja).
 create function app.conteo_vigente(p_org uuid, p_caja uuid, p_precierre uuid) returns uuid
 language sql stable security definer set search_path = ''
 as $$
   with x as (
-    select c.id, c.n, app.conteo_dia(c) as dia, coalesce(c.precierre_id = p_precierre, false) as suyo
-    from app.arqueo_conteo c where c.org_id = p_org and c.caja_id = p_caja
-  ), ultimo as (select id from x order by suyo desc, n desc limit 1),
-     del_dia as (select id from x order by suyo desc, dia desc, n desc limit 1)
-  select case when d.id <> u.id and app.conteo_superado(p_org, d.id) is null then d.id else u.id end from ultimo u, del_dia d
+    select c.id, c.n, c.diferencia, c.creado_por, coalesce(p.fecha, c.fecha) as dia, coalesce(c.precierre_id = p_precierre, false) as suyo
+    from app.arqueo_conteo c left join app.precierre p on p.org_id = c.org_id and p.id = c.precierre_id
+    where c.org_id = p_org and c.caja_id = p_caja
+  ), u as (select * from x order by n desc limit 1),
+     s as (select * from x where suyo order by n desc limit 1),
+     d as (select * from x order by dia desc, n desc limit 1)
+  select case
+    when s.id is not null then
+      case when u.dia > s.dia and u.diferencia <> s.diferencia and app.conteo_superado(p_org, u.id) is null
+        and not (exists (select 1 from app.usuario_rol r where r.org_id = p_org and r.user_id = u.creado_por and r.activo and r.rol = 'AUX')
+                 and not exists (select 1 from app.usuario_rol r where r.org_id = p_org and r.user_id = s.creado_por and r.activo and r.rol = 'AUX'))
+        then u.id else s.id end
+    when d.id <> u.id and d.diferencia <> 0 and app.conteo_superado(p_org, d.id) is null then d.id
+    else u.id end
+  from u cross join d left join s on true
 $$;
 revoke execute on function app.conteo_vigente(uuid, uuid, uuid) from public, anon, authenticated;
 
+-- Por qué la diferencia de este conteo no se puede ajustar, o null. La usan el ajuste, «Cierre del día» y el arqueo, para que digan lo mismo.
+-- Con un día en precierre va primero la suya: si se ajustara antes la de hoy, el conteo de ese día no la vería y se ajustaría dos veces.
+create function app.ajuste_razon(p_org uuid, p_conteo uuid) returns text
+language sql stable security definer set search_path = ''
+as $$
+  select case
+    when p.id is not null and c.precierre_id is distinct from p.id and app.conteo_dia(c) > p.fecha
+      then format('Primero termina el día %s, que sigue en precierre.', to_char(p.fecha, 'DD/MM/YYYY'))
+    when (p.id is not null and c.precierre_id is distinct from p.id)
+      or exists (select 1 from app.precierre_fin f where f.org_id = c.org_id and f.precierre_id = c.precierre_id and f.tipo = 'reapertura')
+      then 'Ese conteo ya no sirve: cuenta de nuevo la caja.'
+    else coalesce(app.conteo_superado(c.org_id, c.id),
+      case when app.conteo_vigente(c.org_id, c.caja_id, p.id) <> c.id
+        then 'Un conteo posterior de esta caja es el que vale: con esta diferencia ya no se ajusta.' end)
+  end
+  from app.arqueo_conteo c
+  cross join lateral app.precierre_de_caja(c.org_id, c.caja_id) p
+  where c.org_id = p_org and c.id = p_conteo
+$$;
+revoke execute on function app.ajuste_razon(uuid, uuid) from public, anon, authenticated;
+
 select pg_temp.parchar_dia('public.preparar_ajuste(text,uuid,text,text)', 'v_pre := app.precierre_de_caja(v_org, v_c.caja_id);',
   'v_pre := app.precierre_de_caja(v_org, v_c.caja_id);
-  if app.ajuste_fuera_de_turno(v_org, v_c.id, v_pre.id) is not null then
-    raise exception ''%'', app.ajuste_fuera_de_turno(v_org, v_c.id, v_pre.id) using errcode = ''P0001'';
+  if app.ajuste_razon(v_org, v_c.id) is not null then
+    raise exception ''%'', app.ajuste_razon(v_org, v_c.id) using errcode = ''P0001'';
   end if;');
-select pg_temp.parchar_dia('public.autorizar_ajuste(uuid)', 'if app.conteo_reemplazado(v_org, v_c.id)',
-  'if app.ajuste_fuera_de_turno(v_org, v_c.id, v_pre.id) is not null then
-    raise exception ''%'', app.ajuste_fuera_de_turno(v_org, v_c.id, v_pre.id) using errcode = ''P0001'';
+-- Al autorizar, al final: lo que ya se decía sigue igual y se agrega que el conteo tiene que ser el que vale.
+select pg_temp.parchar_dia('public.autorizar_ajuste(uuid)', 'v_falta := v_c.diferencia < 0;',
+  'if app.ajuste_razon(v_org, v_c.id) is not null then
+    raise exception ''%'', app.ajuste_razon(v_org, v_c.id) using errcode = ''P0001'';
   end if;
-  if app.conteo_reemplazado(v_org, v_c.id)');
+  v_falta := v_c.diferencia < 0;');
 
 -- «Diferencias sin regularizar» muestra el conteo que manda, con la misma razón que daría el ajuste.
 select pg_temp.parchar_dia('public.cierre_estado()', 'join lateral (select x.* from app.arqueo_conteo x where x.org_id = k.org_id and x.caja_id = k.id
                     order by coalesce(x.precierre_id = pc.id, false) desc, x.n desc limit 1) u on true',
   'join app.arqueo_conteo u on u.org_id = k.org_id and u.id = app.conteo_vigente(k.org_id, k.id, pc.id)');
 select pg_temp.parchar_dia('public.cierre_estado()', 'when case when pc.id is not null then c.precierre_id is distinct from pc.id',
-  'when app.ajuste_fuera_de_turno(c.org_id, c.id, pc.id) is not null then app.ajuste_fuera_de_turno(c.org_id, c.id, pc.id)
+  'when app.ajuste_razon(c.org_id, c.id) is not null then app.ajuste_razon(c.org_id, c.id)
           when case when pc.id is not null then c.precierre_id is distinct from pc.id');
 
 -- ============================================================ lo de días anteriores va en su propia línea
 -- «Movido por cada usuario» queda con lo del día contado; lo anterior que ningún arqueo cerrado vio, aparte. El esperado no cambia.
 select pg_temp.parchar_dia('app.arqueo_usuarios(uuid,uuid)',
   'and m.fecha <= coalesce((select p.fecha from app.precierre p where p.org_id = c.org_id and p.id = c.precierre_id), c.fecha)',
-  'and m.fecha = app.conteo_dia(c)');
+  'and m.fecha = coalesce((select p.fecha from app.precierre p where p.org_id = c.org_id and p.id = c.precierre_id), c.fecha)');
 
 create function app.arqueo_anteriores(p_org uuid, p_conteo uuid) returns jsonb
 language sql stable security definer set search_path = ''
@@ -84,7 +107,8 @@ as $$
     'entradas', coalesce(sum(m.delta) filter (where m.delta > 0), 0)::numeric(18, 2),
     'salidas', (-coalesce(sum(m.delta) filter (where m.delta < 0), 0))::numeric(18, 2), 'operaciones', count(*)) end
   from app.arqueo_conteo c
-  join app.caja_movimiento m on m.org_id = c.org_id and m.caja_id = c.caja_id and m.fecha < app.conteo_dia(c)
+  left join app.precierre p on p.org_id = c.org_id and p.id = c.precierre_id
+  join app.caja_movimiento m on m.org_id = c.org_id and m.caja_id = c.caja_id and m.fecha < coalesce(p.fecha, c.fecha)
   join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id and o.seq <= c.hasta_seq
     and not (o.seq <= c.desde_seq and m.fecha <= coalesce(c.desde_fecha, 'infinity'))
   where c.org_id = p_org and c.id = p_conteo
@@ -178,7 +202,12 @@ begin
     'esperado', (select coalesce(sum(m.delta), 0) from app.caja_movimiento m
                  where m.org_id = v_org and m.caja_id = p_caja and m.fecha <= v_dia),
     'pendiente', case when v_pend is not null then app.arqueo_conteo_json(v_org, v_pend) end,
-    'ultimo', case when v_ult is not null then app.arqueo_conteo_json(v_org, v_ult) end);
+    'ultimo', case when v_ult is not null then app.arqueo_conteo_json(v_org, v_ult) end,
+    -- El último arqueo cerrado con diferencia sin ajuste registrado, y por qué no se podría ajustar. Solo para quien ajusta.
+    'por_ajustar', (select jsonb_build_object('conteo_id', c.id, 'dia', app.conteo_dia(c), 'diferencia', c.diferencia, 'razon', app.ajuste_razon(v_org, c.id))
+      from app.arqueo_conteo c where c.org_id = v_org and c.id = v_ult and c.diferencia <> 0 and app.rol_actual() in ('ADM', 'CON')
+        and not exists (select 1 from app.arqueo_ajuste j join app.arqueo_ajuste_hecho h on h.org_id = j.org_id and h.ajuste_id = j.id
+                        where j.org_id = v_org and j.conteo_id = c.id)));
 end $$;
 revoke execute on function public.arqueo_datos(uuid, text) from public, anon;
 grant execute on function public.arqueo_datos(uuid, text) to authenticated;
@@ -256,7 +285,7 @@ begin
   -- Con día: el precierre solo vale si es de ese día; sin precierre solo se cuenta hoy (el pasado no se puede contar).
   if p_dia is not null and v_pre.fecha is distinct from p_dia then
     if p_dia <> v_hoy then
-      raise exception 'El día % ya no se puede contar (se cerró, se reabrió o cambió la fecha): recarga la página.', to_char(p_dia, 'DD/MM/YYYY')
+      raise exception 'El día % ya no se puede contar: cambió la fecha, o ese día se cerró o se reabrió. Revisa la pantalla antes de seguir.', to_char(p_dia, 'DD/MM/YYYY')
         using errcode = 'P0001';
     end if;
     v_pre := null;

@@ -70,7 +70,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
               </li>
             ))}
           </ul>
-          <Arqueo key={`${id}|${(datos.data as Datos).dia}`} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={ctx.rol !== "SEC"} ajusta={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
+          <Arqueo key={`${id}|${dia}`} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={ctx.rol !== "SEC"} ajusta={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
         </>
       )}
     </section>

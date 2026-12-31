@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(60);
 
 -- Ajuste de arqueo con un día anterior sin cerrar: una diferencia se ajusta una sola vez (lista del 31-dic, puntos 6 a 8).
 
@@ -178,6 +178,7 @@ select pg_temp.es('2027-06-15');
 select pg_temp.con(); select pg_temp.ing(30, 'ING');
 insert into ids select 'a-hoy', pg_temp.faltando('ING', pg_temp.hoy());
 select is(pg_temp.sin_regularizar('ING'), (select v from ids where k = 'a-hoy') || ' true', 'la diferencia que se ofrece es la de hoy');
+select matches(pg_temp.ajustar((select v from ids where k = 'a-ayer')), '^P0001: Un conteo posterior', 'el de ayer no se ajusta: manda el de hoy');
 select is(pg_temp.ajustar((select v from ids where k = 'a-hoy')), 'ok', 'se ajusta el de hoy');
 select matches(pg_temp.ajustar((select v from ids where k = 'a-ayer')), '^P0001: Después de este conteo se registró el ajuste', 'el de ayer ya no: se contó antes');
 select is(pg_temp.ajustes(), 1, 'un solo ajuste por el mismo faltante');
@@ -238,6 +239,94 @@ select is(pg_temp.ajustar((select v from ids where k = 'd-hoy')), 'ok', 'se ajus
 select matches(pg_temp.ajustar((select v from ids where k = 'd-ayer')), '^P0001: Después de este conteo se registró el ajuste', 'y el de ayer ya no');
 select is(pg_temp.ajustes(), 4, 'uno solo');
 select is(pg_temp.cuadre(), '', 'caja = mayor');
+
+-- ============================================================ ayer con diferencia, hoy cuadra: la de ayer ya no se ajusta
+-- En una sola transacción now() no avanza y «el último arqueo cerrado» quedaría al azar.
+alter table app.arqueo alter column created_at set default clock_timestamp();
+create function pg_temp.ajuste_de(p uuid) returns uuid language sql security definer as $$ select id from app.arqueo_ajuste where conteo_id = p $$;
+-- Cuenta y cierra las cajas que el precierre todavía pide.
+create function pg_temp.resto(p_clave text) returns void language plpgsql security definer as $$
+declare v record;
+begin
+  for v in select x.caja_id, x.saldo from app.precierre p cross join lateral app.cierre_cajas(p.org_id, p.fecha, p.id) x
+           where p.org_id = pg_temp.org() and p.clave = p_clave and x.requerida and not (x.sirve and x.cerrado) loop
+    perform public.cerrar_arqueo((public.registrar_conteo('resto-' || nextval('sq'), v.caja_id, pg_temp.cortes(v.saldo), 'Recuento') ->> 'conteo_id')::uuid, null);
+  end loop;
+end $$;
+create function pg_temp.por_ajustar(p_caja text) returns text language sql as $$
+  select coalesce((d ->> 'conteo_id') || ' ' || coalesce(d ->> 'razon', 'se puede'), 'nada') from (select pg_temp.ver(p_caja) -> 'por_ajustar' as v) x
+  cross join lateral (select case when jsonb_typeof(v) = 'object' then v end as d) y $$;
+grant execute on all functions in schema pg_temp to authenticated;
+
+select pg_temp.es('2027-06-23');
+select pg_temp.con(); select pg_temp.ing(100, 'ING');
+insert into ids select 'e-ayer', pg_temp.faltando('ING', '2027-06-23');
+select pg_temp.es('2027-06-24');
+select pg_temp.con();
+select is((select public.preparar_ajuste('pre-e', (select v from ids where k = 'e-ayer'), 'Billete faltante', 'Acta ficticia') ->> 'conteo_id')::uuid,
+  (select v from ids where k = 'e-ayer'), 'antes de volver a contar se puede preparar');
+insert into ids select 'e-hoy', pg_temp.contar('ING', '2027-06-24');
+select matches(pg_temp.err(format('select public.autorizar_ajuste(%L)', pg_temp.ajuste_de((select v from ids where k = 'e-ayer')))),
+  '^P0001: Un conteo posterior', 'hoy cuadra: el preparado de ayer ya no se autoriza');
+select matches(pg_temp.ajustar((select v from ids where k = 'e-ayer')), '^P0001: ', 'ni se registra');
+select is(pg_temp.cerrar_conteo((select v from ids where k = 'e-ayer')), 'ok', 'cerrarlo sí se puede');
+select is(pg_temp.por_ajustar('ING'), (select v from ids where k = 'e-ayer') || ' Un conteo posterior de esta caja es el que vale: con esta diferencia ya no se ajusta.',
+  'y la pantalla del arqueo lo sabe antes de enviar');
+select is(pg_temp.sin_regularizar('ING'), '', 'no queda en «Diferencias sin regularizar»');
+
+-- Ayer con sobrante (un cobro sin registrar) y hoy, ya registrado, cuadra.
+select pg_temp.es('2027-06-25');
+select pg_temp.con();
+insert into ids select 'f-ayer', pg_temp.contar('ING', '2027-06-25', pg_temp.saldo('ING', '2027-06-25') + 50);
+select pg_temp.es('2027-06-26');
+select pg_temp.con(); select pg_temp.ing(50, 'ING');
+insert into ids select 'f-hoy', pg_temp.contar('ING', '2027-06-26');
+select is(pg_temp.cerrar_conteo((select v from ids where k = 'f-ayer')), 'ok', 'se cierra el de ayer');
+select matches(pg_temp.ajustar((select v from ids where k = 'f-ayer')), '^P0001: Un conteo posterior', 'el sobrante falso no se ajusta');
+
+-- Lo mismo con el día en precierre.
+select pg_temp.es('2027-06-28');
+select pg_temp.con(); select pg_temp.ing(30, 'ING');
+select is(pg_temp.err($$select public.precierre_dia('g28', '2027-06-28')$$), 'ok', 'precierre del 28');
+insert into ids select 'g-ayer', pg_temp.faltando('ING', '2027-06-28');
+select pg_temp.es('2027-06-29');
+select pg_temp.con();
+insert into ids select 'g-hoy', pg_temp.contar('ING', '2027-06-29');
+select matches(pg_temp.ajustar((select v from ids where k = 'g-ayer')), '^P0001: Un conteo posterior', 'hoy cuadra: la del día en precierre tampoco');
+select is(pg_temp.sin_regularizar('ING'), '', 'ni se lista');
+select is(pg_temp.cerrar_conteo((select v from ids where k = 'g-ayer')), 'ok', 'su arqueo se cierra igual');
+select pg_temp.resto('g28');
+select is(pg_temp.cerrar(pg_temp.cierre_de('g28')), 'ok', 'y el día');
+
+-- ============================================================ hoy cuadra y DESPUÉS se cuenta ayer: esa diferencia sí está en pie
+select pg_temp.es('2027-06-30');
+select pg_temp.con(); select pg_temp.ing(30, 'ING');
+select is(pg_temp.err($$select public.precierre_dia('g30', '2027-06-30')$$), 'ok', 'precierre del 30');
+select pg_temp.es('2027-07-01');
+select pg_temp.con();
+insert into ids select 'h-hoy', pg_temp.contar('ING', '2027-07-01');
+select is(pg_temp.cerrar_conteo((select v from ids where k = 'h-hoy')), 'ok', 'hoy cuadra y se cierra');
+insert into ids select 'h-ayer', pg_temp.faltando('ING', '2027-06-30');
+select is(pg_temp.cerrar_conteo((select v from ids where k = 'h-ayer')), 'ok', 'después ayer, con faltante');
+select pg_temp.resto('g30');
+select is(pg_temp.cerrar(pg_temp.cierre_de('g30')), 'ok', 'y el día, sin ajustar');
+select is(pg_temp.sin_regularizar('ING'), (select v from ids where k = 'h-ayer') || ' true', 'queda en «Diferencias sin regularizar»');
+select is(pg_temp.por_ajustar('ING'), (select v from ids where k = 'h-ayer') || ' se puede', 'y el arqueo la ofrece');
+select pg_temp.aux(); select ok(jsonb_typeof(pg_temp.ver('IAU') -> 'por_ajustar') = 'null', 'a la auxiliar no');
+select pg_temp.con();
+select is(pg_temp.ajustar((select v from ids where k = 'h-ayer')), 'ok', 'se ajusta');
+select is(pg_temp.por_ajustar('ING'), 'nada', 'ajustada, ya no se ofrece');
+
+-- ============================================================ con un día en precierre, el arqueo de hoy dice por qué antes de enviar
+select pg_temp.es('2027-07-02');
+select pg_temp.con(); select pg_temp.ing(30, 'ING');
+select is(pg_temp.err($$select public.precierre_dia('g0702', '2027-07-02')$$), 'ok', 'precierre del 2 de julio');
+select pg_temp.es('2027-07-05');
+select pg_temp.con();
+insert into ids select 'i-hoy', pg_temp.faltando('ING', '2027-07-05');
+select is(pg_temp.cerrar_conteo((select v from ids where k = 'i-hoy')), 'ok', 'se cierra el de hoy con faltante');
+select is(pg_temp.por_ajustar('ING'), (select v from ids where k = 'i-hoy') || ' Primero termina el día 02/07/2027, que sigue en precierre.', 'con la razón');
+select is(pg_temp.cuadre(), '', 'caja = mayor al final');
 
 select * from finish();
 rollback;

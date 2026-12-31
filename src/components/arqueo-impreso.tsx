@@ -51,7 +51,7 @@ function Hoja({ c }: { c: Conteo }) {
             <tbody>
               {c.usuarios.length === 0 && !c.anteriores && <tr><td colSpan={3}>Sin movimientos.</td></tr>}
               {c.usuarios.map((u, i) => <tr key={i}><td>{u.usuario}</td><td>{m(u.entradas)}</td><td>{m(u.salidas)}</td></tr>)}
-              {c.anteriores && <tr><td>De días anteriores sin cerrar</td><td>{m(c.anteriores.entradas)}</td><td>{m(c.anteriores.salidas)}</td></tr>}
+              {c.anteriores && <tr><td>De días anteriores, sin arqueo cerrado</td><td>{m(c.anteriores.entradas)}</td><td>{m(c.anteriores.salidas)}</td></tr>}
             </tbody>
           </table>
         </div>

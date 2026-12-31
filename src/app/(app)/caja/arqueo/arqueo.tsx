@@ -14,7 +14,8 @@ import { FormAjuste } from "../cierre/form-ajuste";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number | string; cortes_usd: number[] | null; pendiente: Conteo | null; ultimo: Conteo | null; hoy: string; dia: string; atrasados: string[]; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number | string; cortes_usd: number[] | null; pendiente: Conteo | null; ultimo: Conteo | null; hoy: string; dia: string; atrasados: string[]; precierre: string | null; posterior: number | string | null; pide_motivo: boolean; por_ajustar?: PorAjustar | null };
+type PorAjustar = { conteo_id: string; dia: string; diferencia: number | string; razon: string | null }; // del último arqueo cerrado; solo para quien ajusta
 export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null; motivo: string | null };
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
@@ -41,11 +42,13 @@ export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historia
   const pideMotivo = datos.pide_motivo || exigido;
   const motivoRef = useRef<HTMLInputElement>(null);
   // Pestaña vieja: si la base ya tiene otro conteo pendiente (se recontó en otra pantalla), se muestra ese.
-  const [visto, setVisto] = useState(datos.pendiente?.conteo_id ?? null);
+  const [visto, setVisto] = useState({ id: datos.pendiente?.conteo_id ?? null, dia: datos.dia });
   const vigente = datos.pendiente?.conteo_id ?? null;
-  if (vigente !== visto) {
-    setVisto(vigente);
+  if (vigente !== visto.id || datos.dia !== visto.dia) {
+    setVisto({ id: vigente, dia: datos.dia });
     if (datos.pendiente) { setConteo(datos.pendiente); setJustificar(false); setJust(""); }
+    // Cambió la fecha con la pantalla abierta: el conteo del día anterior queda en su aviso; las casillas y el error no se tocan.
+    else if (datos.dia !== visto.dia) { setConteo(null); setJustificar(false); setJust(""); }
     else if (conteoObsoleto(conteo, vigente)) { setConteo(null); setJustificar(false); setJust(""); setError("Otra persona ya cerró este conteo. Mira «Arqueos anteriores»; si hace falta, cuenta de nuevo."); }
   }
   const [paraImprimir, setParaImprimir] = useState<Conteo | null>(null);
@@ -125,6 +128,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historia
       if (r.error) { setError(r.error); return; }
       const c = await detalleConteo(id);
       if (c.ok) setConteo(c.conteo); else setError(c.error);
+      resultadoRef.current?.focus(); // el formulario desaparece: el foco no se pierde
       ir.refresh();
     });
   };
@@ -149,6 +153,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historia
   }
 
   const u = datos.ultimo;
+  const porAjustar = datos.por_ajustar;
   const tabla = (cortes: number[], desde: number, m: string, rotulo: string) => (
     <table className="tbl arq-tabla">
       <thead><tr><th scope="col">{rotulo}</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Subtotal</th></tr></thead>
@@ -174,6 +179,9 @@ export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historia
           <p key={d} className="warn" role="note"><Icono nombre="triangle-alert" /><span>El día {fecha(d)} quedó sin cerrar.</span>
             <Link href={rutaArqueo(datos.caja.id, d)} className="btn">Terminar el {fecha(d).slice(0, 5)}</Link></p>
         ))}
+        {porAjustar && !porAjustar.razon && porAjustar.conteo_id !== conteo?.conteo_id && (
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>El arqueo del {fecha(porAjustar.dia)} quedó sin ajustar. {textoDiferencia(cents(porAjustar.diferencia), mon)}: se registra en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>.</span></p>
+        )}
         <div className="sec-head"><h2 id="arq-cont" className="sec">{conteo ? "Conteo guardado" : sePuedeContar ? `Contar ${datos.caja.nombre}` : datos.caja.nombre}</h2>
           {u && !conteo && <span className="hint">Último arqueo cerrado: {fecha(u.fecha)} {u.hora}</span>}</div>
         {!conteo && !datos.precierre && !atrasado && (
@@ -186,7 +194,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historia
           <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(datos.posterior, mon, datos.precierre)}</span></p>
         )}
         {conteo ? (
-          <Resultado c={conteo} ajusta={ajusta} alAjustar={ajustar} recontable={sePuedeContar} mon={conteo.moneda} justificar={justificar} just={just} setJust={setJust} pendiente={pendiente} imprimiendo={imprimiendo}
+          <Resultado c={conteo} porAjustar={ajusta && porAjustar?.conteo_id === conteo.conteo_id ? porAjustar : null} alAjustar={ajustar} recontable={sePuedeContar} mon={conteo.moneda} justificar={justificar} just={just} setJust={setJust} pendiente={pendiente} imprimiendo={imprimiendo}
             resultadoRef={resultadoRef} alRecontar={recontar} alCerrar={() => (cents(conteo.diferencia) === 0 ? cerrar() : justificar ? cerrar() : setJustificar(true))}
             alImprimir={() => void imprimir(conteo.conteo_id, conteo)} />
         ) : !sePuedeContar ? (
@@ -230,7 +238,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historia
             </div>
           </form>
         )}
-        {conteo && <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>}
+        {(conteo || !sePuedeContar) && <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>}
       </div>}
 
       <div className="arq-der">
@@ -259,8 +267,8 @@ export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historia
   );
 }
 
-function Resultado({ c, ajusta, recontable, alAjustar, mon, justificar, just, setJust, pendiente, imprimiendo, resultadoRef, alRecontar, alCerrar, alImprimir }: {
-  c: Conteo; ajusta: boolean; recontable: boolean; alAjustar: (motivo: string, respaldo: string) => void; mon: string; justificar: boolean; just: string; setJust: (s: string) => void; pendiente: boolean; imprimiendo: boolean;
+function Resultado({ c, porAjustar, recontable, alAjustar, mon, justificar, just, setJust, pendiente, imprimiendo, resultadoRef, alRecontar, alCerrar, alImprimir }: {
+  c: Conteo; porAjustar: PorAjustar | null; recontable: boolean; alAjustar: (motivo: string, respaldo: string) => void; mon: string; justificar: boolean; just: string; setJust: (s: string) => void; pendiente: boolean; imprimiendo: boolean;
   resultadoRef: React.RefObject<HTMLHeadingElement | null>; alRecontar: () => void; alCerrar: () => void; alImprimir: () => void;
 }) {
   const dif = cents(c.diferencia);
@@ -289,13 +297,13 @@ function Resultado({ c, ajusta, recontable, alAjustar, mon, justificar, just, se
         )}
         {c.motivo && <p className="hint">Motivo del nuevo conteo: {c.motivo}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Movido por cada usuario desde el arqueo anterior">
-          <table className="tbl">
+          <table className="tbl tbl-envuelve">
             <caption className="arq-cap">Movido desde el arqueo anterior</caption>
             <thead><tr><th scope="col">Usuario</th><th scope="col" className="num">Entró</th><th scope="col" className="num">Salió</th></tr></thead>
             <tbody>
               {c.usuarios.length === 0 && !c.anteriores ? <tr><td colSpan={3} className="vacio">Nadie registró movimientos en esta caja.</td></tr>
                 : c.usuarios.map((x, i) => <tr key={i}><td className="cut" title={x.usuario}>{x.usuario}</td><td className="num">{formatearMonto(cents(x.entradas))}</td><td className="num">{formatearMonto(cents(x.salidas))}</td></tr>)}
-              {c.anteriores && <tr><th scope="row">De días anteriores sin cerrar</th><td className="num">{formatearMonto(cents(c.anteriores.entradas))}</td><td className="num">{formatearMonto(cents(c.anteriores.salidas))}</td></tr>}
+              {c.anteriores && <tr><th scope="row">De días anteriores, sin arqueo cerrado</th><td className="num">{formatearMonto(cents(c.anteriores.entradas))}</td><td className="num">{formatearMonto(cents(c.anteriores.salidas))}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -318,10 +326,10 @@ function Resultado({ c, ajusta, recontable, alAjustar, mon, justificar, just, se
               placeholder="Ej.: billete de Bs 20 dañado, se cambia el lunes" />
             <span className="hint">El sistema no ajusta nada solo: la diferencia queda registrada con tu justificación.</span></div>
         ) : null}
-        {ajusta && cerrado && dif !== 0 && !c.ajuste && (
+        {porAjustar && cerrado && !c.ajuste && (
           <div>
             <h3 className="arq-cap">Ajuste de la diferencia</h3>
-            <FormAjuste caja={c.caja_nombre} pendiente={pendiente} alRegistrar={alAjustar} />
+            {porAjustar.razon ? <p className="hint">{porAjustar.razon}</p> : <FormAjuste caja={c.caja_nombre} pendiente={pendiente} alRegistrar={alAjustar} />}
           </div>
         )}
         <div className="arq-acciones">

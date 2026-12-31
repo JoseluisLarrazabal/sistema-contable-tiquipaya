@@ -244,6 +244,12 @@ export function Traspasos({ modo, org, usuario, soloLectura, inicial }: { modo: 
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  // Un envío restaurado sin haber leído las cajas no sabe de qué pantalla es: al llegar, se va a la suya (aquí el destino quedaría puesto y oculto).
+  useEffect(() => {
+    const suyo = modoDe(f, cajas);
+    if (suyo && suyo !== modo) ir.replace(rutaTraspasos(suyo));
+  }, [cajas]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const err = (campo: string) => falla?.campo === campo || undefined;
   const desc = (campo: string, ayuda?: string) => [ayuda, err(campo) && "tr-err"].filter(Boolean).join(" ") || undefined;
   const opcion = (c: CajaSaldo) => <option key={c.codigo} value={c.codigo}>{c.nombre} · {monto(c.saldo, c.moneda)}</option>;
