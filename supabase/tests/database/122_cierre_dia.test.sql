@@ -419,7 +419,7 @@ select is((select j from uno), '{"aux": "42501", "igual": true, "ajustes": 1, "i
   'registrar_ajuste: la contadora lo registra en un paso, repetirlo no duplica y la auxiliar no puede');
 
 -- Ajuste (puntos 8 a 10)
-select matches(pg_temp.err($$select public.preparar_ajuste('x', pg_temp.cid('control'), 'motivo', 'acta')$$), '^P0001: Hay un conteo más reciente', 'no se ajusta un conteo que ya no es el último');
+select matches(pg_temp.err($$select public.preparar_ajuste('x', pg_temp.cid('control'), 'motivo', 'acta')$$), '^P0001: Primero termina el día', 'el conteo de control es de hoy: con un día en precierre, no se ajusta');
 select matches(pg_temp.err($$select public.preparar_ajuste('x', pg_temp.cid('ceo-aho'), 'motivo', 'acta')$$), '^P0001: Ese conteo cuadra', 'sin diferencia no hay ajuste');
 select matches(pg_temp.err($$select public.preparar_ajuste('x', pg_temp.cid('ceo'), 'motivo', ' ')$$), '^P0001: Escribe el respaldo', 'exige respaldo');
 select lives_ok($$select public.preparar_ajuste('aj-ceo', pg_temp.cid('ceo'), 'Billete faltante', 'Acta ficticia 1')$$, 'CON prepara el ajuste');
@@ -887,7 +887,8 @@ create function pg_temp.cuadro() returns text language sql security definer as $
   with c as (
     select x.caja_id, x.n, x.esperado, x.saldo_inicial, x.hasta_seq, a.id is not null as cerrado,
       coalesce((select p.fecha from app.precierre p where p.org_id = x.org_id and p.id = x.precierre_id), x.fecha) as dia,
-      app.arqueo_conteo_json(x.org_id, x.id) -> 'usuarios' as u
+      (app.arqueo_conteo_json(x.org_id, x.id) -> 'usuarios') || coalesce((select jsonb_build_array(e || jsonb_build_object('neto', (e ->> 'entradas')::numeric - (e ->> 'salidas')::numeric))
+        from app.arqueo_anteriores(x.org_id, x.id) e where e is not null), '[]'::jsonb) as u
     from app.arqueo_conteo x left join app.arqueo a on a.org_id = x.org_id and a.conteo_id = x.id where x.org_id = pg_temp.org()
   ), s as (
     select c.*, coalesce((select sum((e ->> 'neto')::numeric) from jsonb_array_elements(c.u) e), 0) as movido,
@@ -980,7 +981,7 @@ select matches((select j ->> 'autorizar' from r2), '^P0001: Después de este con
 select is((select j ->> 'gastos' from r2), '0', 'sin gasto');
 
 create temp table r3 as select pg_temp.caso_antes() as j;
-select is((select j ->> 'viejo' from r3), 'Ese conteo ya no sirve: cuenta de nuevo la caja.', 'un conteo anterior al precierre se lista, y dice que no sirve');
+select matches((select j ->> 'viejo' from r3), '^Primero termina el día [0-9/]+, que sigue en precierre\.$', 'un conteo anterior al precierre se lista, y dice que no sirve');
 select is((select j -> 'ajustable' from r3), 'true'::jsonb, 'un repetido de hoy anulado antes de contar no estorba');
 
 select is((select j -> 'despues' from r3), 'true'::jsonb, 'ni uno cobrado y anulado después de contar');

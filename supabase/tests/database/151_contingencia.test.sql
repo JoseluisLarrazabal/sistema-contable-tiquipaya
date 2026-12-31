@@ -159,7 +159,11 @@ set local role authenticated;
 select lives_ok($$select pg_temp.libre('c0000000-0000-0000-0000-000000000014', '23', true)$$, 'se registra un papel después de contar');
 reset role;
 select matches(app.conteo_superado('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('conteo')), 'recibo 23 del talonario.*cuenta de nuevo', 'ese conteo ya no vale');
-select is((select jsonb_path_query_first(app.arqueo_usuarios('aaaaaaaa-0000-0000-0000-000000000001', c.id), '$[*] ? (@.usuario == "aux@test.local")') ->> 'usuario' from app.arqueo_conteo c where c.clave = 'conteo-1'),
+-- «Movido por cada usuario» es del día contado: para ver quién cobró el papel se cuenta el día del recibo.
+insert into app.arqueo_conteo (org_id, caja_id, moneda, clave, huella, detalle, contado, esperado, diferencia, saldo_inicial, desde_seq, hasta_seq, corte, fecha, creado_por)
+select org_id, caja_id, moneda, 'conteo-0', huella, detalle, contado, esperado, diferencia, saldo_inicial, desde_seq, hasta_seq, corte, '2027-06-13', creado_por
+from app.arqueo_conteo where clave = 'conteo-1';
+select is((select jsonb_path_query_first(app.arqueo_usuarios('aaaaaaaa-0000-0000-0000-000000000001', c.id), '$[*] ? (@.usuario == "aux@test.local")') ->> 'usuario' from app.arqueo_conteo c where c.clave = 'conteo-0'),
   'aux@test.local', 'en el arqueo sale a nombre de quien cobró');
 -- Un ajuste vivo de esa caja, con fecha igual o posterior a la del papel.
 insert into app.serie (org_id, codigo, nombre, anio) values ('aaaaaaaa-0000-0000-0000-000000000001', 'AJ', 'Ajustes de arqueo', 2027);

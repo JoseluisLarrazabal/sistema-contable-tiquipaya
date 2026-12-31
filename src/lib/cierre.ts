@@ -28,6 +28,9 @@ export type EstadoCierre = {
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
 
+// El arqueo abre en hoy; `dia`: uno anterior que quedó sin cerrar.
+export const rutaArqueo = (caja: string, dia?: string) => `/caja/arqueo?caja=${caja}${dia ? `&dia=${dia}` : ""}`;
+
 // `cierre`: la fecha que llevaba el pase al cerrar el día, si después se cambió. `sugerida`: el siguiente día hábil; null si ya no se puede mover.
 export const dma = (f: string) => f.split("-").reverse().join("/");
 export const centavos = (v: number | string) => aCentavos(Number(v));

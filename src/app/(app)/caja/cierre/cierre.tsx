@@ -10,7 +10,8 @@ import { FechaTexto } from "@/components/fecha-texto";
 import { imprimirComo } from "@/lib/imprimir";
 import { detallesConteos, type Conteo } from "../arqueo/acciones";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { arqueosDelDia, avisoPosterior, avisoReapertura, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, puedeQuedar, sinDiaMisCajas, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre, type CierreHecho, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { arqueosDelDia, avisoPosterior, avisoReapertura, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, puedeQuedar, rutaArqueo, sinDiaMisCajas, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre, type CierreHecho, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { FormAjuste } from "./form-ajuste";
 import { autorizarAjuste, cambiarFechaPase, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -146,7 +147,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
 
       <h2 className="sec" id="cie-cajas">{p ? "2. Contar las cajas" : aux ? "Mis cajas" : "Cajas"}</h2>
       {e.cajas.length === 0 ? <p className="hint">{aux ? "No tienes cajas para cerrar." : "No hay cajas de efectivo configuradas."}</p> : (
-        <Tarjetas etiqueta="cie-cajas" cajas={e.cajas} hasta={p?.fecha} cerrado={cerrado} soloLectura={soloLectura} diferencias={e.diferencias} />
+        <Tarjetas etiqueta="cie-cajas" cajas={e.cajas} hasta={p?.fecha} hoy={e.hoy} cerrado={cerrado} soloLectura={soloLectura} diferencias={e.diferencias} />
       )}
 
       {p && <ImprimirArqueos {...arqueosDelDia(e.cajas)} />}
@@ -168,7 +169,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
             <p>Lo hizo el {x.hora}. Las puede cerrar quien las usa, o Contabilidad desde aquí.</p>
             {!soloLectura && <Reabrir id={x.id} titulo={`Reabrir el precierre de ${x.usuario ?? "—"}`} exito={avisoReapertura("esas cajas", x.fecha, e.barrera)} pendiente={pendiente} enviar={enviar} />}
           </div>
-          <Tarjetas etiqueta={`pa-${x.id}`} cajas={x.cajas} hasta={x.fecha} cerrado={false} soloLectura={soloLectura} diferencias={e.diferencias} />
+          <Tarjetas etiqueta={`pa-${x.id}`} cajas={x.cajas} hasta={x.fecha} hoy={e.hoy} cerrado={false} soloLectura={soloLectura} diferencias={e.diferencias} />
           <ImprimirArqueos {...arqueosDelDia(x.cajas)} dia={x.fecha} />
           {cerrar(`Cerrar las cajas de ${x.usuario ?? "—"} del ${dma(x.fecha)}`, "sus cajas", x, x.cajas, x.manana)}
         </section>
@@ -183,8 +184,8 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
   );
 }
 
-function Tarjetas({ etiqueta, cajas, hasta, cerrado, soloLectura, diferencias }: {
-  etiqueta: string; cajas: CajaCierre[]; hasta?: string; cerrado: boolean; soloLectura: boolean; diferencias: DiferenciaCierre[]; // hasta: el día en precierre
+function Tarjetas({ etiqueta, cajas, hasta, hoy, cerrado, soloLectura, diferencias }: {
+  etiqueta: string; cajas: CajaCierre[]; hasta?: string; hoy: string; cerrado: boolean; soloLectura: boolean; diferencias: DiferenciaCierre[]; // hasta: el día en precierre
 }) {
   return (
     <ul className="cajas cie-cajas" aria-labelledby={etiqueta}>
@@ -206,7 +207,7 @@ function Tarjetas({ etiqueta, cajas, hasta, cerrado, soloLectura, diferencias }:
             {hasta && paso !== "listo" && avisoPosterior(c.posterior, c.moneda, hasta) && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(c.posterior, c.moneda, hasta)}</span></p>}
             {sinContar ? <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{sinContar}</span></p>
               : hasta && <p className={`cie-paso${paso === "listo" ? " okmsg" : ""}`}><Icono nombre={paso === "listo" ? "check" : "circle-alert"} />{PASO[paso]}</p>}
-            {!soloLectura && hasta && paso !== "listo" && <Link href={`/caja/arqueo?caja=${c.caja_id}`} className="btn">{paso === "sin_cerrar" ? "Cerrar arqueo" : "Contar"}<span className="sr"> de {c.nombre}</span></Link>}
+            {!soloLectura && hasta && paso !== "listo" && <Link href={rutaArqueo(c.caja_id, hasta < hoy ? hasta : undefined)} className="btn">{paso === "sin_cerrar" ? "Cerrar arqueo" : "Contar"}<span className="sr"> de {c.nombre}</span></Link>}
           </li>
         );
       })}
@@ -362,8 +363,6 @@ function Diferencia({ d, soloLectura, autoriza, posterior, pendiente, enviar }: 
   d: DiferenciaCierre; soloLectura: boolean; autoriza: boolean; posterior: string | null; pendiente: boolean;
   enviar: Enviar;
 }) {
-  const [motivo, setMotivo] = useState("");
-  const [respaldo, setRespaldo] = useState("");
   const texto = textoDiferencia(centavos(d.diferencia), d.moneda);
   const a = d.ajuste;
   return (
@@ -385,13 +384,8 @@ function Diferencia({ d, soloLectura, autoriza, posterior, pendiente, enviar }: 
       ) : !d.ajustable ? <p className="hint">{d.razon}</p> : soloLectura || !autoriza ? <p className="hint">Sin ajuste registrado.</p> : (
         <details className="acc">
           <summary>Registrar el ajuste</summary>
-          <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`ajuste:${d.conteo_id}`, (c) => registrarAjuste(c, d.conteo_id, motivo, respaldo), `Ajuste de ${d.caja_nombre} registrado.`); }}>
-            <div className="field"><label htmlFor={`aj-m-${d.conteo_id}`}>Motivo</label>
-              <input id={`aj-m-${d.conteo_id}`} className="input" required minLength={3} maxLength={300} value={motivo} onChange={(x) => setMotivo(x.target.value)} autoComplete="off" /></div>
-            <div className="field"><label htmlFor={`aj-r-${d.conteo_id}`}>Respaldo (acta, informe o nota)</label>
-              <input id={`aj-r-${d.conteo_id}`} className="input" required maxLength={200} value={respaldo} onChange={(x) => setRespaldo(x.target.value)} autoComplete="off" /></div>
-            <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Registrar el ajuste<span className="sr"> de {d.caja_nombre}</span></button></div>
-          </form>
+          <FormAjuste caja={d.caja_nombre} pendiente={pendiente}
+            alRegistrar={(motivo, respaldo) => enviar(`ajuste:${d.conteo_id}`, (c) => registrarAjuste(c, d.conteo_id, motivo, respaldo), `Ajuste de ${d.caja_nombre} registrado.`)} />
         </details>
       )}
     </div>

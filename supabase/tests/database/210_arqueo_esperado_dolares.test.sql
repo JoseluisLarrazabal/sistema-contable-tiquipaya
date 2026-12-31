@@ -47,8 +47,8 @@ grant all on e to authenticated;
 grant execute on all functions in schema pg_temp to authenticated;
 
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname = 'registrar_conteo'), 1, 'una sola registrar_conteo');
-select ok(not has_function_privilege('anon', 'public.registrar_conteo(text, uuid, jsonb, text, jsonb)', 'execute'), 'anon no la ejecuta');
-select ok(has_function_privilege('authenticated', 'public.registrar_conteo(text, uuid, jsonb, text, jsonb)', 'execute'), 'authenticated sí');
+select ok(not has_function_privilege('anon', 'public.registrar_conteo(text, uuid, jsonb, text, jsonb, date)', 'execute'), 'anon no la ejecuta');
+select ok(has_function_privilege('authenticated', 'public.registrar_conteo(text, uuid, jsonb, text, jsonb, date)', 'execute'), 'authenticated sí');
 
 set local role authenticated;
 -- La auxiliar cuenta su caja y ve el esperado; ahí no se cuentan dólares.

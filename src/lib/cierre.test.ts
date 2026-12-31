@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, avisoReapertura, sinDiaMisCajas, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, avisoReapertura, sinDiaMisCajas, tarjetaAjustada, rutaArqueo, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -103,4 +103,9 @@ test("los arqueos del día: salen los cerrados y se dice cuál falta", () => {
     arqueos: ["c1"],
     faltan: ["Auxiliar (falta cerrar el arqueo)", "Delegado (falta contar)", "Ahorro (falta contar)"],
   });
+});
+
+test("el enlace al arqueo lleva el día solo para terminar uno anterior", () => {
+  assert.equal(rutaArqueo("c1"), "/caja/arqueo?caja=c1");
+  assert.equal(rutaArqueo("c1", "2026-12-29"), "/caja/arqueo?caja=c1&dia=2026-12-29");
 });
