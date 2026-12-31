@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avisos, coincide, enmascarar, formatearFecha, formatearPlaca, opcionExacta, prepararFilas, type Fila } from "./buscar.ts";
+import { coincide, enmascarar, formatearFecha, formatearPlaca, delTitular, filaDe, homonimosDe, opcionExacta, prepararFilas, type Fila } from "./buscar.ts";
 
 const fila = (o: Partial<Fila>): Fila => ({
   persona_id: "p1", persona_codigo: "PER-1", nombre: "Juan Mamani Quispe", documento_enmascarado: null, es_socio: true,
@@ -11,29 +11,35 @@ const fila = (o: Partial<Fila>): Fila => ({
 test("homónimo: mismo nombre sin acentos ni mayúsculas, otra persona", () => {
   const a = fila({});
   const b = fila({ persona_id: "p2", persona_codigo: "PER-2", nombre: "JUAN  mamaní quispe", vehiculo_id: "v2" });
-  assert.deepEqual(avisos(a, [a, b]).homonimos.map((f) => f.persona_id), ["p2"]);
+  assert.deepEqual(homonimosDe(a, [a, b]).map((f) => f.persona_id), ["p2"]);
 });
 
-test("homónimo: una persona con dos vehículos no es homónimo de sí misma", () => {
+test("homónimo: ni una persona con dos vehículos, ni repetido en varias filas", () => {
   const a = fila({});
-  const b = fila({ vehiculo_id: "v2", placa_actual: "1904XCV" });
-  const r = avisos(a, [a, b]);
-  assert.equal(r.homonimos.length, 0);
-  assert.deepEqual(r.otrosVehiculos.map((f) => f.vehiculo_id), ["v2"]);
+  assert.equal(homonimosDe(a, [a, fila({ vehiculo_id: "v2" })]).length, 0);
+  assert.equal(homonimosDe(a, [a, fila({ persona_id: "p2", vehiculo_id: "v2" }), fila({ persona_id: "p2", vehiculo_id: "v3" })]).length, 1);
 });
 
-test("otros vehículos: ignora la fila sin vehículo y los vehículos de baja", () => {
-  const a = fila({});
-  const sin = fila({ vehiculo_id: null, placa_actual: null });
-  const baja = fila({ vehiculo_id: "v3", baja_fecha: "2025-06-30" });
-  assert.equal(avisos(a, [a, sin, baja]).otrosVehiculos.length, 0);
+const suyo = (id: string, es_doble = false) => ({ vehiculo_id: id, vehiculo_codigo: id, linea: "101", modalidad: "hoja_ruta", placa_actual: "1904XCV", nro_movil: null, es_doble });
+
+test("vehículos del titular: con uno solo no hay lista; la doble lleva a su titular", () => {
+  const titular = fila({ es_doble: false }), doble = fila({ vehiculo_id: "v2", es_doble: true });
+  const leidos = { de: "v1", suyos: [suyo("v1"), suyo("v2", true)] };
+  assert.deepEqual(delTitular(titular, { de: "v1", suyos: [suyo("v1")] }), { lista: [], titulares: [] });
+  assert.equal(delTitular(titular, leidos).lista.length, 2);
+  assert.equal(delTitular(titular, leidos).titulares.length, 0);
+  assert.deepEqual(delTitular(doble, leidos).titulares.map((s) => s.vehiculo_id), ["v1"]); // lo leído con el otro vale
+  assert.deepEqual(delTitular(doble, { de: "v2", suyos: [suyo("v2", true)] }), { lista: [], titulares: [] }); // doble sin titular
 });
 
-test("homónimo repetido en varias filas se avisa una sola vez", () => {
-  const a = fila({});
-  const b1 = fila({ persona_id: "p2", vehiculo_id: "v2" });
-  const b2 = fila({ persona_id: "p2", vehiculo_id: "v3" });
-  assert.equal(avisos(a, [a, b1, b2]).homonimos.length, 1);
+test("vehículos del titular: lo de otro titular no se muestra, y un vehículo de baja ve los que siguen", () => {
+  assert.deepEqual(delTitular(fila({ vehiculo_id: "x" }), { de: "v1", suyos: [suyo("v1"), suyo("v2")] }).lista, []);
+  assert.equal(delTitular(fila({ vehiculo_id: "x", baja_fecha: "2025-06-30" }), { de: "x", suyos: [suyo("v1")] }).lista.length, 1);
+});
+
+test("pasar a otro vehículo del titular: mismos datos de la persona, sin lo de la placa buscada", () => {
+  const f = filaDe(fila({ baja_fecha: "2025-06-30", placa_historica: true, bloqueado: true }), suyo("v2", true));
+  assert.deepEqual([f.nombre, f.vehiculo_id, f.es_doble, f.baja_fecha, f.placa_historica, f.bloqueado], ["Juan Mamani Quispe", "v2", true, null, null, undefined]);
 });
 
 test("formato de placa y fecha", () => {

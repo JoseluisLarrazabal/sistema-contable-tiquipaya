@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
-import { formatearPlaca, type Fila } from "@/lib/buscar";
+import { formatearPlaca, type Fila, type Suyos } from "@/lib/buscar";
 import { aBs, aCentavos, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
@@ -38,7 +38,10 @@ type Papel = "recibo" | "hoja";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 
-export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; conAhorro: boolean; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
+export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, alSuyos }: {
+  elegida: Fila | null; rol: Rol; conAhorro: boolean; alNuevo: () => void; alOcupado: (ocupado: boolean) => void;
+  alEscrito: (escrito: boolean) => void; alSuyos: (s: Suyos) => void;
+}) {
   const puedeAnular = escribe(rol);
   const papel = usePapel(); // recibo del talonario de contingencia
   const vehiculo = elegida?.vehiculo_id ?? null;
@@ -58,6 +61,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const ahorroRef = useRef<HTMLInputElement>(null);
   const guardarHabitualRef = useRef<HTMLButtonElement>(null);
   const quitarHabitualRef = useRef<HTMLButtonElement>(null);
+  const tocado = useRef(false); // la cajera cambió algo de este cobro (semanas, ahorro, precio, caja)
   const [efectivoTxt, setEfectivoTxt] = useState("");
   const [caja, setCaja] = useState(""); // lo elegido para este cobro; "": la habitual
   const [cajaAhorro, setCajaAhorro] = useState("");
@@ -131,6 +135,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       return false;
     }
     setDatos(r.datos);
+    alSuyos({ de: vehiculo, suyos: r.datos.suyos });
     setCajasLeidas(r.cajas);
     if (modoCarga === "pendiente") return true;
     setCarga("ok");
@@ -212,6 +217,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     alOcupado(bloqueado);
     // Sin limpieza: al ocultarse la pantalla (Activity) el cobro sigue por confirmar y el buscador no debe creer que quedó libre.
   }, [bloqueado, alOcupado]);
+
+  useEffect(() => { alEscrito(fase === "edicion" && (tocado.current || efectivoTxt.trim() !== "")); });
 
   useEffect(() => {
     if (fase !== "enviando" && fase !== "pendiente") return;
@@ -316,6 +323,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   }
 
   function cambioDeCobro() {
+    tocado.current = true;
     clave.current = null;
     envio.current = null;
     sinRespuesta.current = false;
@@ -458,6 +466,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
 
   function descartar() {
     cambioDeCobro();
+    tocado.current = false;
     setEnviado(null);
     setEfectivoTxt(""); // el efectivo puesto era del cobro descartado
     setPrecioEscrito(null);
@@ -470,6 +479,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   // Tras cobrar la nivelación: se recarga el vehículo y el panel vuelve a las semanas (o a la siguiente gestión por nivelar).
   function seguirConSemanas() {
     cambioDeCobro();
+    tocado.current = false;
     setEnviado(null);
     setHecho(null);
     setNivelando(false);

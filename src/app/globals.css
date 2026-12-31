@@ -152,6 +152,14 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .kv .v { font-weight: 700; font-size: var(--text-lg); overflow-wrap: anywhere; }
 .titular { display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
 .btn-otro { align-self: flex-start; }
+.veh-cobro { display: flex; flex-wrap: wrap; } .veh-cobro .veh-mod { flex-basis: 100%; }
+.veh-suyos { border-top: 1px solid var(--color-ink); padding: 8px 16px 12px; }
+.veh-suyos .k { font-size: var(--text-sm); color: var(--color-ink-mute); font-weight: 500; }
+.veh-suyos ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.veh-suyos button { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 6px 10px; font: inherit; color: inherit; text-align: left; background: var(--color-surface); border: 1px solid var(--color-ink); border-radius: var(--radius); cursor: pointer; }
+.veh-suyos button[aria-current] { background: var(--color-accent-weak); box-shadow: inset 0 0 0 2px var(--color-ink); cursor: default; }
+.veh-suyos button:disabled { opacity: .55; cursor: not-allowed; }
+.warns-arriba { border-top: 0; border-bottom: 1px solid var(--color-ink); }
 .veh-mod { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; min-width: 0; }
 .veh-mod legend { padding: 0; font-size: var(--text-sm); color: var(--color-ink-mute); font-weight: 500; }
 .veh-mod .eg-modo label { cursor: default; color: var(--color-ink-mute); }
