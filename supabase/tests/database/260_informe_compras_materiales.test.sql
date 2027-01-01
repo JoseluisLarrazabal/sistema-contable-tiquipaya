@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(28);
 
 -- Informe «Compras de materiales por periodo» y la compra al contado con número de egreso y comprobante (31-dic, puntos 5 a 7).
 -- Informe: solo compras (al contado y por pagar), anuladas de las dos formas, bordes de fecha,
@@ -166,6 +166,11 @@ select is(concat_ws(' / ', pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'eg
     (select string_agg(x, ', ' order by x) from regexp_split_to_table(replace(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'glosa', 'Compra de ', ''), ', ') x),
     jsonb_array_length(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas')),
   'true / Proveedora Ficticia / 2 × Letrero, 3 × Panter / 2', 'el comprobante dice a quién, qué y cuánto, con todos los artículos');
+select is((select string_agg((x ->> 'cantidad')::float8 || ' × ' || (x ->> 'precio')::float8 || ' = ' || (x ->> 'importe')::float8, '; ' order by x ->> 'concepto_codigo')
+  from jsonb_array_elements(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas') x),
+  (select string_agg(l.cantidad::float8 || ' × ' || round(l.importe / l.cantidad, 2)::float8 || ' = ' || l.importe::float8, '; ' order by k.codigo)
+  from app.operacion_linea l join app.concepto k on k.id = l.concepto_id where l.operacion_id = pg_temp.id('c1', 'operacion_id')),
+  'con el precio de cada unidad, no el total de la línea');
 select is((select count(*)::int from jsonb_array_elements(public.informe_movimientos('egresos', '2027-06-10', '2027-06-10') -> 'filas') x
   where x ->> 'concepto' in ('PANTER', 'LETRERO')), 5, 'y salen en el informe de egresos, con la anulada');
 

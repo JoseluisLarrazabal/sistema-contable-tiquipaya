@@ -65,4 +65,8 @@ select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])',
 select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])', '''glosa'', d.glosa, ''respaldo'', d.respaldo,',
   '''glosa'', coalesce(d.glosa, app.glosa_compra(o.org_id, o.id)), ''respaldo'', coalesce(d.respaldo, o.numero_externo),');
 
+-- La compra guarda el costo de la línea, no el precio: el unitario del comprobante sale de dividirlo (antes repetía el total).
+select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])', 'coalesce(l.precio, l.importe)', 'coalesce(l.precio, round(l.importe / l.cantidad, 2))');
+select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])', 'coalesce(x.precio, x.importe)', 'coalesce(x.precio, round(x.importe / x.cantidad, 2))');
+
 drop function pg_temp.parchar_31dic(regprocedure, text, text);
