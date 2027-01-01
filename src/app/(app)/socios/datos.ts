@@ -5,7 +5,7 @@ import type { Movimiento, Saldo } from "../ahorros/acciones";
 import type { PrimeraSemana } from "@/lib/ahorro-habitual";
 import { hoyIso } from "@/lib/fechas";
 import { UUID } from "@/lib/socios-entrada";
-import { deudaDe, leerDatosCobro } from "@/lib/cobro-vehiculo";
+import { adelantoDe, deudaDe, leerDatosCobro } from "@/lib/cobro-vehiculo";
 import { formatearPlaca } from "@/lib/buscar";
 import { monto } from "../cuentas/comun";
 import type { Moneda } from "../cuentas/datos";
@@ -121,7 +121,7 @@ export async function hojasPrevias(id: string): Promise<HojaPrevia[]> {
   return (ok(await sb.from("v_hojas_previas").select("*").eq("vehiculo_id", id).order("gestion", { ascending: false })) ?? []) as HojaPrevia[];
 }
 
-// Lo que conviene cobrar antes de dar de baja (no lo impide): las cuentas pendientes del socio (persona null: solo se va un vehículo) y lo que deben los vehículos.
+// Lo que conviene ver antes de dar de baja (no lo impide): las cuentas pendientes del socio (persona null: solo se va un vehículo), lo que deben los vehículos y lo que ya pagaron por adelantado.
 // Si no se puede leer, lo dice en vez de tumbar la ficha.
 export async function deudasAlBaja(persona: string | null, vehiculos: Vehiculo[]): Promise<string[]> {
   const sb = await crearCliente();
@@ -133,14 +133,18 @@ export async function deudasAlBaja(persona: string | null, vehiculos: Vehiculo[]
   const fallo = [cuentas, ...cobros].find((r) => r?.error)?.error;
   if (fallo) {
     console.error(`deudas al dar de baja: ${fallo.code} ${fallo.message}`);
-    avisos.push("No se pudo revisar si debe algo: míralo en Cobrar y en Cuentas antes de confirmar.");
+    avisos.push("No se pudo revisar si debe algo o si pagó por adelantado: míralo en Cobrar y en Cuentas antes de confirmar.");
   }
   const totales = (cuentas?.data as { totales: { moneda: Moneda; saldo: number }[] } | null)?.totales ?? [];
   for (const t of totales) if (Number(t.saldo) > 0) avisos.push(`Debe ${monto(t.saldo, t.moneda)} en Cuentas.`);
   cobros.forEach((r, i) => {
-    const debe = r.data ? deudaDe(leerDatosCobro(r.data as Record<string, unknown>)) : null;
+    if (!r.data) return;
+    const d = leerDatosCobro(r.data as Record<string, unknown>);
+    const [debe, adelanto] = [deudaDe(d), adelantoDe(d)];
     const p = vehiculos[i].placa_actual;
-    if (debe) avisos.push(`El vehículo ${p ? formatearPlaca(p) : vehiculos[i].codigo} ${debe}. De baja ya no se le puede cobrar.`);
+    const quien = `El vehículo ${p ? formatearPlaca(p) : vehiculos[i].codigo}`;
+    if (debe) avisos.push(`${quien} ${debe}. De baja ya no se le puede cobrar.`);
+    if (adelanto) avisos.push(`${quien} ${adelanto}. La baja no devuelve ese dinero.`);
   });
   return avisos;
 }

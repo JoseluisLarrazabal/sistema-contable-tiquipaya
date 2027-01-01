@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
-import { anualElegida, avisoNivelacion, cuentaDeSemanas, deudaDe, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, textoAnterior, vistaCobro } from "./cobro-vehiculo.ts";
+import { adelantoDe, anualElegida, avisoNivelacion, cuentaDeSemanas, deudaDe, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, textoAnterior, vistaCobro } from "./cobro-vehiculo.ts";
 
 const niv = (o: Record<string, unknown>) => {
   const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
@@ -188,6 +188,15 @@ test("antes de dar de baja se avisa lo que el vehículo debe; al día, nada", ()
   const anual = { debidas: [{ gestion: 2027, estado: "falta" as const, precio: 60000 }], pagadas: [] };
   assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual }), "2026-12-27"), null);
   assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual }), "2026-12-28"), "debe la frecuencia anual de 2027");
+});
+
+test("antes de dar de baja se avisa hasta qué semana pagó por adelantado", () => {
+  const s2 = { ...s1, semana: 2, lunes: "2027-01-04" };
+  const de = (semanas: object[]) => adelantoDe(datos({ semanas }), "2026-12-28");
+  assert.equal(de([s52, s1, s2]), null);
+  assert.equal(de([{ ...s1, recibo: "FR 1" }, s2]), null); // la semana en curso no es un adelanto
+  assert.equal(de([{ ...s1, recibo: "FR 1" }, { ...s2, recibo: "FR 2" }]), "ya pagó 1 semana por adelantado, hasta la semana 2 de 2027 (recibo FR 2)");
+  assert.equal(de([{ ...s2, semana: 3, lunes: "2027-01-11", recibo: "FR 3" }, { ...s2, recibo: "FR 2" }]), "ya pagó 2 semanas por adelantado, hasta la semana 3 de 2027 (recibo FR 3)");
 });
 
 test("encima de la rejilla: pagadas, las que debe y las de gestiones anteriores", () => {
