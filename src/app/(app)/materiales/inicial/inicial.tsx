@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Combobox } from "@/components/combobox";
 import { Icono } from "@/components/icono";
 import { INICIAL_VACIA, validarInicial } from "@/lib/inventario-entrada";
 import type { DocInventario } from "@/lib/inventario-rpc";
@@ -33,10 +34,8 @@ export function Inicial({ usuario, datos, puente }: { usuario: string; datos: Fo
       <div className="frm-campos">
         <div className="field">
           <label htmlFor={id("articulo")}>Artículo</label>
-          <select id={id("articulo")} className="input" value={f.articulo} disabled={!editable} aria-invalid={invalido("articulo")} aria-describedby={desc("articulo")} onChange={(e) => poner({ articulo: e.target.value })}>
-            <option value="">Elige el artículo</option>
-            {datos?.materiales.filter((m) => m.activo && m.cantidad === 0).map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre} ({m.unidad.toLowerCase()})</option>)}
-          </select>
+          <Combobox id={id("articulo")} value={f.articulo} disabled={!editable} aria-invalid={invalido("articulo")} aria-describedby={desc("articulo")} vacio="Elige el artículo" onChange={(articulo) => poner({ articulo })}
+            opciones={(datos?.materiales.filter((m) => m.activo && m.cantidad === 0) ?? []).map((m) => ({ value: m.codigo, claves: [m.codigo, m.nombre], label: `${m.nombre} (${m.unidad.toLowerCase()})` }))} />
         </div>
         <div className="field">
           <label htmlFor={id("cantidad")}>Cantidad que hay</label>
@@ -49,11 +48,9 @@ export function Inicial({ usuario, datos, puente }: { usuario: string; datos: Fo
         </div>
         <div className="field">
           <label htmlFor={id("cuenta")}>Cuenta de contrapartida</label>
-          <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta", id("cuenta-h"))} onChange={(e) => poner({ cuenta: e.target.value, fondo: "" })}>
-            <option value="">Elige la cuenta</option>
-            {/* Las de inventario no sirven de contrapartida: la base las rechaza. */}
-            {datos?.contrapartidas.filter((c) => !datos.materiales.some((m) => m.cuenta === c.codigo)).map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
-          </select>
+          {/* Las de inventario no sirven de contrapartida: la base las rechaza. */}
+          <Combobox id={id("cuenta")} value={f.cuenta} disabled={!editable} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta", id("cuenta-h"))} vacio="Elige la cuenta" onChange={(cuenta) => poner({ cuenta, fondo: "" })}
+            opciones={(datos?.contrapartidas.filter((c) => !datos.materiales.some((m) => m.cuenta === c.codigo)) ?? []).map((c) => ({ value: c.codigo, claves: [c.codigo, c.nombre], label: `${c.codigo} · ${c.nombre}` }))} />
           <span id={id("cuenta-h")} className="hint">{puente && f.cuenta === puente ? "Es la cuenta puente de los saldos de apertura." : "De dónde viene ese valor; normalmente una cuenta de patrimonio."}</span>
         </div>
         {conFondo && (
