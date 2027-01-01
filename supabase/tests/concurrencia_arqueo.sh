@@ -50,11 +50,11 @@ limpiar() {
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$CON','$AUX'); commit;" >/dev/null 2>&1 || true
 }
 # Estos conteos no hacen precierre: se apaga «sin precierre no hay arqueo» (lo prueba pgTAP 262) y se repone al salir.
-EXIGIR=$(q -c "select pg_get_functiondef('app.exigir_precierre(uuid)'::regprocedure)")
+EXIGIR=$(q -c "select pg_get_functiondef('app.exigir_precierre(uuid, uuid)'::regprocedure)")
 cleanup() { q -c "$EXIGIR" >/dev/null; limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
 limpiar
-q -c 'create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$'
+q -c 'create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$'
 
 ok() { echo "OK: $1"; }
 fallo() { echo "FALLO: $1"; FALLOS=$((FALLOS + 1)); }

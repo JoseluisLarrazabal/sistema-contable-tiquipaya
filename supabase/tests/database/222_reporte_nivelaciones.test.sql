@@ -3,7 +3,7 @@ begin;
 select plan(29);
 
 -- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
-create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-10', true);

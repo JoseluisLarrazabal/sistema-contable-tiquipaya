@@ -4,7 +4,7 @@ create or replace function app.admite_ahorro_suelto() returns boolean language s
 select no_plan();
 
 -- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
-create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
 
 -- «El día del sindicato»: el ejemplo de la página 19 del capítulo 3 y los casos que la página no cuenta.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as

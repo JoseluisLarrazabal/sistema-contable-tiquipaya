@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(24);
 
 -- Sin precierre no hay arqueo (31-dic, punto 4): el flujo entero es precierre, arqueo, ajuste y cierre, también con un día atrasado.
 
@@ -168,8 +168,11 @@ select matches(pg_temp.err($$select public.registrar_conteo('vieja', pg_temp.caj
   '^P0001: Sin precierre no hay arqueo', 'tampoco la web anterior, que no manda el día');
 select pg_temp.aux(); select pg_temp.ing(70, 'IAU');
 select matches(pg_temp.err($$select pg_temp.contar('IAU', '2027-06-14')$$), '^P0001: .*«Cerrar mis cajas»', 'a la auxiliar se le dice dónde');
+select matches(pg_temp.err($$select pg_temp.contar('IDE', '2027-06-14')$$), '^P0001: .*Contabilidad tiene que hacer',
+  'la caja del delegado no la precierra ella: no se la manda a «Cerrar mis cajas»');
+select is(concat_ws(' ', pg_temp.ver('IDE') ->> 'precierre_ajeno', pg_temp.ver('IAU') ->> 'precierre_ajeno'), 'true false', 'la pantalla lo sabe antes');
 select pg_temp.como('a0000000-0000-0000-0000-0000000000f1');
-select matches(pg_temp.err($$select app.exigir_precierre(null)$$), '^P0001: .*Contabilidad tiene que hacer', 'Secretaría no precierra');
+select matches(pg_temp.err($$select app.exigir_precierre(null, null)$$), '^P0001: .*Contabilidad tiene que hacer', 'Secretaría no precierra');
 select is((select count(*)::int from app.arqueo_conteo), 0, 'no se guardó ningún conteo');
 
 select pg_temp.aux(); select is(pg_temp.pre('p14'), 'ok', 'la auxiliar precierra sus cajas');

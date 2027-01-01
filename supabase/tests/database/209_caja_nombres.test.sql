@@ -2,7 +2,7 @@ begin;
 select plan(12);
 
 -- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
-create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
 
 -- Caja: el nombre de la persona (usuario_rol.nombre) en los movimientos, en usuarios_de_caja y en el arqueo; el correo solo si no lo tiene.
 insert into auth.users (id, email, raw_user_meta_data) values

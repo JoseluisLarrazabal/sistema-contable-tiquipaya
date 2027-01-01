@@ -2,7 +2,7 @@ begin;
 select plan(170);
 
 -- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
-create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
 
 -- ROL-02 y ARQ-01 a 05: anulación de recibos y arqueo de caja. No dependen del día en que corren: las fechas salen de app.hoy()
 -- y las semanas de app.semanas_cobrables(org, hoy).

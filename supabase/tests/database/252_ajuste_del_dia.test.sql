@@ -2,7 +2,7 @@ begin;
 select plan(73);
 
 -- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
-create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
 
 -- Ajuste de arqueo con un día anterior sin cerrar: una diferencia se ajusta una sola vez (lista del 31-dic, puntos 6 a 8).
 

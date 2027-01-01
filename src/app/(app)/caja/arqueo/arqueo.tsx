@@ -14,7 +14,7 @@ import { FormAjuste } from "../cierre/form-ajuste";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number | string; cortes_usd: number[] | null; pendiente: Conteo | null; ultimo: Conteo | null; hoy: string; dia: string; atrasados: string[]; precierre: string | null; cerrada?: boolean; posterior: number | string | null; pide_motivo: boolean; por_ajustar?: PorAjustar | null };
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number | string; cortes_usd: number[] | null; pendiente: Conteo | null; ultimo: Conteo | null; hoy: string; dia: string; atrasados: string[]; precierre: string | null; cerrada?: boolean; precierre_ajeno?: boolean; posterior: number | string | null; pide_motivo: boolean; por_ajustar?: PorAjustar | null };
 type PorAjustar = { conteo_id: string; dia: string; diferencia: number | string; razon: string | null }; // del último arqueo cerrado; solo para quien ajusta
 export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null; motivo: string | null };
 
@@ -31,6 +31,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, aux, ajusta, datos, his
   const atrasado = datos.dia < datos.hoy; // se está terminando un día que quedó sin cerrar
   const sePuedeContar = !!datos.precierre; // sin precierre no hay arqueo (CTO, 31-dic); la base lo exige
   const cierre = aux ? "Cerrar mis cajas" : "Cierre del día";
+  const puedePrecerrar = veCierre && !datos.precierre_ajeno; // la caja del delegado la precierra Contabilidad
   const casillas = nCaja + cortesUsd.length;
   const [cant, setCant] = useState<string[]>(() => Array<string>(casillas).fill(""));
   const [justificar, setJustificar] = useState(false);
@@ -188,10 +189,10 @@ export function Arqueo({ usuario, soloLectura, veCierre, aux, ajusta, datos, his
         {!conteo && !sePuedeContar && !atrasado && (
           <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>
             {datos.cerrada ? "Esta caja ya quedó cerrada hoy: se vuelve a contar con el precierre de un día siguiente."
-              : !veCierre ? "Sin precierre no hay arqueo. Contabilidad hace el precierre del día; cuando esté, aquí se cuenta."
+              : !puedePrecerrar ? "Sin precierre no hay arqueo. Contabilidad hace el precierre del día; cuando esté, aquí se cuenta."
               : `Sin precierre no hay arqueo. Haz primero el precierre ${aux ? "de tus cajas" : "del día"}; después se cuenta aquí.`}
           </span>
-            {veCierre && <Link href="/caja/cierre" className="btn btn-primary">Ir a «{cierre}»</Link>}</p>
+            {puedePrecerrar && <Link href="/caja/cierre" className="btn btn-primary">Ir a «{cierre}»</Link>}</p>
         )}
         {datos.precierre && (
           <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>El día {fecha(datos.precierre)} está en precierre: se cuenta contra el saldo de ese día.{veCierre && <> Con el arqueo cerrado, sigue en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>.</>}</span></p>

@@ -2,7 +2,7 @@ begin;
 select no_plan();
 
 -- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
-create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
 
 -- QA del 28-dic, parte B: cobrar en banco (Otros ingresos y Vender), reposición en Otros ingresos, cajas a la vista de cada quien,
 -- banco de ahorros por completar y conceptos de egreso. Datos ficticios.
