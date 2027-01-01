@@ -22,38 +22,40 @@ La función es `papelDe` (`src/lib/impresion.ts`). `imprimir_recibos` dice si el
 
 Solo se imprimen los **datos**; el formulario (logo, rótulos, casillas) ya viene impreso. Por eso las posiciones importan y se calibran contra el formulario en blanco (pedido a la contadora el 14-dic, **sin respuesta aún**). Una hoja = un recibo HR = una semana. **Papel (CTO, 29-dic): oficio.** El sistema no declara el tamaño: usa el elegido en la impresora de hojas, y las posiciones se miden desde el borde superior izquierdo, así que no cambian.
 
-**Letra (CTO, 29-dic): 2 pt más en cada dato** que las medidas de estas tablas (de 9 a 13 pt). Cada dato queda sobre su mismo renglón y crece hacia arriba. Un nombre de más de 33 a 35 letras crece menos, para no pisar la hora ni salir de la hoja.
+**Letra (CTO, 29-dic): 2 pt más en cada dato** que las medidas de estas tablas (de 9 a 13 pt). Cada dato queda sobre su mismo renglón y crece hacia arriba. Un nombre de más de 25 letras (35 en la franja de arriba) crece menos, para no pisar la hora ni salir de la hoja.
+
+**Posiciones corregidas el 31-dic** con la foto de una hoja real impresa en la Epson del sindicato («está imprimiendo muy arriba»): los datos bajan unos 3,5 mm, los números entran en sus casillas, el importe va en su renglón y nada pisa la línea de corte. Medido sobre la foto, no con regla: falta confirmarlo con otra hoja impresa.
 
 Cuerpo (texto horizontal):
 
 | Campo | Ejemplo | x | y | Tamaño | Peso |
 |---|---|---|---|---|---|
-| Línea del vehículo | 120 | 62 | 47 | 11 | negrita |
-| Nombre del titular | PEREZ QUISPE JUAN | 200 | 27 | 7 | negrita |
-| Placa | 1234 ABC | 212 | 47 | 8 | negrita (serif) |
-| Día | 03 | 213 | 60 | 8 | negrita |
-| Mes | 11 | 254 | 60 | 8 | negrita |
-| Año | 2026 | 304 | 60 | 8 | negrita |
-| Importe | 90 Bs. | 327 | 37 | 9 | negrita |
-| Hora | 14:14 | 428 | 27 | 7 | normal |
-| Número HR | 18705 | 434 | 42 | 11 | negrita |
-| Semana | 45 | 535 | 42 | 11 | negrita |
+| Línea del vehículo | 120 | 62 | 51 | 11 | negrita |
+| Nombre del titular | PEREZ QUISPE JUAN | 200 | 30 | 7 | negrita |
+| Placa | 1234 ABC | 212 | 48 | 8 | negrita (serif) |
+| Día | 03 | 213 | 63 | 8 | negrita |
+| Mes | 11 | 254 | 63 | 8 | negrita |
+| Año | 2026 | 304 | 63 | 8 | negrita |
+| Importe | 90 Bs. | 327 | 47 | 9 | negrita |
+| Hora | 14:14 | 428 | 30 | 7 | normal |
+| Número HR | 18705 | 434 | 55 | 11 | negrita |
+| Semana | 45 | 535 | 58 | 11 | negrita |
 
 Talón (texto girado 90° en sentido antihorario; se lee de abajo hacia arriba; `x`,`y` = caja ya girada):
 
 | Campo | Ejemplo | x | y (de–a) | Tamaño |
 |---|---|---|---|---|
-| Línea | 120 | 127 | 239–258 | 11 |
-| Importe con decimales (sin girar) | 90.00 | 193 | 101 | 8 (serif) |
-| Número HR | 18705 | 241 | 184–218 | 11 |
-| Semana | 45 | 241 | 128–141 | 11 |
-| Nombre del titular | PEREZ QUISPE JUAN | 270 | 124–230 | 7 |
-| Importe | 90 Bs | 306 | 125–151 | 9 |
-| Placa | 1234 ABC | 318 | 193–230 | 8 |
-| Año | 2026 | 341 | 118–137 | 8 |
-| Mes | 11 | 341 | 190–199 | 8 |
-| Día | 03 | 341 | 228–238 | 8 |
-| Hora | 14:14 | 352 | 88–109 | 7 |
+| Línea | 120 | 121 | 249–268 | 11 |
+| Importe con decimales (sin girar) | 90.00 | 193 | 111 | 8 (serif) |
+| Número HR | 18705 | 238 | 193–227 | 11 |
+| Semana | 45 | 238 | 138–151 | 11 |
+| Nombre del titular | PEREZ QUISPE JUAN | 265 | 131–237 | 7 |
+| Importe | 90 Bs | 317 | 125–151 | 9 |
+| Placa | 1234 ABC | 316 | 206–243 | 8 |
+| Año | 2026 | 335 | 127–146 | 8 |
+| Mes | 11 | 335 | 190–199 | 8 |
+| Día | 03 | 335 | 238–248 | 8 |
+| Hora | 14:14 | 350 | 100–121 | 7 |
 
 Desde AUX-08 la hoja se imprime aparte del recibo, con su propio botón, y se puede apagar en Configuración.
 
