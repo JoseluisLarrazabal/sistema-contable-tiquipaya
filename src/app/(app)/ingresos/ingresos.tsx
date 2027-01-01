@@ -12,7 +12,7 @@ import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { RecibosImpresos } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
-import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
+import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto, vuelto } from "@/lib/dinero";
 import { sinRecarga } from "@/lib/errores";
 import { entradaAEnviar, fondoAEnviar, REPOSICION, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
@@ -63,6 +63,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   const dup = est.fase === "edicion" ? est.dup : null;
   const consulta = est.fase === "pendiente" ? est.consulta : null;
   const hecho = est.fase === "hecho" ? est.hecho : null;
+  const [efectivoTxt, setEfectivoTxt] = useState(""); // con cuánto paga, solo para calcular el vuelto: no viaja ni se guarda
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
@@ -310,6 +311,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
     borrarPendiente(almacenDeSesion(), llave);
     clave.current = null;
     dispatch({ t: "descarta" });
+    setEfectivoTxt("");
     foco.current = "in-concepto";
   }
 
@@ -318,6 +320,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
     clave.current = null;
     dispatch({ t: "nuevo" });
     setErrImp("");
+    setEfectivoTxt("");
     setF(VACIA_INGRESO);
     setModo("buscar");
     setPersona(null);
@@ -387,6 +390,12 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   const equivale = enDolares && importe !== null ? enBs(importe) : null;
   // En la confirmación, solo si el recibo está en la lista releída: ahí la tasa leída es la que usó el asiento (una tasa usada ya no se corrige).
   const equivaleHecho = hecho && !hecho.anulado && hechoNombre?.moneda === "USD" ? enBs(aCentavos(hecho.total)) : null;
+
+  // Vuelto: solo en efectivo, en la moneda de la caja.
+  const efectivo = parsearMonto(efectivoTxt);
+  const aCaja = fe.caja === "" || !esBanco(cajas, fe.caja);
+  const faltan = efectivo !== null && importe !== null && concepto ? importe - efectivo : null;
+  const conVuelto = hecho && !hecho.anulado && aCaja && efectivo !== null && efectivo >= aCentavos(hecho.total) ? efectivo : null;
 
   return (
     <div className={soloLectura ? "eg eg-lectura" : "eg"}>
@@ -524,6 +533,10 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     <dd className="a">{monto(aCentavos(hecho.total), f.moneda)}</dd>
                     {equivaleHecho && <dd className="eq">Equivale a {equivaleHecho}, a {tasaTexto(tasa.valor!)} Bs por dólar.</dd>}
                   </dl>
+                  {conVuelto !== null && <>
+                    <dl className="lines"><dt>Efectivo recibido</dt><dd>{monto(conVuelto, f.moneda)}</dd></dl>
+                    <div className="dlg-vuelto"><span>Vuelto</span><b>{monto(vuelto(conVuelto, aCentavos(hecho.total)), f.moneda)}</b></div>
+                  </>}
                   <button type="button" className="btn btn-primary btn-big" autoFocus disabled={imprimiendo} onClick={() => void imprimir(hecho.operacion_id)}>
                     {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
                   <p className="err" role="alert">{errImp}</p>
@@ -543,6 +556,21 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                 </div>
                 <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
                 <div className="panel-body">
+                  {aCaja && (
+                    <>
+                      <div className="field">
+                        <label htmlFor="in-efectivo">Efectivo recibido ({enDolares ? "USD" : "Bs"}, opcional)</label>
+                        <input id="in-efectivo" className="input cash num" inputMode="decimal" autoComplete="off" spellCheck={false} value={efectivoTxt} aria-describedby="in-efectivo-h" onChange={(e) => setEfectivoTxt(e.target.value)} />
+                        <span id="in-efectivo-h" role="status" className={efectivoTxt.trim() && efectivo === null ? "hint hint-alerta" : "hint"}>
+                          {efectivoTxt.trim() && efectivo === null ? "El efectivo debe ser un monto como 200, 200,50 o 1.234,00." : "Para calcular el vuelto. No se guarda."}
+                        </span>
+                      </div>
+                      <div className={`change ${faltan === null ? "" : faltan > 0 ? "bad" : "good"}`} role="status">
+                        <span className="cl">{faltan !== null && faltan > 0 ? "Faltan" : "Vuelto"}</span>
+                        <span className="cv">{faltan === null ? "—" : monto(Math.abs(faltan), moneda)}</span>
+                      </div>
+                    </>
+                  )}
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />
