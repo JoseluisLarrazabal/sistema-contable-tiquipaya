@@ -1,4 +1,4 @@
--- Camionetas: semanas por adelantado hasta fin del mes siguiente, sin cruzar de año ni de gestión (20270110200000_camioneta_mes).
+-- Frecuencias por adelantado: toda la gestión en curso, sin cruzar de gestión (20270310600000, CTO 31-dic; antes, 20270110200000_camioneta_mes).
 -- Gestión 2026: semana 1 el lunes 29-dic-2025 (la 49 es el 30-nov y la 52 el 21-dic). Gestión 2027: semana 1 el 28-dic-2026.
 begin;
 select plan(48);
@@ -92,8 +92,8 @@ select is((select count(*)::int from generate_series(date '2025-12-29', date '20
     cross join lateral app.semanas_vendibles(pg_temp.org(), 'frecuencia_camioneta', d::date) v
     where v.lunes not in (select c.lunes from app.semanas_cobrables(pg_temp.org(), d::date) c)
       and (v.gestion is distinct from (select c.gestion from app.semanas_cobrables(pg_temp.org(), d::date) c where c.actual)
-        or v.lunes >= date_trunc('year', d) + interval '1 year' or v.lunes >= date_trunc('month', d) + interval '2 months')), 0,
-  'lo adelantado es siempre de la gestión actual, de este año y no pasa del mes siguiente');
+        or v.lunes >= make_date(v.gestion + 1, 1, 1))), 0,
+  'lo adelantado es siempre de la gestión actual');
 
 -- Una gestión que termina en enero (calendario puesto a mano, sin correr las siguientes): el adelanto se corta en el 1-ene.
 insert into app.gestion_hojas (org_id, gestion, inicio) values (pg_temp.org(), 2027, '2027-01-11');
@@ -121,7 +121,7 @@ select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(1), pg_temp.v
 select set_config('test.hoy', '2026-12-02', true);
 select is((select concat_ws(' ', max(lunes), max(gestion)) from pg_temp.sem('dic')), '2026-12-21 2026', '2-dic: ninguna semana de enero');
 select matches(pg_temp.err($$select pg_temp.cobrar(2, 'dic', 70, '2027-01-04')$$),
-  '^P0001: la semana del 2027-01-04 aún no se puede cobrar: solo hasta el final del mes siguiente, sin pasar de año', 'enero no se cobra en diciembre');
+  '^P0001: la semana del 2027-01-04 aún no se puede cobrar: solo hasta el final de la gestión en curso', 'la gestión siguiente no se cobra por adelantado');
 select matches(pg_temp.err($$select pg_temp.cobrar(3, 'dic', 70, '2026-12-28')$$),
   '^P0001: la semana del 2026-12-28 aún no se puede cobrar', 'ni la semana 1 de 2027, aunque su lunes sea de diciembre');
 select lives_ok($$select pg_temp.cobrar(4, 'dic', 280, '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21')$$,
@@ -131,26 +131,26 @@ select set_config('test.hoy', '2026-12-23', true);
 select is((select concat_ws(' ', max(lunes), count(*), count(*) filter (where adelantada)) from pg_temp.sem('dic')), '2026-12-28 5 1',
   '23-dic: las 4 pagadas y la siguiente; las 48 del sistema anterior no se deben y no se ofrecen');
 select set_config('test.hoy', '2026-12-28', true);
-select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('dic')), '2027-01-04 1', '28-dic: solo la siguiente');
+select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('dic')), '2027-12-20 51', '28-dic: ya es la gestión 2027, se ofrece entera');
 select set_config('test.hoy', '2027-01-02', true);
-select is((select max(lunes) from pg_temp.sem('dic')), '2027-02-22'::date, '2-ene: vuelve el adelanto, hasta fin de febrero');
+select is((select max(lunes) from pg_temp.sem('dic')), '2027-12-20'::date, '2-ene: hasta la última de la gestión');
 
 -- ============================================================ junio 2027: el tope
 select set_config('test.hoy', '2027-06-01', true);
 select pg_temp.aux();
-select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('cam')), '2027-07-26 8', 'camioneta: hasta el 26-jul, 8 por adelantado');
-select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('rad')), '2027-06-07 0', 'radiomóvil: como antes, hasta la siguiente');
+select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('cam')), '2027-12-20 29', 'camioneta: las 29 que faltan de la gestión, por adelantado');
+select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('rad')), '2027-12-20 29', 'radiomóvil: igual que la camioneta');
 select is((select concat_ws(' ', max(lunes), count(*) filter (where adelantada)) from pg_temp.sem('hoj')), '2027-06-07 0', 'hoja de ruta: como antes');
 select is((select count(*)::int from pg_temp.sem('vol')), 0, 'volqueta: sin semanas');
 select matches(pg_temp.err($$select pg_temp.cobrar(7, 'rad', 54, '2027-06-14')$$),
-  '^P0001: la semana del 2027-06-14 aún no se puede cobrar: solo hasta la semana siguiente', 'radiomóvil no adelanta');
+  '^P0001: el vehículo 1005RAD debe la semana 1 de 2027: la frecuencia se paga en orden', 'radiomóvil: por adelantado, pero sin saltarse lo atrasado');
 select matches(pg_temp.err($$select public.cobrar_hojas(pg_temp.k(8), pg_temp.v('hoj'), array['2027-06-14']::date[], null, 90)$$),
   '^P0001: la semana del 2027-06-14 aún no se puede cobrar: solo hasta la semana siguiente', 'hoja de ruta tampoco');
 select matches(pg_temp.err($$select pg_temp.cobrar(9, 'vol', 70, '2027-06-14')$$), '^P0001: la semana del 2027-06-14 aún no se puede cobrar', 'ni la volqueta');
 select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(10), pg_temp.v('vol'), 2028, 2000)$$),
   '^P0001: la frecuencia anual de la gestión 2028 todavía no se cobra', 'ni la anual de la gestión siguiente');
-select matches(pg_temp.err($$select pg_temp.cobrar(11, 'cam', 80, '2027-08-02')$$),
-  '^P0001: la semana del 2027-08-02 aún no se puede cobrar: solo hasta el final del mes siguiente', 'camioneta: el 2-ago todavía no');
+select matches(pg_temp.err($$select pg_temp.cobrar(11, 'cam', 80, '2027-12-27')$$),
+  '^P0001: la semana del 2027-12-27 aún no se puede cobrar: solo hasta el final de la gestión en curso', 'camioneta: la gestión 2028 todavía no');
 
 select pg_temp.aux();
 create temp table antes as select debe from public.frecuencias_pendientes() where vehiculo_id = pg_temp.v('cam');
@@ -207,9 +207,9 @@ select is((select concat_ws(' ', count(*), max(s ->> 'lunes'), count(*) filter (
 select matches(pg_temp.err($$select pg_temp.cobrar(16, 'ret', 80, '2027-07-26')$$), '^P0001: el vehículo 1008CAM debe la semana 1 de 2027',
   'y pagar solo un adelanto no las salta');
 
--- El radiomóvil no lleva las claves nuevas: su respuesta es la de antes.
-select is((select count(*)::int from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('rad')) -> 'semanas') s where s ? 'adelantada'), 0,
-  'radiomóvil: la respuesta no cambia');
+-- El radiomóvil también marca las adelantadas, igual que la camioneta.
+select is((select count(*)::int from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('rad')) -> 'semanas') s where s ? 'adelantada'), 29,
+  'radiomóvil: las adelantadas van marcadas');
 
 select * from finish();
 rollback;

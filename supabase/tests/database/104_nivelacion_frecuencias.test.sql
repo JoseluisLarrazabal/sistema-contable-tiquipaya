@@ -326,7 +326,7 @@ select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2026-12-28']::da
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-04', '2026-12-28']::date[], 108)$$), '^P0001: la frecuencia de la semana 1 de 2027 ya está pagada', 'con una semana libre y otra pagada: se rechaza todo');
 select is((select count(*)::int from app.kardex_cobro where vehiculo_id = pg_temp.v('vr')), 1, 'sin dejar nada a medias');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2026-12-28']::date[], 90)$$), '^P0001: el total cambió: ahora es Bs 54.00 y esperabas Bs 90', 'total distinto');
-select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-11']::date[], 54)$$), '^P0001: la semana del 2027-01-11 aún no se puede cobrar', 'dos semanas adelante: aún no');
+select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-11']::date[], 54)$$), '^P0001: el vehículo 4001RAD debe la semana 2 de 2027: la frecuencia se paga en orden', 'por adelantado, pero sin saltarse una');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2026-12-21']::date[], 54)$$), '^P0001: la semana del 2026-12-21 no se debe', 'de la gestión anterior, pagada entera, no se vende nada');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-05']::date[], 54)$$), '^P0001: cada semana se indica por su lunes', 'un martes no es una semana');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-04', '2027-01-04']::date[], 108)$$), '^P0001: hay semanas repetidas', 'semanas repetidas');
@@ -356,15 +356,15 @@ select matches(pg_temp.err($$select pg_temp.fr(40, 'vv', array['2027-01-04']::da
 select is((select tipo from app.kardex_cobro where vehiculo_id = pg_temp.v('vv')), 'frecuencia_camioneta', 'el kardex guarda el tipo de la volqueta');
 
 -- ============================================================ lecturas
-select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('v1'))) k), 'atrasadas,cobra,concepto,cuenta,habitual,motivo,nivelacion,precio,semanas,suyos,vehiculo', 'claves de una hoja de ruta');
-select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('vr'))) k), 'cobra,concepto,motivo,precio,semanas,suyos,vehiculo', 'claves de un radiomóvil: sin aviso de nivelación');
+select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('v1'))) k), 'anterior,atrasadas,cobra,concepto,cuenta,habitual,motivo,nivelacion,precio,semanas,suyos,vehiculo', 'claves de una hoja de ruta');
+select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('vr'))) k), 'anterior,cobra,concepto,motivo,precio,semanas,suyos,vehiculo', 'claves de un radiomóvil: sin aviso de nivelación');
 select is((public.cobro_vehiculo(pg_temp.v('vr')) ->> 'cobra') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) ->> 'precio') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) -> 'concepto' ->> 'codigo'), 'frecuencia_semanal 54.00 FRSEM', 'radiomóvil: frecuencia semanal a Bs 54');
-select is((select jsonb_array_length(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas')), 2, 'semanas: la 1 y la 2 de 2027');
+select is((select jsonb_array_length(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas')), 52, 'semanas: las 52 de 2027, por adelantado');
 select is((select (s ->> 'recibo') from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas') s where (s ->> 'semana')::int = 2), 'FR 000002', 'con el recibo que pagó cada semana');
 select is((select (s ->> 'actual')::boolean from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas') s where (s ->> 'semana')::int = 1), true, 'y la actual');
 select is((select (s ->> 'recibo') from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr2')) -> 'semanas') s where (s ->> 'semana')::int = 1) is not null, true, 'vr2 pagó la 1');
 select is((public.cobro_vehiculo(pg_temp.v('vv')) ->> 'cobra') || ' ' || (public.cobro_vehiculo(pg_temp.v('vv')) ->> 'precio'), 'frecuencia_camioneta 60.00', 'volqueta: por semana, a Bs 60');
-select is((select string_agg((s ->> 'semana') || '=' || coalesce(s ->> 'recibo', '-'), ',' order by (s ->> 'semana')::int) from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vv')) -> 'semanas') s),
+select is((select string_agg((s ->> 'semana') || '=' || coalesce(s ->> 'recibo', '-'), ',' order by (s ->> 'semana')::int) from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vv')) -> 'semanas') s where (s ->> 'semana')::int <= 2),
   '1=FR 000006,2=-', 'sus semanas, con el recibo que las pagó');
 select is((public.cobro_vehiculo(pg_temp.v('v2')) -> 'nivelacion' ->> 'estado') || ' ' || (public.cobro_vehiculo(pg_temp.v('v2')) -> 'nivelacion' ->> 'bloquea'), 'al_dia false', 'hoja al día: no bloquea');
 select is((public.cobro_vehiculo(pg_temp.v('v11')) -> 'nivelacion' ->> 'gestion'), '2026', 'la nivelación mira la gestión anterior a la que se cobra');

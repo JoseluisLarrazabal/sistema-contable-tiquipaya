@@ -1,6 +1,6 @@
 // atrasada: hoja de ruta de una semana ya transcurrida; se cobra sin hoja, con la tarifa de nivelación.
 // exigida: ya transcurrida de la gestión en curso de quien vuelve sin haber comprado nada el año anterior; va en el cobro y no se puede quitar.
-// adelantada: camioneta, semana que todavía no empezó.
+// adelantada: frecuencia, semana que todavía no empezó.
 // debe: semana de frecuencia atrasada; se paga en orden. precio (centavos): solo las de una gestión pasada, que cobran el suyo.
 // orden: semana de frecuencia en curso o futura sin pagar; no está atrasada, pero tampoco se salta.
 // optativa: de una gestión pasada de un autorizado; la semana en curso no la arrastra.
@@ -54,8 +54,8 @@ export function listaSemanas(items: SemanaRef[], base?: number): string {
   }).join(" · ");
 }
 
-// El servidor solo devuelve las semanas cobrables (hasta la siguiente a la actual; la camioneta, además, las de su gestión hasta fin del mes
-// siguiente sin pasar de año) y, de una frecuencia, no las pasadas que no se deben: lo no pagado es seleccionable.
+// El servidor solo devuelve las semanas cobrables (hasta la siguiente a la actual; la frecuencia, además, todas las de su gestión, por
+// adelantado) y, de una frecuencia, no las pasadas que no se deben: lo no pagado es seleccionable.
 // Con el vehículo de baja o sin titular nada lo es.
 // limite: la última gestión que se puede vender (una nivelación o unos datos por cargar bloquean las posteriores); null = sin límite.
 export const seleccionable = (s: Semana, puedeCobrar: boolean, limite: number | null = null) => puedeCobrar && !estaPagada(s) && !s.condonada && !s.bloqueada && (limite === null || s.gestion <= limite);
@@ -93,7 +93,7 @@ const mesDe = (s: Semana) => (s.lunes < `${s.gestion}-01` ? `${s.gestion}-01` : 
 // La camioneta paga por mes: las semanas que devuelve el servidor, juntas por mes (mesDe). El precio sigue
 // siendo por semana y los límites son los de siempre: libres son las sin pagar que hoy se pueden cobrar, las que marca la casilla del mes.
 // pasada: el mes es de una gestión anterior (el servidor solo da lo que se debe de ella).
-// total: las semanas que tiene el mes; semanas: las que dio el servidor (en el último mes pueden ser menos: solo da hasta fines del siguiente).
+// total: las semanas que tiene el mes; semanas: las que dio el servidor (pueden ser menos: las de antes del alta no se deben).
 // despues: las que vienen tras la última dada; las que faltan antes (alta, baja) no se deben.
 export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[]; pasada: boolean; despues: number };
 
