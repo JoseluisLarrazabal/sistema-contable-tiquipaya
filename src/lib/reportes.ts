@@ -85,20 +85,27 @@ export function sumarCajas(cajas: CajaPeriodo[], entreVarias = cajas.length > 1)
 export const variasCajas = (r: CajaReporte) => (["BOB", "USD"] as const).some((m) => r.cajas.filter((c) => c.moneda === m).length > 1);
 
 // El reporte de algunas cajas. Si queda más de una de una moneda, las entregas se cuentan solo entre las elegidas: lo que fue o vino de una
-// que no está es un ingreso o un egreso del reporte. Con una sola, se sigue informando todo lo que entregó y recibió.
+// que no está es un ingreso o un egreso del reporte. Con una sola, se sigue informando todo lo que entregó y recibió. Los bancos no cuentan
+// para esto y conservan todo lo suyo: lo que les entra o sale de una caja es traspaso, esté esa caja elegida o no.
 export function soloCajas(r: CajaReporte, codigos: string[]): CajaReporte {
   const dentro = new Set(codigos);
   const suma = (e: CajaPeriodo["entregas"], f: "recibidas" | "hechas") => e.reduce((a, x) => a + (dentro.has(x.caja) ? aCentavos(Number(x[f])) : 0), 0) / 100;
   const elegidas = { ...r, cajas: r.cajas.filter((c) => dentro.has(c.codigo)), movimientos: r.movimientos.filter((m) => dentro.has(m.caja)) };
-  if (!variasCajas(elegidas)) return elegidas;
-  return { ...elegidas, cajas: elegidas.cajas.map((c) => ({ ...c, entregas_recibidas: suma(c.entregas, "recibidas"), entregas_hechas: suma(c.entregas, "hechas") })) };
+  if (!variasCajas({ ...elegidas, cajas: elegidas.cajas.filter((c) => !c.banco) })) return elegidas;
+  return { ...elegidas, cajas: elegidas.cajas.map((c) => (c.banco ? c : { ...c, entregas_recibidas: suma(c.entregas, "recibidas"), entregas_hechas: suma(c.entregas, "hechas") })) };
 }
 
-// Lo que dice la cabecera del reporte: la caja o el banco elegido, o todos. Con una sola disponible no hace falta decirlo.
-export function textoCajas(elegida: { nombre: string; tipo?: string }[], disponibles: number, conBancos = false): string | undefined {
-  if (elegida.length === 0) return disponibles > 1 ? (conBancos ? "Cajas y bancos: todos" : "Cajas: todas") : undefined;
-  return `${elegida[0].tipo === "banco" ? "Banco" : "Caja"}: ${elegida[0].nombre}`;
+// Lo que dice la cabecera del reporte: las cajas y bancos elegidos, o todos. Con una sola disponible no hace falta decirlo.
+export function textoCajas(elegidas: { nombre: string; tipo?: string }[], disponibles: number, conBancos = false): string | undefined {
+  if (elegidas.length === 0) return disponibles > 1 ? (conBancos ? "Cajas y bancos: todos" : "Cajas: todas") : undefined;
+  const bancos = elegidas.filter((c) => c.tipo === "banco").length;
+  const varias = elegidas.length > 1;
+  const que = bancos === 0 ? (varias ? "Cajas" : "Caja") : bancos < elegidas.length ? "Cajas y bancos" : varias ? "Bancos" : "Banco";
+  return `${que}: ${elegidas.map((c) => c.nombre).join(", ")}`;
 }
+
+// Cada movimiento dice de qué caja o banco es cuando la moneda sola no lo distingue.
+export const conColumnaCaja = (r: CajaReporte) => variasCajas(r) || (r.cajas.length > 1 && r.cajas.some((c) => c.banco));
 
 // Un reporte con bancos se lee en dos partes: el efectivo, como siempre, y cada banco aparte. Lo que pasa de la caja al banco (o al revés)
 // no es ingreso ni gasto del sindicato: en los bancos va en su columna, fuera de sus ingresos y egresos.
@@ -165,8 +172,8 @@ export const notaTraspasos = (r: CajaReporte) => hayBancos(r)
   ? "El total de lo filtrado incluye traspasos, que no son ingresos ni egresos del sindicato. La tabla «Bancos» los pone aparte, en la columna «Traspasos»."
   : "Incluye traspasos entre cajas: cuentan en la que entrega y en la que recibe.";
 
-// Con una sola caja o con bancos en el reporte, lo entregado o recibido puede haber ido a un banco.
-export const destinoEntregas = (r: CajaReporte) => (hayBancos(r) || r.cajas.length === 1 ? "otra caja o banco" : "otra caja");
+// Con bancos en el reporte, o una sola caja por moneda (las demás quedaron fuera), lo entregado o recibido puede haber ido a un banco.
+export const destinoEntregas = (r: CajaReporte) => (hayBancos(r) || !variasCajas(r) ? "otra caja o banco" : "otra caja");
 // Lo que las cajas en efectivo depositaron en un banco, o retiraron de él: va dentro de sus egresos o ingresos.
 export function conElBanco(r: CajaReporte, moneda: "BOB" | "USD"): { depositado: number; retirado: number } {
   const bancos = new Set(r.cajas.filter((c) => c.banco).map((c) => c.codigo));
@@ -184,7 +191,7 @@ export function totalesPorLugar(r: CajaReporte, movimientos: Movimiento[]): (Tot
   ];
 }
 
-// ---- arqueo de un periodo: la caja del reporte (una sola) y sus conteos
+// ---- arqueo de un periodo: una caja y sus conteos (cada caja va aparte, nunca sumadas)
 export type ConteoPeriodo = { conteo_id: string; fecha: string; hora: string; usuario: string | null; esperado: number | string; contado: number | string; diferencia: number | string;
   estado: string; dia: string | null; responsable_nombre: string | null; supervisor_nombre: string | null };
 export type ArqueoReporte = { reporte: CajaReporte; del_delegado: boolean; supervisor_nombre: string | null; conteos: ConteoPeriodo[] };

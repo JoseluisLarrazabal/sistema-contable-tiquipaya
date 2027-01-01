@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { conElBanco, destinoEntregas, conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
+import { conElBanco, destinoEntregas, conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, conColumnaCaja, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos } from "@/lib/dinero";
 import { ETIQUETA_ESTADO, moneda, textoDiferencia } from "@/lib/arqueo";
@@ -179,7 +179,7 @@ export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingr
   const hayEfectivo = efectivo.cajas.length > 0;
   const bob = sumarCajas(efectivo.cajas.filter((k) => k.moneda === "BOB"), variasEfectivo);
   const dol = usd ? sumarCajas(efectivo.cajas.filter((k) => k.moneda === "USD"), variasEfectivo) : undefined;
-  const varias = variasCajas(d);
+  const varias = conColumnaCaja(d);
   const bancoBs = totalBancos(bancos, "BOB"), bancoUs = totalBancos(bancos, "USD");
   const conAnulaciones = bancos.some((b) => Number(b.anulaciones_previas) !== 0);
   const entregas = [bob, dol].some((k) => k && (Number(k.entregas_recibidas) !== 0 || Number(k.entregas_hechas) !== 0));
@@ -325,8 +325,8 @@ export function HojaArqueo({ d, c }: { d: ArqueoReporte; c: Cab }) {
     </table>
   );
   return (
-    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES.arqueo.titulo}>
-      <Cabecera clave="arqueo" c={c}>
+    <article className="rep-hoja rep-v rep-por-caja" role="region" tabIndex={0} aria-label={`${REPORTES.arqueo.titulo}: ${k.nombre}`}>
+      <Cabecera clave="arqueo" c={{ ...c, caja: `Caja: ${k.nombre} (${k.codigo}), en ${k.moneda === "USD" ? "dólares" : "bolivianos"}` }}>
         <dl className="rep-inicial"><dt>Saldo inicial</dt><dd className="num">{m} {dinero(k.saldo_inicial)}</dd></dl>
       </Cabecera>
       {tabla("Lo que entró", entradas, (x) => x.ingreso, "Total entradas", k.ingresos, "No entró dinero en el periodo.")}

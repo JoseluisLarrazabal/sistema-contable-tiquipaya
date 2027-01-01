@@ -5,7 +5,7 @@ import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { ETIQUETA_ESTADO, moneda as simbolo } from "./arqueo.ts";
-import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, conElBanco, destinoEntregas, textoFiltro, textoSemanas, variasCajas, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
+import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, conElBanco, destinoEntregas, textoFiltro, textoSemanas, variasCajas, conColumnaCaja, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -57,7 +57,7 @@ export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d
 
 export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte, caja?: string, f: FiltroCaja = leerFiltro()): HojaExcel {
   const usd = mostrarUsd(d);
-  const varias = variasCajas(d);
+  const varias = conColumnaCaja(d);
   const filtro = textoFiltro(f);
   const movimientos = filtro ? filtrarCaja(d, f) : d.movimientos;
   const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0, caja);

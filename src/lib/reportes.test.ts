@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { atajos, cant, conTraspasos, diasInclusive, dinero, filtrarCaja, leerFiltro, mezclaConceptos, mostrarUsd, opcionesOperacion, parametrosFiltro, partesArqueo, sumarDias, textoFiltro, textoSemanas, totalesMovimientos, validarPeriodo, soloCajas, sumarCajas, textoCajas, partesCaja, totalBancos, totalesPorLugar, conElBanco, destinoEntregas, notaTraspasos, type CajaPeriodo, type CajaReporte, type Movimiento } from "./reportes.ts";
+import { atajos, cant, conTraspasos, diasInclusive, dinero, filtrarCaja, leerFiltro, mezclaConceptos, mostrarUsd, opcionesOperacion, parametrosFiltro, partesArqueo, sumarDias, textoFiltro, textoSemanas, totalesMovimientos, validarPeriodo, soloCajas, sumarCajas, textoCajas, partesCaja, totalBancos, totalesPorLugar, conElBanco, destinoEntregas, notaTraspasos, conColumnaCaja, type CajaPeriodo, type CajaReporte, type Movimiento } from "./reportes.ts";
 
 const HOY = "2026-12-20";
 const ok = (d?: string, h?: string, max = 31) => validarPeriodo(d, h, HOY, max);
@@ -89,6 +89,9 @@ test("la cabecera dice qué cajas entran", () => {
   assert.equal(textoCajas([{ nombre: "Uno" }], 3), "Caja: Uno");
   assert.equal(textoCajas([], 3, true), "Cajas y bancos: todos");
   assert.equal(textoCajas([{ nombre: "Banco Uno", tipo: "banco" }], 3, true), "Banco: Banco Uno");
+  assert.equal(textoCajas([{ nombre: "Uno" }, { nombre: "Dos" }], 3), "Cajas: Uno, Dos");
+  assert.equal(textoCajas([{ nombre: "Uno", tipo: "ingresos" }, { nombre: "Banco", tipo: "banco" }], 3, true), "Cajas y bancos: Uno, Banco");
+  assert.equal(textoCajas([{ nombre: "B1", tipo: "banco" }, { nombre: "B2", tipo: "banco" }], 3, true), "Bancos: B1, B2");
 });
 
 // Caja A deposita 100 al banco N; el banco cobra 3 de comisión y gana 5 de interés.
@@ -184,6 +187,16 @@ test("lo llevado al banco se nombra: con una caja en la etiqueta, con varias en 
   const dos: CajaReporte = { ...conBanco, cajas: [...conBanco.cajas, caja("B", 40, 40, [{ caja: "A", recibidas: 40, hechas: 0 }, { caja: "N", recibidas: 0, hechas: 25 }])] };
   assert.deepEqual(conElBanco(dos, "BOB"), { depositado: 125, retirado: 0 });
   assert.deepEqual(conElBanco(dos, "USD"), { depositado: 0, retirado: 0 });
+});
+
+test("cajas y un banco marcados: lo que el banco recibió de una caja sin marcar sigue siendo traspaso, y la única caja informa todo", () => {
+  // A deposita 100 en N; C, sin marcar, deposita 25 en N.
+  const r: CajaReporte = { ...conBanco, cajas: [conBanco.cajas[0], { ...caja("N", 125, 0, [{ caja: "A", recibidas: 100, hechas: 0 }, { caja: "C", recibidas: 25, hechas: 0 }]), banco: true }, caja("C", 0, 25, [{ caja: "N", recibidas: 0, hechas: 25 }])] };
+  const { efectivo, bancos } = partesCaja(soloCajas(r, ["A", "N"]));
+  assert.deepEqual([bancos[0].ingresos, bancos[0].traspasos], [0, 125]);
+  assert.equal(efectivo.cajas[0].entregas_hechas, 100);
+  assert.equal(conColumnaCaja(soloCajas(r, ["A", "N"])), true);
+  assert.equal(conColumnaCaja(soloCajas(r, ["A"])), false);
 });
 
 test("cambio de moneda entre cajas: la única caja de una moneda también lo deja fuera de sus totales", () => {
