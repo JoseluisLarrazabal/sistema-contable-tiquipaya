@@ -26,6 +26,7 @@ async function Nuevo({ searchParams }: { searchParams: PageProps<"/socios/vehicu
   const [ls, titular] = await Promise.all([lineas(), typeof t === "string" && UUID.test(t) ? nombrePersona(t) : undefined]);
   return (
     <section className="view soc" aria-labelledby="titulo">
+      <p className="migas"><Link href="/socios">← Socios y vehículos</Link></p>
       <h1 id="titulo" className="h1-soc">Registrar vehículo</h1>
       <div className="caja">
         <FormAccion accion={registrarVehiculo} boton="Registrar vehículo" ancho>

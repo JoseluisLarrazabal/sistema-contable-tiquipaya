@@ -122,13 +122,13 @@ async function Banco(rol: Rol, searchParams: PageProps<"/caja/banco">["searchPar
               const monto = `${m.moneda === "USD" ? "USD " : ""}${formatearMonto(aCentavos(Number(m.total)))}`;
               return (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
-                  <td className="num">{formatearFecha(m.fecha)}</td>
-                  <td className="num"><Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{recibo}</Link>{m.anulado &&  <span className="tag-void">Anulado</span>}</td>
+                  <td className="mono">{formatearFecha(m.fecha)}</td>
+                  <td className="mono"><Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{recibo}</Link>{m.anulado &&  <span className="tag-void">Anulado</span>}</td>
                   <td>{m.banco}</td>
                   <td>{m.concepto}<span className="cor-dato">{[m.beneficiario, m.detalle !== m.concepto && m.detalle].filter(Boolean).join(" · ")}</span></td>
                   <td>{m.referencia}</td>
-                  <td className="num imp">{m.sentido === "entrada" && monto}</td>
-                  <td className="num imp">{m.sentido === "salida" && monto}</td>
+                  <td className="num imp entra">{m.sentido === "entrada" && monto}</td>
+                  <td className="num imp sale">{m.sentido === "salida" && monto}</td>
                   {escribe(rol) && <td>{Number(m.total) >= 0.1 && <Imprimir operacion={m.operacion_id} comprobante={recibo} />}{!m.anulado && <> <AnularMovimiento operacion={m.operacion_id} recibo={recibo} /></>}</td>}
                 </tr>
               );

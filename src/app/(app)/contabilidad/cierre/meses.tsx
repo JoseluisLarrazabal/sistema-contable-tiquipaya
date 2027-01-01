@@ -65,7 +65,7 @@ export function Meses({ rol, inicial }: { rol: Rol; inicial: Cierre }) {
           {cierre.periodos.map((m) => (
             <li key={m.id}>
               <span className="cie-mes">{nombreMes(m.fecha_inicio)}{m.fecha_inicio <= cierre.hoy && cierre.hoy <= m.fecha_fin && <small>mes en curso</small>}</span>
-              <span className={ESTADOS[m.estado].clase}>{ESTADOS[m.estado].texto}</span>
+              <span className={m.estado === "abierto" && m.fecha_inicio > cierre.hoy ? "etq" : ESTADOS[m.estado].clase}>{ESTADOS[m.estado].texto}</span>
               <span className="cie-falta">
                 {m.fecha_inicio > cierre.hoy && <span className="hint">Todavía no empieza.</span>}
                 {m.pendientes > 0 && (

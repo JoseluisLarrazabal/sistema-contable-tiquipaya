@@ -27,7 +27,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/cobrar/fre
     <section className="view rep kdx fr" aria-labelledby="titulo">
       <Pendientes ctx={ctx} vista={vista} sp={sp} base={{ ruta: "/cobrar/frecuencias", params: { v: vista } }}>
         {/* Quien no tiene ventanilla llega desde el kardex y vuelve a él. */}
-        <p className="migas">{ctx.rol === "FIS" || (ctx.rol === "VEN" && !ctx.cobra.hojas) ? <Link href="/kardex">Kardex</Link> : <Link href="/cobrar">Cobrar</Link>}</p>
+        <p className="migas">{ctx.rol === "FIS" || (ctx.rol === "VEN" && !ctx.cobra.hojas) ? <Link href="/kardex">← Kardex</Link> : <Link href="/cobrar">← Cobrar</Link>}</p>
         <h1 id="titulo" className="h1-caja">Falta pagar</h1>
         <nav aria-label="Qué pago" className="rep-tabs">
           {Object.entries(VISTAS).map(([k, v]) => <Link key={k} href={ruta(k)} aria-current={k === vista ? "page" : undefined}>{v}</Link>)}

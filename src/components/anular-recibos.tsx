@@ -144,7 +144,7 @@ function Contenido({ destino, alCerrar, alHecho, ocupadoRef }: { destino: Destin
       <p role="alert" className="err" tabIndex={-1}>{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
       <div className="dlg-botones">
         <button type="button" className="btn" onClick={alCerrar} disabled={pendiente}>Volver</button>
-        <button type="submit" className="btn btn-primary" disabled={pendiente || marcados.size === 0}>
+        <button type="submit" className="btn btn-danger" disabled={pendiente || marcados.size === 0}>
           {pendiente ? <><Icono nombre="loader-circle" className="spin" />Anulando…</> : `Anular ${marcados.size === 1 ? "1 recibo" : `${marcados.size} recibos`} · ${mon} ${formatearMonto(total)}`}
         </button>
       </div>

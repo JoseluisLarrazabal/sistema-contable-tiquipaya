@@ -30,7 +30,7 @@ async function Pantalla() {
   }
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <nav className="migas" aria-label="Ruta"><Link href="/caja">Cajas</Link> <span aria-hidden="true">/</span> <span>{titulo}</span></nav>
+      <p className="migas"><Link href="/caja">← Cajas y arqueo</Link></p>
       <h1 id="titulo" className="h1-caja">{titulo}</h1>
       {error ? <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el cierre. Intenta de nuevo.</p>
         : <Cierre usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} inicial={data as EstadoCierre} />}

@@ -125,8 +125,8 @@ async function Registrados() {
             {filas.map((f) => (
               <tr key={f.recibos.join()} className={f.anulado ? "void" : undefined}>
                 <td className="num">{f.talonario}{f.anulado && <span className="tag-void">Anulado</span>}</td>
-                <td className="num">{formatearFecha(f.fecha)}</td>
-                <td className="num">{f.recibos.join(", ")}</td>
+                <td className="mono">{formatearFecha(f.fecha)}</td>
+                <td className="mono">{f.recibos.join(", ")}</td>
                 <td className="cut">{f.paga}</td>
                 <td className="num">{f.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(Number(f.total)))}</td>
                 <td className="cut">{f.caja}</td>

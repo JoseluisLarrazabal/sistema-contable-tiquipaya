@@ -190,8 +190,8 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
               <tbody>
                 {datos.hechas.map((h) => (
                   <tr key={h.operacion_id} className={h.anulado ? "void" : undefined}>
-                    <td className="num">{formatearFecha(h.fecha)}</td>
-                    <td className="num">{recibo(h.serie, h.numero)}{h.anulado && <span className="tag-void">Anulado</span>}</td>
+                    <td className="mono">{formatearFecha(h.fecha)}</td>
+                    <td className="mono">{recibo(h.serie, h.numero)}{h.anulado && <span className="tag-void">Anulado</span>}</td>
                     <td className="cut" title={h.persona}>{h.persona}{h.placa && <span className="hint"> {formatearPlaca(h.placa)}</span>}</td>
                     <td className="cta-que">{h.glosa}</td>
                     <td className="num">{dinero(h.total, h.moneda)}</td>

@@ -687,10 +687,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
                 : recientes.length === 0 ? <tr><td colSpan={5} className="vacio">Todavía no cobraste nada hoy.</td></tr>
                 : recientes.map((r) => (
                   <tr key={r.grupo} className={r.anulado ? "void" : undefined}>
-                    <td className="num">{hora(r.hora)}</td>
+                    <td className="mono">{hora(r.hora)}</td>
                     <td className="cut" title={r.titular ?? undefined}>{r.placa ? `${formatearPlaca(r.placa)} · ` : ""}{r.titular ?? "—"}
                       {r.anulado && <span className="tag-void">Anulado</span>}{r.parcial && <span className="tag-void">Anulado en parte</span>}</td>
-                    <td className="col-rec num cob-recibos">{r.recibos.map((x, i) => <Fragment key={x}>{i > 0 && ", "}<span className="nw">{x}</span></Fragment>)}</td>
+                    <td className="col-rec mono cob-recibos">{r.recibos.map((x, i) => <Fragment key={x}>{i > 0 && ", "}<span className="nw">{x}</span></Fragment>)}</td>
                     <td className="num">{formatearMonto(Math.round(r.total * 100))}</td>
                     <td>{r.con_rollo && <button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir recibo ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "recibo")}>Recibo</button>}
                       {conHoja && r.con_hoja && <> <button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir hoja de ruta ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "hoja")}>Hoja</button></>}
@@ -850,7 +850,7 @@ function Cuenta({ datos, gestion }: { datos: DatosCobro; gestion: number }) {
   return (
     <dl className="semanas-cuenta" aria-label={`Resumen de ${gestion}`}>
       <div><dt>Semanas pagadas</dt><dd>{c.pagadas}</dd></div>
-      <div><dt>Semanas que debe</dt><dd>{c.debe}</dd>
+      <div className={c.debe ? "debe" : undefined}><dt>Semanas que debe</dt><dd>{c.debe}</dd>
         {hoja?.desde_semana && <dd className="nota">Cuenta desde la semana {hoja.desde_semana}, cuando entró.</dd>}
         {c.anteriores > 0 && <dd className="nota">Además, {c.anteriores} de gestiones anteriores.</dd>}
       </div>

@@ -24,7 +24,7 @@ const VENTANILLA: Rol[] = ["AUX", "CON", "ADM"];
 const MENU: Entrada[] = [
   { etiqueta: "Cobrar", icono: "banknote", roles: [...VENTANILLA, "VEN"], grupo: 0, ruta: "/cobrar" },
   { etiqueta: "Otros ingresos", icono: "trending-up", roles: [...VENTANILLA, "VEN", "FIS"], grupo: 0, ruta: "/ingresos" },
-  { etiqueta: "Vender material", icono: "package", roles: VENTANILLA, grupo: 0, ruta: "/vender" },
+  { etiqueta: "Vender material", icono: "shopping-cart", roles: VENTANILLA, grupo: 0, ruta: "/vender" },
   { etiqueta: "Resumen", icono: "layout-dashboard", roles: ESCRIBE, grupo: 1, ruta: "/resumen" },
   { etiqueta: "Egresos", icono: "trending-down", roles: LECTURA, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: [...LECTURA, "AUX"], grupo: 1, ruta: "/caja" }, // la auxiliar, solo las suyas
@@ -38,7 +38,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Kardex", icono: "clipboard-list", roles: LECTURA, grupo: 1, ruta: "/kardex" },
   { etiqueta: "Reportes", icono: "file-text", roles: LECTURA, grupo: 1, ruta: "/reportes" },
   { etiqueta: "Contabilidad", icono: "book-open", roles: LECTURA, grupo: 1, ruta: "/contabilidad" },
-  { etiqueta: "Fondos", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/fondos" },
+  { etiqueta: "Fondos", icono: "layers", roles: LECTURA, grupo: 1, ruta: "/fondos" },
   { etiqueta: "Plan de cuentas", icono: "list-tree", roles: LECTURA, grupo: 1, ruta: "/plan" },
   { etiqueta: "Bitácora", icono: "history", roles: BITACORA, grupo: 1, ruta: "/bitacora" },
   { etiqueta: "Configuración", icono: "settings", roles: LECTURA, grupo: 1, ruta: "/configuracion" },

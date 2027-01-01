@@ -66,7 +66,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
     ? deSusVehiculos.filter((x) => x.filas.length).map((x) => (x.v.placa_actual ? formatearPlaca(x.v.placa_actual) : "sin placa")).join(", ") : "";
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
+      <p className="migas"><Link href="/socios">← Socios y vehículos</Link></p>
       <header className="soc-head">
         <h1 id="titulo">{p.nombre}</h1>
         <span className={`etq${p.es_socio ? " etq-ok" : ""}`}>{p.es_socio ? "Socio" : "No es socio"}</span>
@@ -90,23 +90,6 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
         <FormAccion accion={deshacerBajaSocio} boton="Deshacer la baja">
           <input type="hidden" name="persona" value={p.id} />
           <Motivo id="ds-motivo" obligatorio />
-        </FormAccion>
-      </details>}
-
-      {daBaja && <details className="acc" name="acciones">
-        <summary>Dar de baja al socio</summary>
-        <p className="hint">Con la misma fecha y motivo se da de baja:</p>
-        <ul className="cfg-detalle">
-          {actuales.map((v) => <li key={v.id}>Vehículo {v.placa_actual ? formatearPlaca(v.placa_actual) : "sin placa"} (código {v.codigo})</li>)}
-          {abiertas.map((a) => <li key={a.id}>Afiliación a {a.linea_nombre}</li>)}
-        </ul>
-        <AvisosBaja textos={avisosBaja} />
-        <FormAccion accion={darBajaSocio} boton="Confirmar la baja">
-          <input type="hidden" name="persona" value={p.id} />
-          <input type="hidden" name="vehiculos" value={actuales.length} />
-          <input type="hidden" name="afiliaciones" value={abiertas.length} />
-          <Fecha id="bs-desde" hoy={hoy} etiqueta="Baja desde" ayuda="Vacía: hoy. No puede ser anterior al último alta o cambio de sus vehículos y afiliaciones." />
-          <Motivo id="bs-motivo" obligatorio />
         </FormAccion>
       </details>}
 
@@ -145,13 +128,13 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           {movimientos.length > 0 && <div className="recent" role="region" aria-label="Últimos movimientos de ahorro" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Últimos movimientos de ahorro</caption>
-              <thead><tr><th scope="col" className="num">Fecha</th><th scope="col" className="num">Recibo</th><th scope="col" className="num">Placa</th><th scope="col" className="num">Importe</th></tr></thead>
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col">Placa</th><th scope="col" className="num">Importe</th></tr></thead>
               <tbody>
                 {movimientos.slice(0, 10).map((m) => (
                   <tr key={m.operacion_id}>
-                    <td className="num">{formatearFecha(m.fecha)}</td>
-                    <td className="num">{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.anulado && <> <span className="tag-void">Anulado</span></>}</td>
-                    <td className="num">{m.placa ? formatearPlaca(m.placa) : "—"}</td>
+                    <td className="mono">{formatearFecha(m.fecha)}</td>
+                    <td className="mono">{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.anulado && <> <span className="tag-void">Anulado</span></>}</td>
+                    <td className="mono">{m.placa ? formatearPlaca(m.placa) : "—"}</td>
                     <td className="num">{m.anulado ? <del>{monto(m.importe, m.moneda)}</del> : monto(m.importe, m.moneda)}</td>
                   </tr>
                 ))}
@@ -183,11 +166,11 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           <p className="hint">Es socio mientras tenga una afiliación abierta.</p>
           <div className="recent">
             <table className="tbl">
-              <thead><tr><th scope="col">Categoría</th><th scope="col" className="num">Desde</th><th scope="col" className="num">Hasta</th></tr></thead>
+              <thead><tr><th scope="col">Categoría</th><th scope="col">Desde</th><th scope="col">Hasta</th></tr></thead>
               <tbody>
                 {afiliaciones.length === 0 && <tr><td colSpan={3} className="vacio">Sin afiliaciones.</td></tr>}
                 {afiliaciones.map((a) => (
-                  <tr key={a.id}><td>{a.linea_nombre}</td><td className="num">{formatearFecha(a.vigente_desde)}</td><td className="num">{a.vigente_hasta ? formatearFecha(a.vigente_hasta) : "Vigente"}</td></tr>
+                  <tr key={a.id}><td>{a.linea_nombre}</td><td className="mono">{formatearFecha(a.vigente_desde)}</td><td className="mono">{a.vigente_hasta ? formatearFecha(a.vigente_hasta) : "Vigente"}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -201,9 +184,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
             </FormAccion>
           </details>}
           {!mira && abiertas.map((a) => (
-            <details className="acc" name="acciones" key={a.id}>
+            <details className="acc acc-peligro" name="acciones" key={a.id}>
               <summary>Dar de baja la afiliación a {a.linea_nombre}</summary>
-              <FormAccion accion={darBajaAfiliacion} boton="Dar de baja">
+              <FormAccion accion={darBajaAfiliacion} boton="Dar de baja" peligro>
                 <input type="hidden" name="afiliacion" value={a.id} />
                 <input type="hidden" name="persona" value={p.id} />
                 <Fecha id={`bj-${a.id}`} name="hasta" hoy={hoy} etiqueta="Baja desde" />
@@ -221,6 +204,23 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           </details>
         </div>}
       </div>
+
+      {daBaja && <details className="acc acc-peligro" name="acciones">
+        <summary>Dar de baja al socio</summary>
+        <p className="hint">Con la misma fecha y motivo se da de baja:</p>
+        <ul className="cfg-detalle">
+          {actuales.map((v) => <li key={v.id}>Vehículo {v.placa_actual ? formatearPlaca(v.placa_actual) : "sin placa"} (código {v.codigo})</li>)}
+          {abiertas.map((a) => <li key={a.id}>Afiliación a {a.linea_nombre}</li>)}
+        </ul>
+        <AvisosBaja textos={avisosBaja} />
+        <FormAccion accion={darBajaSocio} boton="Confirmar la baja" peligro>
+          <input type="hidden" name="persona" value={p.id} />
+          <input type="hidden" name="vehiculos" value={actuales.length} />
+          <input type="hidden" name="afiliaciones" value={abiertas.length} />
+          <Fecha id="bs-desde" hoy={hoy} etiqueta="Baja desde" ayuda="Vacía: hoy. No puede ser anterior al último alta o cambio de sus vehículos y afiliaciones." />
+          <Motivo id="bs-motivo" obligatorio />
+        </FormAccion>
+      </details>}
     </section>
   );
 }

@@ -135,7 +135,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
         {p.estado !== "anulada" && (
           <details className="acc">
             <summary>Anular esta planilla</summary>
-            <FormAccion accion={anularPlanilla} boton="Anular planilla" aviso secundario>
+            <FormAccion accion={anularPlanilla} boton="Anular planilla" aviso peligro>
               <input type="hidden" name="id" value={p.id} />
               <Campo id="motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={aprobada ? "Se lee en el libro: no escribas sueldos. Hace el asiento contrario y quita lo que quedó por pagar. Si ya hay un pago, primero se anula ese pago en Cuentas." : "Se puede volver a abrir."} />
             </FormAccion>

@@ -1,5 +1,4 @@
 import { escribe, type Rol } from "@/lib/menu";
-import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { Icono } from "@/components/icono";
@@ -85,7 +84,6 @@ async function Cambio(rol: Rol) {
           </li>
         ))}</ul>
       )}
-      <p className="hint"><Link href="/configuracion">← Volver a Configuración</Link></p>
     </>
   );
 }

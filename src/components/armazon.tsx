@@ -43,6 +43,11 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
     };
   }, [abierto]);
 
+  // Con poca altura el menú se desplaza: la opción actual queda siempre a la vista.
+  useEffect(() => {
+    if (matchMedia("(min-width: 761px)").matches) lateral.current?.querySelector('.nav [aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [activa]);
+
   return (
     <div className="shell">
       <a className="skip" href="#main">Saltar al contenido</a>

@@ -54,7 +54,7 @@ export function MarcoInforme({ titulo, ruta, volver, volverA, clave, entrada: e,
               </select>
             </span>
           ))}
-          <button type="submit" className="btn btn-primary">Ver</button>
+          <button type="submit" className="btn">Ver</button>
           <span className="rep-atajos">
             {atajosInforme(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={`${ruta}?${consulta({ desde: a.desde, hasta: a.hasta, codigo: e.codigo, medio: e.medio }, clave)}`}>{a.etiqueta}</Link>)}
           </span>

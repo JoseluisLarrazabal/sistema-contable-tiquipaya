@@ -104,7 +104,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             {x.anulada_motivo && ` Se anuló: ${x.anulada_motivo}`}
           </p>
           {actua && !x.anulada_motivo && (
-            <FormAccion accion={anularDepreciacion} boton="Anular" aviso secundario>
+            <FormAccion accion={anularDepreciacion} boton="Anular" aviso peligro>
               <input type="hidden" name="id" value={x.id} />
               <Campo id={`motivo-${x.id}`} name="motivo" etiqueta="Motivo" required maxLength={200} ayuda="Hace el asiento contrario con la misma fecha. Primero se anula la más reciente. Al volver a calcular se usan la vida útil y el valor residual actuales." />
             </FormAccion>

@@ -88,7 +88,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             </div>
             <div className="field"><label htmlFor="ext-desde">Desde</label><FechaTexto id="ext-desde" name="desde" className="input" defaultValue={desde} max={hoy} required /></div>
             <div className="field"><label htmlFor="ext-hasta">Hasta</label><FechaTexto id="ext-hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required /></div>
-            <button type="submit" className="btn btn-primary">Ver</button>
+            <button type="submit" className="btn">Ver</button>
             <div className="rep-atajos">
               <Link className="btn" href={`${RUTA}?caja=${elegida}&desde=${inicioMes(hoy)}&hasta=${hoy}`}>Este mes</Link>
               <Link className="btn" href={`${RUTA}?caja=${elegida}&desde=${ant.desde}&hasta=${ant.hasta}`}>Mes pasado</Link>
@@ -105,8 +105,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               </div>
 
               <dl className="cta-totales" aria-label="Totales del extracto en el rango elegido">
-                <div><dt>Entradas</dt><dd className="num">{monto(Number(e.entradas))}</dd></div>
-                <div><dt>Salidas</dt><dd className="num">{monto(Number(e.salidas))}</dd></div>
+                <div><dt>Entradas</dt><dd className="num entra">{monto(Number(e.entradas))}</dd></div>
+                <div><dt>Salidas</dt><dd className="num sale">{monto(Number(e.salidas))}</dd></div>
                 <div><dt>Movimientos</dt><dd className="num">{e.cantidad}</dd></div>
                 {e.anuladas > 0 && <div><dt>Anulados</dt><dd className="num">{e.anuladas}</dd></div>}
               </dl>
@@ -137,15 +137,15 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
 function Fila({ m }: { m: Movimiento }) {
   return (
     <tr className={m.anulada ? "void" : undefined}>
-      <td className="num">{formatearFecha(m.fecha)}</td>
+      <td className="mono">{formatearFecha(m.fecha)}</td>
       <td className="tr-ruta">
         {m.descripcion}
         {m.anulada && <span className="tag-void">Anulada</span>}
         {m.anulada && m.anulada_motivo && <small className="hint">Motivo: {m.anulada_motivo}</small>}
       </td>
-      <td className="num">{m.numero_operacion ?? <><span aria-hidden="true">—</span><span className="sr">sin número de operación</span></>}</td>
-      <td className="num">{m.importe > 0 ? dinero(m.importe) : <><span aria-hidden="true">—</span><span className="sr">no es entrada</span></>}</td>
-      <td className="num">{m.importe < 0 ? dinero(-m.importe) : <><span aria-hidden="true">—</span><span className="sr">no es salida</span></>}</td>
+      <td className="mono">{m.numero_operacion ?? <><span aria-hidden="true">—</span><span className="sr">sin número de operación</span></>}</td>
+      <td className={`num${m.importe > 0 ? " entra" : ""}`}>{m.importe > 0 ? dinero(m.importe) : <><span aria-hidden="true">—</span><span className="sr">no es entrada</span></>}</td>
+      <td className={`num${m.importe < 0 ? " sale" : ""}`}>{m.importe < 0 ? dinero(-m.importe) : <><span aria-hidden="true">—</span><span className="sr">no es salida</span></>}</td>
       <td className="num">{m.saldo === null ? <><span aria-hidden="true">—</span><span className="sr">sin saldo</span></> : dinero(m.saldo)}</td>
       <td>{!m.anulada && <AnularFila id={m.id} descripcion={m.descripcion} />}</td>
     </tr>

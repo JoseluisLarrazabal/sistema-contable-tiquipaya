@@ -169,7 +169,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <p className="hint">Compara el libro contable con el detalle de socios, deudas, materiales y cajas que guarda el sistema. No cambia nada. Para comparar con el banco está <Link href="/contabilidad/conciliacion-banco">Conciliación bancaria</Link>.</p>
       <form method="get" className="lib-form" aria-label="Fecha de corte" key={corte}>
         <div className="field"><label htmlFor="con-corte">Fecha de corte</label><FechaTexto id="con-corte" name="corte" className="input" defaultValue={corte} max={hoy} required /></div>
-        <button type="submit" className="btn btn-primary">Ver</button>
+        <button type="submit" className="btn">Ver</button>
         <div className="rep-atajos"><Link className="btn" href={RUTA}>Hoy</Link><Link className="btn" href={`${RUTA}?corte=${finMes}`}>Fin del mes pasado</Link></div>
       </form>
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}

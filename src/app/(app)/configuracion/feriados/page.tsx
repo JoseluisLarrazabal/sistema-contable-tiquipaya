@@ -28,7 +28,7 @@ async function Feriados(rol: Rol) {
           <tbody>
             {lista.map((f) => (
               <tr key={f.fecha}>
-                <td className="num">{formatearFecha(f.fecha)}</td>
+                <td className="mono">{formatearFecha(f.fecha)}</td>
                 <td>{f.nombre}</td>
                 {edita && <td className="fer-quitar">{f.fecha > hoy && (
                   <FormAccion accion={borrarFeriado} aviso secundario boton={<>Quitar<span className="sr"> {f.nombre} del {formatearFecha(f.fecha)}</span></>}><input type="hidden" name="fecha" value={f.fecha} /></FormAccion>

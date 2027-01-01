@@ -58,7 +58,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             </select>
           </div>
           <div className="field"><label htmlFor="bco-corte">Hasta el día</label><FechaTexto id="bco-corte" name="corte" className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required /></div>
-          <button type="submit" className="btn btn-primary">Ver</button>
+          <button type="submit" className="btn">Ver</button>
         </form>
       )}
       {e && <Contenido e={e} adm={ctx.rol === "ADM"} key={`datos|${e.caja.id}|${e.corte}`} />}

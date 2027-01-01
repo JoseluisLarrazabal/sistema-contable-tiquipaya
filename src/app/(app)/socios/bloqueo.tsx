@@ -57,12 +57,12 @@ export function Bloqueos({ filas, puede, persona, vehiculo, vehiculos }: {
         <div className="recent" role="region" aria-label="Bloqueos levantados" tabIndex={0}>
           <table className="tbl">
             <caption className="sr-only">Bloqueos levantados</caption>
-            <thead><tr><th scope="col">Motivo</th><th scope="col" className="num">Desde</th><th scope="col">Levantado</th></tr></thead>
+            <thead><tr><th scope="col">Motivo</th><th scope="col">Desde</th><th scope="col">Levantado</th></tr></thead>
             <tbody>
               {levantados.map((b) => (
                 <tr key={b.id}>
                   <td>{b.motivo}<span className="hint"> · {sobre(b)}</span></td>
-                  <td className="num">{formatearFecha(b.desde)}</td>
+                  <td className="mono">{formatearFecha(b.desde)}</td>
                   <td><span className="num">{formatearFecha(hoyIso(new Date(b.levantado_el!)))}</span>{b.levantado_por && ` · ${b.levantado_por}`}<span className="hint"> · {b.levantado_motivo}</span></td>
                 </tr>
               ))}

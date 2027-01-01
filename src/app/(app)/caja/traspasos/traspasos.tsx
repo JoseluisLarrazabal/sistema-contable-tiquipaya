@@ -407,7 +407,7 @@ export function Traspasos({ modo, org, usuario, soloLectura, inicial }: { modo: 
               {suyas.length === 0 ? <tr><td colSpan={7} className="vacio">{modo === "cajas" ? "Hoy no hay traspasos entre cajas." : "Hoy no hay traspasos entre caja y banco."}</td></tr>
                 : suyas.map((r) => (
                   <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
-                    <td className="num" data-rotulo="Hora">{hora(r.created_at)}</td>
+                    <td className="mono" data-rotulo="Hora">{hora(r.created_at)}</td>
                     <td className="num" data-rotulo="N.º">{r.serie} {numero(r.numero)}</td>
                     <td className="tr-ruta" title={r.glosa ?? undefined}>
                       <span>{r.origen_nombre}</span><span>→ {r.destino_nombre}</span>{r.anulado && <span className="tag-void">Anulado</span>}

@@ -105,7 +105,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
               <input id="q" name="q" type="search" className="input" defaultValue={filtro.q} maxLength={LARGO_BUSCAR} autoComplete="off" spellCheck={false} placeholder="Persona, detalle o recibo" />
             </div>
           )}
-          <button type="submit" className="btn btn-primary">Ver</button>
+          <button type="submit" className="btn">Ver</button>
           {p.ok && textoFiltro(filtro) && <Link className="btn btn-secundario" href={ruta(clave, p.desde, p.hasta, codigos)}>Quitar filtros</Link>}
           <span className="rep-atajos">
             {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, codigos, parametrosFiltro(filtro))}>{a.etiqueta}</Link>)}

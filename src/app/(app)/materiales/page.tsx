@@ -74,14 +74,14 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
         {elegido && <p className="migas"><Link href={rango ? `/materiales?${new URLSearchParams(rango)}` : "/materiales"}>← Todos los materiales</Link></p>}
         <div className="sec-head inv-cab">
           <h1 id="titulo" className="h1-soc">{elegido ? elegido.nombre : "Materiales"}</h1>
-          {!elegido && <Link href="/materiales/ventas" className="enlace">Ventas por periodo</Link>}
-          {!elegido && <Link href="/materiales/compras" className="enlace">Compras por periodo</Link>}
-          {actua && !elegido && (
+          {!elegido && (
             <div className="soc-alta">
-              {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
-              <Link href="/materiales/inicial" className="enlace">Existencia inicial</Link>
-              <Link href="/materiales/contar" className="enlace">Contar y ajustar</Link>
-              <Link href="/materiales/comprar" className="btn btn-primary">Comprar</Link>
+              <Link href="/materiales/ventas" className="btn">Ventas por periodo</Link>
+              <Link href="/materiales/compras" className="btn">Compras por periodo</Link>
+              {actua && ctx.rol === "CON" && <Link href="/materiales/nuevo" className="btn">Nuevo artículo</Link>}
+              {actua && <Link href="/materiales/inicial" className="btn">Existencia inicial</Link>}
+              {actua && <Link href="/materiales/contar" className="btn">Contar y ajustar</Link>}
+              {actua && <Link href="/materiales/comprar" className="btn btn-primary">Comprar</Link>}
             </div>
           )}
         </div>
