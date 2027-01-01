@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Pedido | CTO, 31-dic, con mensajes del CEO (Ángel) y 17 fotos. «Implementar las correcciones una vez contrastadas contra lo que está en producción» |
-| Estado | En curso: 17 publicado (#227); pantallas en #228; base en preparación. Contrastado con producción (173 migraciones, `f553e46`) el 31-dic a las 21:20 |
+| Estado | Terminado el 1-ene-2027: 17 en #227, pantallas en #228 y base en el PR de `feat/correcciones-31-dic-base` (8 migraciones, `20270310000000` a `20270310700000`). Falta una hoja de ruta impresa en papel. Contrastado con producción (173 migraciones, `f553e46`) el 31-dic a las 21:20 |
 | Ramas | `fix/hoja-ruta-posiciones` (17) · `feat/correcciones-31-dic-base` (4, 5, 6, 7, 12 DH, 15, 16) · `feat/correcciones-31-dic-pantallas` (1, 2, 3, 8, 9, 11, 12 «Pendiente», 13, 14, 16 Excel) |
 
 Las fotos tienen datos personales: no se versionan.
@@ -27,11 +27,23 @@ Las fotos tienen datos personales: no se versionan.
 | 13 | Con cuánto paga y el vuelto en «Otros ingresos» | Solo el importe | Como en Cobrar; no se guarda |
 | 14 | Foto de la ficha de la persona, sin texto | La sección Ahorro no dice desde cuándo | Se toma junto con el 15 |
 | 15 | Desde qué semana ahorra: en Cobrar, en el recibo y en la ficha de la placa | No se muestra | Primera semana con ahorro de ese vehículo y titular. La foto muestra además el nombre y el código encimados en el buscador: se corrige |
-| 16 | «Falta pagar»: Excel; los pagos del día; frecuencias por adelantado; deuda del año pasado en Cobrar | Filtra por el lunes de la semana: pedir solo hoy no trae nada. **Ningún vehículo debe 2026: los 1.016 activos están exentos** porque la lista de deudores no llegó | Excel; «Pagaron» filtra por la fecha del cobro; comprobar el adelanto de todo el año; decir la deuda del año pasado en Cobrar |
+| 16 | «Falta pagar»: Excel; los pagos del día; frecuencias por adelantado; deuda del año pasado en Cobrar | Filtraba por el lunes de la semana: pedir solo hoy no traía nada. **Ningún vehículo debe 2026: los 1.016 activos están exentos** porque la lista de deudores no llegó | Excel; «Pagaron» filtra por la fecha del cobro; comprobar el adelanto de todo el año; decir la deuda del año pasado en Cobrar |
 | 17 | La hoja de ruta sale muy arriba | Confirmado en la foto | Posiciones corregidas; falta una hoja de prueba |
 
 Pendiente aparte: «duda de Ángel, tema de subcuenta» (él la consulta después).
 
+## Decisiones y límites
+
+- **Precierre.** La auxiliar lo hace en sus cajas. En la del delegado le toca a Contabilidad, y el aviso lo dice. Los conteos viejos sin precierre se conservan y se pueden cerrar.
+- **Compras.** Solo las nuevas llevan número de egreso. Las antiguas conservan `MV` y ahora se pueden imprimir.
+- **Gestión anterior en Cobrar.** Un vehículo exento dice «sin deuda cargada», no «no debe»: la lista de deudores de 2026 no llegó.
+- **Frecuencia por adelantado.** Se vende toda la gestión en curso al precio del día; reemplaza el límite del 22 y 23-dic. Todo entra como ingreso del día del cobro, hasta Bs 3.640 por camioneta. Lo cobrado en los últimos días de diciembre para el año siguiente depende de DEC-24.
+- **Baja con semanas pagadas (sin resolver).** `dar_baja_vehiculo` no avisa si el vehículo ya pagó semanas futuras; antes eran hasta un mes y ahora hasta un año. Falta decidir si se avisa o se rechaza.
+- **«Falta pagar», «Deben», con un solo día.** Las semanas cuentan por su lunes: un viernes solo da cero. El aviso de la pantalla lo explica; «Pagaron» va por la fecha del cobro.
+- **Ahorro de atrasadas.** `semanas_con_ahorro` buscaba un tipo de cobro que no existe (`atrasadas`); ahora usa `nivelacion`, así Cobrar no vuelve a proponer ahorro de semanas que ya lo tienen.
+
 ## Comprobación
 
 Pruebas, typecheck, lint, build y pgTAP en verde; recorrido local con datos ficticios; respaldo antes de migrar; consulta a producción después.
+
+Resultado el 1-ene: pgTAP 152 archivos y 11.194 pruebas desde una base vacía; 701 pruebas de la web; typecheck, lint y build sin errores; concurrencia 24 de 24 (`activos` se corrigió y pasó aparte). Revisión de código alta y una crítica independiente de las migraciones; sus hallazgos se corrigieron o están arriba. Dos pruebas fallaban desde el 1 de enero también con `main` (`156_correccion_vinculada` y `concurrencia_activos.sh`): solo cambió la prueba.
