@@ -20,7 +20,14 @@ export type Nivelacion = {
   precio: number | null; total: number | null; bloquea: boolean; motivo: string | null; antes52?: boolean;
   pendientes: Pendiente[]; total_pendiente: number | null; sin_datos_de: number | null; bloquea_desde: number | null;
 };
+// Lo que quedó de la gestión anterior. sin_datos y revisar: no se sabe; lo resuelve Contabilidad en la ficha del vehículo.
+export type GestionAnterior = { gestion: number; estado: "al_dia" | "falta" | "revisar" | "sin_datos"; faltante: number };
+export function textoAnterior(a: GestionAnterior, cobra: Cobra | null): string {
+  const debe = () => (cobra === "frecuencia_anual" ? "debe la anualidad" : `debe ${cuantas(a.faltante, cobra === "hoja" || cobra === "derecho_trabajo" ? "hojas" : "semanas")}`);
+  return `Gestión ${a.gestion}: ${a.estado === "al_dia" ? "no debe" : a.estado === "falta" ? debe() : a.estado === "revisar" ? "por revisar en Contabilidad" : "sin datos cargados"}`;
+}
 export type DatosCobro = {
+  anterior?: GestionAnterior | null;
   cobra: Cobra | null; concepto: { codigo: string; nombre: string } | null; precio: number | null; motivo: string | null;
   semanas: Semana[]; nivelacion: Nivelacion | null;
   atrasadas: { precio: number | null; motivo: string | null } | null; // solo hoja de ruta: la tarifa de las semanas ya transcurridas
@@ -78,6 +85,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   const h = j.habitual as HabitualBase | undefined;
   const v = j.vehiculo as { baja?: boolean; titular?: string | null } | undefined;
   return {
+    anterior: (j.anterior as GestionAnterior | undefined | null) ?? null,
     baja: v?.baja ?? false,
     titular: v?.titular ?? null,
     suyos: (j.suyos as Suyo[] | undefined) ?? [],

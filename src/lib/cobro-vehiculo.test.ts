@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
-import { anualElegida, avisoNivelacion, cuentaDeSemanas, deudaDe, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
+import { anualElegida, avisoNivelacion, cuentaDeSemanas, deudaDe, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, textoAnterior, vistaCobro } from "./cobro-vehiculo.ts";
 
 const niv = (o: Record<string, unknown>) => {
   const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
@@ -200,4 +200,12 @@ test("encima de la rejilla: pagadas, las que debe y las de gestiones anteriores"
   // Derecho al trabajo: hojas y derecho los cuenta la base; las de derecho pagadas salen de la rejilla.
   const derecho = leerDatosCobro({ cobra: "derecho_trabajo", semanas: [s(11, { recibo: "OI 1" }), s(12, { debe: true })], cuenta: { gestion: 2027, debe: 10, derecho: 1, pagadas: 2 } });
   assert.deepEqual(cuentaDeSemanas(derecho, 2027), { pagadas: 3, debe: 11, anteriores: 0 });
+});
+
+test("la línea de la gestión anterior se dice siempre, deba o no", () => {
+  const a = { gestion: 2026, estado: "falta" as const, faltante: 5 };
+  assert.equal(textoAnterior(a, "hoja"), "Gestión 2026: debe 5 hojas");
+  assert.equal(textoAnterior({ ...a, faltante: 1 }, "frecuencia_camioneta"), "Gestión 2026: debe 1 semana");
+  assert.equal(textoAnterior({ ...a, faltante: 1 }, "frecuencia_anual"), "Gestión 2026: debe la anualidad");
+  assert.equal(textoAnterior({ ...a, estado: "al_dia", faltante: 0 }, "hoja"), "Gestión 2026: no debe");
 });
