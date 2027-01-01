@@ -45,13 +45,31 @@ export function leerLineas(t: string): LineaCompra[] {
   return a.map((x) => ({ articulo: texto(x?.articulo), cantidad: texto(x?.cantidad), unitario: texto(x?.unitario), importe: texto(x?.importe) }));
 }
 
+// El costo unitario admite hasta 4 decimales (Bs 100 por 3: 33,3333); en diezmilésimos y con enteros grandes, sin coma flotante.
+// «1.000» sigue sin aceptarse: no se sabe si son mil o uno.
+// shortcut: con más de 100 unidades hay totales que 4 decimales no alcanzan (300 por Bs 100 da 99,99); si aparece, escribir el total.
+function diezmilesimos(texto: string): bigint | null {
+  const t = texto.trim();
+  if (/^\d+\.\d{3}$/.test(t)) return null;
+  const conMiles = /^[1-9]\d{0,2}(\.\d{3})+,\d{1,4}$/.test(t);
+  const m = /^(\d{1,12})(?:[.,](\d{1,4}))?$/.exec(conMiles ? t.replaceAll(".", "") : t);
+  return m ? BigInt(m[1] + (m[2] ?? "").padEnd(4, "0")) : null;
+}
+
+// Cantidad × unitario redondeado a centavos; vacío si falta un dato o el total no entra en un importe.
+function totalLinea(cantidad: string, unitario: string): string {
+  const q = cantidadEntera(cantidad), u = diezmilesimos(unitario);
+  if (!q || u === null) return "";
+  const c = Number((BigInt(q) * u + BigInt(50)) / BigInt(100));
+  return c > 0 && c < 1e14 ? formatearMonto(c) : "";
+}
+
 // El total de la línea se calcula y es lo que se envía. Lo guardado antes de que se pidiera el unitario trae solo el total: mientras no se
 // escriba un unitario, no se toca.
 export function cambiarLinea(l: LineaCompra, c: Partial<LineaCompra>): LineaCompra {
   const n = { ...l, ...c };
   if (!("unitario" in c) && !l.unitario) return n;
-  const cantidad = cantidadEntera(n.cantidad), unitario = centavos(n.unitario);
-  return { ...n, importe: cantidad && unitario ? formatearMonto(cantidad * unitario) : "" };
+  return { ...n, importe: totalLinea(n.cantidad, n.unitario) };
 }
 
 // La confirmación vale para esa caja y esa boleta: si cambia una, se vuelve a preguntar.
@@ -84,7 +102,7 @@ export function validarCompra(e: EntradaCompra): Valida {
     const cantidad = cantidadEntera(l.cantidad), importe = centavos(l.importe);
     if (!l.articulo) return mal("lineas", `Línea ${i + 1}: elige el artículo.`);
     if (cantidad === null) return mal("lineas", `Línea ${i + 1}: la cantidad es un número entero mayor que cero.`);
-    if (importe === null) return mal("lineas", `Línea ${i + 1}: escribe el costo unitario, como 15, 15,50 o 1.234,00.`);
+    if (importe === null) return mal("lineas", `Línea ${i + 1}: escribe el costo unitario, como 15, 15,50 o 33,3333.`);
     if (lineas.some((x) => x.articulo === l.articulo)) return mal("lineas", `Línea ${i + 1}: el artículo está repetido; junta las cantidades.`);
     lineas.push({ articulo: l.articulo, cantidad, importe: importe / 100 });
   }

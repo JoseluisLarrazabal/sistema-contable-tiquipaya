@@ -111,3 +111,16 @@ test("compra: un envío guardado con el total escrito conserva su importe", () =
   assert.ok(r.ok);
   assert.deepEqual(r.datos.lineas, [{ articulo: "A", cantidad: 10, importe: 200.5 }]);
 });
+
+test("costo unitario con hasta 4 decimales: el total se redondea a centavos sin errores de coma flotante", () => {
+  const total = (cantidad: string, unitario: string) => cambiarLinea({ articulo: "A", cantidad, unitario: "", importe: "" }, { unitario }).importe;
+  assert.equal(total("3", "33,3333"), "100,00"); // la factura de Bs 100 por 3
+  assert.equal(total("3", "33.3333"), "100,00");
+  assert.equal(total("1", "1.234,5678"), "1.234,57");
+  assert.equal(total("1", "1,005"), "1,01"); // con coma flotante daría 1,00
+  assert.equal(total("999999", "33,3333"), "33.333.266,67");
+  assert.equal(total("999999", "999999999999,9999"), ""); // no entra en un importe
+  assert.equal(total("3", "33,33333"), ""); // 5 decimales
+  assert.equal(total("1", "1.000"), ""); // ambiguo: ¿mil o uno?
+  assert.equal(total("1", "0,0001"), ""); // redondea a cero
+});

@@ -71,6 +71,7 @@ export function Comprar({ usuario, datos, cajas: leidas }: { usuario: string; da
 
       <fieldset className="eg-ben" disabled={!editable}>
         <legend>Qué se compró</legend>
+        <p className="hint">El costo unitario admite hasta 4 decimales (33,3333); el total se redondea a centavos.</p>
         {lineas.map((l, i) => {
           const poneren = (c: Partial<LineaCompra>) => cambiar(lineas.map((x, n) => (n === i ? cambiarLinea(x, c) : x)));
           const attr = { "aria-invalid": invalido("lineas"), "aria-describedby": desc("lineas") };
