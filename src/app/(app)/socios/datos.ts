@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Linea } from "./campos";
 import type { Movimiento, Saldo } from "../ahorros/acciones";
+import type { PrimeraSemana } from "@/lib/ahorro-habitual";
 import { hoyIso } from "@/lib/fechas";
 import { UUID } from "@/lib/socios-entrada";
 import { deudaDe, leerDatosCobro } from "@/lib/cobro-vehiculo";
@@ -44,17 +45,18 @@ export async function fichaPersona(id: string) {
   const persona = ok(p) as Persona | null;
   if (!persona) notFound();
   // El ahorro se lee aparte: recién con la persona confirmada.
-  const [saldo, movs] = await Promise.all([sb.rpc("ahorro_por_vehiculo", { p_persona: id }), sb.rpc("ahorro_movimientos", { p_persona: id })]);
+  const [saldo, movs, primera] = await Promise.all([sb.rpc("ahorro_por_vehiculo", { p_persona: id }), sb.rpc("ahorro_movimientos", { p_persona: id }), sb.rpc("ahorro_desde", { p_persona: id })]);
   // PGRST202: los minutos entre publicar el código y aplicar la migración.
   const ahorrado = ((saldo.error?.code === "PGRST202" ? null : ok(saldo)) ?? []) as Saldo[];
   const movimientos = (ok(movs) ?? []) as Movimiento[];
+  const primeras = ((primera.error?.code === "PGRST202" ? null : ok(primera)) ?? []) as PrimeraSemana[];
   const vehiculos = (ok(v) ?? []) as Vehiculo[];
   // Los que ya no son suyos, con la placa que tenían entonces. Los de baja que terminaron con esta persona van en la tabla de vehículos.
   const suyos = ((ok(t) ?? []) as { vehiculo_id: string; vigente_hasta: string }[]).filter((s) => !vehiculos.some((x) => x.id === s.vehiculo_id && x.baja_fecha));
   const placas = suyos.length ? ((ok(await sb.from("v_historial_vehiculo").select("vehiculo_id,valor,vigente_desde").eq("tipo", "placa").in("vehiculo_id", suyos.map((s) => s.vehiculo_id)).order("vigente_desde", { ascending: false })) ?? []) as Historia[]) : [];
   const anteriores = suyos.map((s) => ({ id: s.vehiculo_id, hasta: s.vigente_hasta, placa: placas.find((x) => x.vehiculo_id === s.vehiculo_id && x.vigente_desde <= s.vigente_hasta)?.valor ?? null }));
   const codigos = (ok(await sb.rpc("codigos_persona", { p_persona: id })) ?? []) as CodigoPlan[];
-  return { persona, codigos, ahorrado, movimientos, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos, anteriores, lineas: l };
+  return { persona, codigos, ahorrado, primeras, movimientos, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos, anteriores, lineas: l };
 }
 
 export async function fichaVehiculo(id: string) {

@@ -1,7 +1,7 @@
 -- CTO, 30-dic: al nivelar semanas se puede nivelar también su ahorro (un segundo depósito, con sus semanas), y el recibo en rollo de un
 -- cobro ya no repite las hojas de ruta.
 begin;
-select plan(51);
+select plan(63);
 
 insert into auth.users (id, email)
 select ('a2480000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, rol || '@test.local'
@@ -195,6 +195,27 @@ select throws_ok($$select * from app.ahorro_nivelado$$, '42501', null, 'la marca
 reset role;
 select throws_like($$delete from app.ahorro_nivelado$$, '%inmutable%', 'ni se borra');
 select ok(not has_function_privilege('authenticated', 'app.cobrar(text,uuid,uuid,date[],integer,numeric,numeric,integer,numeric,text,text,numeric)', 'execute'), 'app.cobrar no se llama desde la web');
+
+-- ============================================================ desde qué semana ahorra (31-dic, puntos 14 y 15) y la marca DH (punto 12)
+reset role;
+select pg_temp.como(1);
+create function pg_temp.desde(p_veh text, p_persona text default 'juan') returns text language sql as $$
+  select concat_ws('/', d ->> 'gestion', (d ->> 'semana')::int - (select semana from junio))
+  from (select app.ahorra_desde('a2480000-0000-0000-0000-0000000000f0', pg_temp.v(p_veh), pg_temp.v(p_persona)) as d) x $$;
+select is(pg_temp.desde('v3'), '2027/-2', 'solo nivelado: desde la primera semana que niveló');
+select is(pg_temp.desde('v2'), '2027/-2', 'con varios cobros, la semana más antigua');
+select is(pg_temp.desde('v4'), '', 'solo compró hojas: no ahorra');
+select lives_ok($$select public.registrar_ahorro('sin-hoja', jsonb_build_object('persona_id', pg_temp.v('juan'), 'vehiculo_id', pg_temp.v('v4'), 'importe', 10, 'moneda', 'BOB'))$$, 'ahorro sin hoja');
+select is(pg_temp.desde('v4'), '2027/0', 'sin hoja ni semanas niveladas: la semana de su fecha');
+select is(pg_temp.desde('va', 'ana'), '', 'devuelto todo: ya no ahorra desde ninguna');
+select lives_ok($$select public.registrar_ahorro('de-nuevo', jsonb_build_object('persona_id', pg_temp.v('ana'), 'vehiculo_id', pg_temp.v('va'), 'importe', 10, 'moneda', 'BOB'))$$, 'vuelve a ahorrar');
+select is(pg_temp.desde('va', 'ana'), '2027/0', 'y cuenta de nuevo');
+select is((select semana - (select semana from junio) from public.ahorro_desde(p_vehiculo => pg_temp.v('v2'))), -2, 'las fichas leen lo mismo');
+select is((select (public.cobro_vehiculo(pg_temp.v('v2')) #>> '{habitual,primera,semana}')::int - semana from junio), -2, 'Cobrar también');
+update app.vehiculo set es_doble = true where id = pg_temp.v('v2');
+select is((select string_agg(concat_ws(' ', x ->> 'dh', (x -> 'ahorra_desde' ->> 'semana')::int - (select semana from junio)), '; ' order by x ->> 'serie')
+  from jsonb_array_elements(public.imprimir_recibos(array[pg_temp.op(2, 'actual'), pg_temp.op(2, 'hoja')])) x), 'true -2; true', 'el recibo del ahorro lo dice; la hoja trae la marca DH');
+select is((public.imprimir_recibos(array[pg_temp.op(8, 'actual')]) -> 0 ->> 'dh'), 'false', 'sin doble herramienta no hay marca');
 
 select * from finish();
 rollback;

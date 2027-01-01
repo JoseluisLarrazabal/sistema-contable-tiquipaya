@@ -119,3 +119,8 @@ test("las semanas con ahorro que dice la base se marcan por lunes", () => {
   assert.deepEqual(leerDatosCobro({ semanas, habitual: h }).habitual?.ahorradas, ["2027-01-11"]);
   assert.equal(leerDatosCobro({ semanas, habitual: { ...h, con_ahorro: [] } }).habitual?.ahorradas, undefined);
 });
+
+test("la ayuda dice desde qué semana ahorra", () => {
+  const h = { persona: "p", importe: 1000, inicio: "2027-01-04", desde: null, puede: true, primera: { gestion: 2027, semana: 1 } };
+  assert.match(ayudaAhorro(h, null, [], ""), /Ahorra desde la semana 1 de 2027\./);
+});
