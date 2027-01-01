@@ -162,8 +162,10 @@ select is((select o.serie from app.operacion o join res r on o.id = (r.j ->> 'op
 select is((select string_agg(distinct o.serie, ',') from app.operacion o where o.org_id = pg_temp.org() and o.sentido = 'entrada' and app.es_venta(o.org_id, o.id)), 'MV',
   'la venta sigue en MV');
 select is(concat_ws(' / ', pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'egreso', pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'beneficiario',
-    pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'glosa', jsonb_array_length(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas')),
-  'true / Proveedora Ficticia / Compra de 2 × Letrero, 3 × Panter / 2', 'el comprobante dice a quién, qué y cuánto, con todos los artículos');
+    -- el orden de las líneas lo pone la compra (por id de artículo): aquí se comparan ordenadas
+    (select string_agg(x, ', ' order by x) from regexp_split_to_table(replace(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'glosa', 'Compra de ', ''), ', ') x),
+    jsonb_array_length(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas')),
+  'true / Proveedora Ficticia / 2 × Letrero, 3 × Panter / 2', 'el comprobante dice a quién, qué y cuánto, con todos los artículos');
 select is((select count(*)::int from jsonb_array_elements(public.informe_movimientos('egresos', '2027-06-10', '2027-06-10') -> 'filas') x
   where x ->> 'concepto' in ('PANTER', 'LETRERO')), 5, 'y salen en el informe de egresos, con la anulada');
 
