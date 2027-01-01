@@ -85,17 +85,20 @@ export function inicioEnCurso(hoy: string): string {
   return inicioGestion(d.getUTCFullYear());
 }
 
-// Lo que hay de gestiones anteriores en el reporte completo, por vehículos. «Por revisar» (o sin datos) no es deber: se cuenta aparte.
-export function avisoAnteriores(d: ReporteFrecuencias): string | null {
+// Lo que queda fuera al mostrar solo la gestión en curso, a partir del reporte completo, por vehículos. Deudas: las de gestiones
+// anteriores («por revisar» o sin datos no es deber: se cuenta aparte). Pagos: los cobrados antes de que empiece.
+export function avisoAnteriores(d: ReporteFrecuencias, f: Filtro = "todos"): string | null {
   const antes = (x: { gestion: number }) => x.gestion < d.gestion;
-  const deben = d.vehiculos.filter((v) => v.debe.some(antes) || v.nivelar?.some(antes));
-  const revisar = d.vehiculos.filter((v) => !deben.includes(v) && v.revisar.some(antes)).length;
-  const pagaron = d.vehiculos.filter((v) => v.pagadas.some(antes)).length;
+  const inicio = inicioGestion(d.gestion);
+  const deben = f === "pagaron" ? [] : d.vehiculos.filter((v) => v.debe.some(antes) || v.nivelar?.some(antes));
+  const revisar = f === "pagaron" ? 0 : d.vehiculos.filter((v) => !deben.includes(v) && v.revisar.some(antes)).length;
+  const pagaron = f === "deben" ? 0 : d.vehiculos.filter((v) => v.pagadas.some((p) => p.fecha < inicio)).length;
   const de = (n: number, uno: string, varios: string) => (n ? [`${n} ${n === 1 ? `vehículo ${uno}` : `vehículos ${varios}`}`] : []);
+  const deudas = [...de(deben.length, "debe", "deben"), ...de(revisar, "está por revisar o sin datos", "están por revisar o sin datos")];
+  const cobros = de(pagaron, "tiene pagos", "tienen pagos");
   const partes = [
-    ...de(deben.length, "debe", "deben"),
-    ...de(revisar, "está por revisar o sin datos", "están por revisar o sin datos"),
-    ...de(pagaron, "tiene pagos", "tienen pagos"),
+    ...(deudas.length ? [`Solo la gestión en curso: no incluye gestiones anteriores, donde ${deudas.join("; ")}.`] : []),
+    ...(cobros.length ? [`${cobros[0]} cobrados antes del ${inicio.split("-").reverse().join("/")}, que no están aquí.`] : []),
   ];
-  return partes.length ? `Solo la gestión en curso: no incluye gestiones anteriores, donde ${partes.join("; ")}.` : null;
+  return partes.join(" ") || null;
 }

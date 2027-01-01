@@ -65,8 +65,15 @@ test("la gestión en curso empieza el lunes de la semana del 1 de enero", () => 
 
 test("el aviso dice lo anterior que queda fuera, sin llamar deudor a quien está por revisar", () => {
   const v = (debe: number[], o: Partial<VehiculoFrecuencia> = {}): VehiculoFrecuencia => ({ ...filas[0], debe: debe.map((gestion) => ({ gestion, semana: 1 })), nivelar: [], revisar: [], pagadas: [], ...o });
-  const aviso = (...vehiculos: VehiculoFrecuencia[]) => avisoAnteriores({ hoy: "2027-02-01", gestion: 2027, desde: "2022-12-26", hasta: "2027-02-01", vehiculos });
+  const reporte = (...vehiculos: VehiculoFrecuencia[]) => ({ hoy: "2027-02-01", gestion: 2027, desde: "2022-12-26", hasta: "2027-02-01", vehiculos });
+  const aviso = (...vehiculos: VehiculoFrecuencia[]) => avisoAnteriores(reporte(...vehiculos));
   assert.equal(aviso(v([2027])), null);
-  assert.equal(aviso(v([2026]), v([], { nivelar: [{ gestion: 2023, hojas: 3 }] }), v([], { revisar: [{ gestion: 2025, estado: "sin_datos" }] }), v([2027], { pagadas: [{ ...pago, gestion: 2026 }] })),
-    "Solo la gestión en curso: no incluye gestiones anteriores, donde 2 vehículos deben; 1 vehículo está por revisar o sin datos; 1 vehículo tiene pagos.");
+  // Cuenta la fecha del cobro, no la gestión pagada: lo cobrado hoy de 2026 ya está en la vista.
+  const todos = [v([2026]), v([], { nivelar: [{ gestion: 2023, hojas: 3 }] }), v([], { revisar: [{ gestion: 2025, estado: "sin_datos" as const }] }),
+    v([2027], { pagadas: [{ ...pago, fecha: "2026-12-27" }] }), v([2027], { pagadas: [{ ...pago, gestion: 2026, fecha: "2027-02-01" }] })];
+  const deudas = "Solo la gestión en curso: no incluye gestiones anteriores, donde 2 vehículos deben; 1 vehículo está por revisar o sin datos.";
+  const cobros = "1 vehículo tiene pagos cobrados antes del 28/12/2026, que no están aquí.";
+  assert.equal(aviso(...todos), `${deudas} ${cobros}`);
+  assert.equal(avisoAnteriores(reporte(...todos), "deben"), deudas);
+  assert.equal(avisoAnteriores(reporte(...todos), "pagaron"), cobros);
 });
