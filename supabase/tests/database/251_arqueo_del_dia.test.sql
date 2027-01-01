@@ -165,7 +165,7 @@ select pg_temp.con(); select pg_temp.ing(100, 'ING');
 insert into ids select 'a-ayer', pg_temp.contar('ING', pg_temp.hoy(), 90);
 select pg_temp.es('2027-06-15');
 select pg_temp.con(); select pg_temp.ing(30, 'ING');
-select is(pg_temp.ver('ING') - 'caja' - 'cortes' - 'cortes_usd' - 'tasa_usd' - 'ultimo' - 'esperado' - 'hoy' - 'por_ajustar' - 'cerrada',
+select is(pg_temp.ver('ING') - 'caja' - 'cortes' - 'cortes_usd' - 'tasa_usd' - 'ultimo' - 'esperado' - 'hoy' - 'por_ajustar' - 'cerrada' - 'precierre_ajeno',
   '{"dia": "2027-06-15", "atrasados": ["2027-06-14"], "precierre": null, "posterior": null, "pide_motivo": false, "pendiente": null}'::jsonb,
   'el arqueo abre en hoy, vacío y sin motivo; lo de ayer sale como atrasado');
 select is((pg_temp.ver('ING') ->> 'esperado')::numeric, 130.00, 'se espera todo lo que hay en la caja');
@@ -191,7 +191,7 @@ select pg_temp.con(); select pg_temp.ing(200, 'ING');
 select is(pg_temp.err($$select public.precierre_dia('g16', '2027-06-16')$$), 'ok', 'precierre general del 16');
 select pg_temp.es('2027-06-17');
 select pg_temp.con(); select pg_temp.ing(50, 'ING');
-select is(pg_temp.ver('ING') - 'caja' - 'cortes' - 'cortes_usd' - 'tasa_usd' - 'ultimo' - 'esperado' - 'hoy' - 'por_ajustar' - 'cerrada',
+select is(pg_temp.ver('ING') - 'caja' - 'cortes' - 'cortes_usd' - 'tasa_usd' - 'ultimo' - 'esperado' - 'hoy' - 'por_ajustar' - 'cerrada' - 'precierre_ajeno',
   '{"dia": "2027-06-17", "atrasados": ["2027-06-16"], "precierre": null, "posterior": null, "pide_motivo": false, "pendiente": null}'::jsonb,
   'con el 16 en precierre, el arqueo abre en el 17 sin motivo');
 insert into ids select 'b-hoy', pg_temp.contar('ING', '2027-06-17');
