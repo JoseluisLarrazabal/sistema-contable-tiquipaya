@@ -1381,7 +1381,7 @@ h3.arq-cap { padding-inline: 0; }
 .etq.kdx-no_corresponde { background: var(--color-sunken); }
 .kdx .rep-hoja a { color: inherit; text-underline-offset: 3px; }
 /* En papel no: ahí el número es solo un dato. */
-@media screen { .rep-hoja tbody a, .lib-marco tbody a, .recent .tbl td.num > a { text-decoration: underline; text-underline-offset: 3px; } }
+@media screen { .rep-hoja tbody a, .lib-marco tbody a, .recent .tbl td:is(.num, .mono) > a { text-decoration: underline; text-underline-offset: 3px; } }
 @media screen and (pointer: coarse) { .kdx .rep-hoja tbody a { display: inline-flex; align-items: center; min-height: 44px; } }
 @media print {
   .kdx .rep-hoja a { text-decoration: none; }
@@ -1433,7 +1433,7 @@ h3.arq-cap { padding-inline: 0; }
 /* Conciliación bancaria: banco y libros lado a lado, con la suma de lo marcado siempre a la vista. */
 .bco-lados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .bco-lados .tbl td { white-space: normal; vertical-align: top; }
-.bco-lados .tbl td.num { white-space: nowrap; }
+.bco-lados .tbl td:is(.num, .mono) { white-space: nowrap; }
 .bco-lados .tbl td.bco-que { overflow-wrap: anywhere; }
 .bco-que small { display: block; color: var(--color-ink-soft); font-size: var(--text-sm); }
 .bco-que details { margin-top: 2px; }
