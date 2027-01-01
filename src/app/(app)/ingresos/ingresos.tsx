@@ -14,7 +14,7 @@ import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto, vuelto } from "@/lib/dinero";
 import { sinRecarga } from "@/lib/errores";
-import { entradaAEnviar, fondoAEnviar, REPOSICION, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
+import { efectivoNoAlcanza, entradaAEnviar, fondoAEnviar, REPOSICION, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
@@ -64,6 +64,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   const consulta = est.fase === "pendiente" ? est.consulta : null;
   const hecho = est.fase === "hecho" ? est.hecho : null;
   const [efectivoTxt, setEfectivoTxt] = useState(""); // con cuánto paga, solo para calcular el vuelto: no viaja ni se guarda
+  const [errEfectivo, setErrEfectivo] = useState("");
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
@@ -125,6 +126,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   function poner(cambio: Partial<EntradaIngreso>) {
     clave.current = null; // otros datos = otro cobro
     dispatch({ t: "edita" });
+    setErrEfectivo(""); // cambió lo que se cobra
     setF((a) => ({ ...a, ...cambio }));
   }
 
@@ -212,6 +214,14 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
       }
     }
     const desdePendiente = fase === "pendiente";
+    const corto = efectivoNoAlcanza({ texto: efectivoTxt, total: val.importe, aCaja: fe.caja === "" || !esBanco(cajas, fe.caja), reintento: desdePendiente });
+    if (corto) {
+      setErrEfectivo(corto.falta === null ? "El efectivo debe ser un monto como 200, 200,50 o 1.234,00." : `Efectivo insuficiente. Faltan ${monto(corto.falta, moneda)}.`);
+      const campo = document.getElementById("in-efectivo") as HTMLInputElement | null;
+      campo?.focus();
+      campo?.select();
+      return;
+    }
     enVuelo.current = true;
     aceptado.current = aceptar;
     if (!desdePendiente) setF((a) => ({ ...a, moneda: fe.moneda, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion, caja: fe.caja })); // lo que se envía queda fijo mientras no haya respuesta
@@ -312,6 +322,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
     clave.current = null;
     dispatch({ t: "descarta" });
     setEfectivoTxt("");
+    setErrEfectivo("");
     foco.current = "in-concepto";
   }
 
@@ -321,6 +332,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
     dispatch({ t: "nuevo" });
     setErrImp("");
     setEfectivoTxt("");
+    setErrEfectivo("");
     setF(VACIA_INGRESO);
     setModo("buscar");
     setPersona(null);
@@ -560,10 +572,9 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     <>
                       <div className="field">
                         <label htmlFor="in-efectivo">Efectivo recibido ({enDolares ? "USD" : "Bs"}, opcional)</label>
-                        <input id="in-efectivo" className="input cash num" inputMode="decimal" autoComplete="off" spellCheck={false} value={efectivoTxt} aria-describedby="in-efectivo-h" onChange={(e) => setEfectivoTxt(e.target.value)} />
-                        <span id="in-efectivo-h" role="status" className={efectivoTxt.trim() && efectivo === null ? "hint hint-alerta" : "hint"}>
-                          {efectivoTxt.trim() && efectivo === null ? "El efectivo debe ser un monto como 200, 200,50 o 1.234,00." : "Para calcular el vuelto. No se guarda."}
-                        </span>
+                        <input id="in-efectivo" className="input cash num" inputMode="decimal" autoComplete="off" spellCheck={false} value={efectivoTxt} aria-describedby="in-efectivo-h in-efectivo-err" aria-invalid={!!errEfectivo || undefined} onChange={(e) => { setEfectivoTxt(e.target.value); setErrEfectivo(""); }} />
+                        <span id="in-efectivo-h" className="hint">Para calcular el vuelto. No se guarda.</span>
+                        <p className="err" id="in-efectivo-err" role="alert">{errEfectivo}</p>
                       </div>
                       <div className={`change ${faltan === null ? "" : faltan > 0 ? "bad" : "good"}`} role="status">
                         <span className="cl">{faltan !== null && faltan > 0 ? "Faltan" : "Vuelto"}</span>

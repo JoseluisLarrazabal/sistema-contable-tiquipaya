@@ -74,3 +74,12 @@ export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
   };
   return { ok: true, datos, importe };
 }
+
+// El efectivo es opcional (solo sirve para el vuelto), pero escrito y destino caja tiene que alcanzar, como en Cobrar.
+// Un reintento no se traba: ese cobro ya se envió. «total» y «falta», en centavos de la moneda de la caja.
+export function efectivoNoAlcanza(e: { texto: string; total: number; aCaja: boolean; reintento: boolean }): { falta: number | null } | null {
+  if (e.reintento || !e.aCaja || e.texto.trim() === "") return null;
+  const efectivo = parsearMonto(e.texto);
+  if (efectivo === null) return { falta: null };
+  return efectivo < e.total ? { falta: e.total - efectivo } : null;
+}
