@@ -1,7 +1,7 @@
 -- Una frecuencia se paga por adelantado toda la gestión desde Cobrar (31-dic, punto 16): radiomóvil, camioneta y volqueta.
 -- Hoy, en la prueba: 31-dic-2026, que ya es la semana 1 de la gestión 2027.
 begin;
-select plan(9);
+select plan(10);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2026-12-31', true);
@@ -72,6 +72,10 @@ select pg_temp.veh('ret', 'camioneta', '1008CAM', 0);
 select pg_temp.veh('rad', 'radio_movil', '1005RAD', 52);
 select pg_temp.veh('hoj', 'hoja_ruta', '1006HOJ', 52);
 select pg_temp.veh('vol', 'volqueta', '1007VOL', 52);
+-- Exentos de 2026: no hay deuda cargada, que no es lo mismo que «no debe».
+select pg_temp.veh('exc', 'camioneta', '1009CAM', null);
+select pg_temp.veh('exh', 'hoja_ruta', '1010HOJ', null);
+select public.guardar_hojas_previas(pg_temp.v(k), 2026, 0, true, 'lista sin llegar') from unnest(array['exc', 'exh']) k;
 
 create function pg_temp.sem(p_k text) returns table (lunes date, gestion int, semana int, recibo text, adelantada boolean) language sql as $$
   select (s ->> 'lunes')::date, (s ->> 'gestion')::int, (s ->> 'semana')::int, s ->> 'recibo', coalesce((s ->> 'adelantada')::boolean, false)
@@ -99,6 +103,9 @@ select is((select count(*)::int from app.kardex_cobro where vehiculo_id = pg_tem
   'y la volqueta su gestión');
 select is(public.cobro_vehiculo(pg_temp.v('rad')) -> 'anterior', '{"gestion": 2026, "estado": "al_dia", "faltante": 0}'::jsonb, 'y Cobrar dice que no debe nada de 2026');
 select is(public.cobro_vehiculo(pg_temp.v('nov')) -> 'anterior', '{"gestion": 2026, "estado": "falta", "faltante": 12}'::jsonb, 'y cuántas debe quien pagó 40 de las 52');
+
+select is((select string_agg(public.cobro_vehiculo(pg_temp.v(k)) #>> '{anterior,estado}', ' ' order by k) from unnest(array['exc', 'exh']) k), 'exento exento',
+  'del exento, camioneta o de hoja de ruta, no se afirma que no debe');
 
 select * from finish();
 rollback;

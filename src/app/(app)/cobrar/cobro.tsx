@@ -618,7 +618,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
         {papel && datos?.titular && datos.titular !== elegida?.nombre && (
           <div className="niv" role="status"><Icono nombre="circle-alert" /><div><span>En la fecha del recibo el titular era <b>{datos.titular}</b>: el recibo sale a su nombre.</span></div></div>
         )}
-        {carga === "ok" && datos?.anterior && (datos.anterior.estado === "al_dia"
+        {carga === "ok" && datos?.anterior && (datos.anterior.estado === "al_dia" || datos.anterior.estado === "exento"
           ? <p className="hint">{textoAnterior(datos.anterior, datos.cobra)}.</p>
           : <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{textoAnterior(datos.anterior, datos.cobra)}.</span></p>)}
         {carga === "ok" && !motivoNo && datos && !anual && gestion && <Cuenta datos={datos} gestion={gestion} />}
