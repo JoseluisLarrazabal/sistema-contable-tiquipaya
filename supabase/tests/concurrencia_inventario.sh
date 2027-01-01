@@ -116,6 +116,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','inv-adm@test.local'), (
           ('13','deudora','activo'), ('14','deudora','activo')) c (codigo, nat, clase);
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from now())::int + 1) y;
       select public.configurar_serie('MV','Materiales',0);
+      select public.configurar_serie('EG','Egresos',0);
       select public.guardar_caja('CAJ','Caja','ingresos','BOB','11');
       select public.marcar_cuenta_deuda('21','pagar');
       select public.guardar_concepto('SALDO','Saldo','aporte_patrimonial','MV',null,false,true);

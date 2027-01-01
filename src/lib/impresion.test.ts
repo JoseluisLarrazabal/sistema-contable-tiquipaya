@@ -212,3 +212,15 @@ test("la hoja de ruta reimpresa no lleva COPIA; los demás recibos sí, y ANULAD
   assert.equal(hojas.length, 1);
   assert.equal(selloDe(hojas[0]), null);
 });
+
+test("compra antigua (serie MV) como comprobante, hoja de ruta con DH y desde cuándo ahorra", async () => {
+  const { formatoDe, papelDe, camposHR, ticketDe } = await import("./impresion.ts");
+  const compra = { serie: "MV", egreso: true } as ReciboImpreso;
+  assert.equal(formatoDe(compra), "eg");
+  assert.equal(papelDe(compra), "tercio");
+  const hoja = { serie: "HR", fecha: "2027-01-04", titular: "Ana Rojas", numero: 1, importe: 10, semana: 1, gestion: 2027, placa: null, linea: null, hora: "10:00" } as ReciboImpreso;
+  assert.equal(camposHR({ ...hoja, dh: true }).filter((c) => c.t === "ANA ROJAS (DH)").length, 2);
+  assert.equal(camposHR(hoja).filter((c) => c.t === "ANA ROJAS").length, 2);
+  const ahorro = { ...hoja, serie: "AH", total: 10, moneda: "BOB", precio: 10, cantidad: 1, concepto_codigo: "AH", concepto_nombre: "Ahorro", ahorra_desde: { gestion: 2027, semana: 1 } } as ReciboImpreso;
+  assert.deepEqual(ticketDe(ahorro).datos.find(([k]) => k === "Ahorra desde"), ["Ahorra desde", "Semana 1 de 2027"]);
+});

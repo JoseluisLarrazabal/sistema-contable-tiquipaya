@@ -102,9 +102,10 @@ function Tercio({ r }: { r: ReciboImpreso }) {
     ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`], ["Tipo de cambio", tasaRecibo(r)]] as [string, string | null | undefined][]).filter(([, v]) => v);
   const placa = r.placa && `${placaTexto(r.placa)}${r.movil ? ` · Móvil ${r.movil}` : ""}${r.linea ? ` · Categoría: ${r.linea}` : ""}`;
   const son = letras(r.total, r.moneda === "USD");
+  const lineas = r.lineas ?? [r]; // una compra de varios artículos sale completa
   // En letra normal la tira admite un renglón más de lo mínimo (cinco); con más, letra chica. Las medidas son letras por renglón, por lo bajo.
   const filas = (texto: string | null | undefined, porFila: number) => Math.max(1, Math.ceil((texto?.length ?? 0) / porFila));
-  const renglones = filas(datos.map(([k, v]) => `${k}: ${v}`).join(" · "), 115) + Math.max(filas(interesado, 50), filas(placa, 26)) + filas(r.concepto_nombre, 45) + filas(son, 65)
+  const renglones = filas(datos.map(([k, v]) => `${k}: ${v}`).join(" · "), 115) + Math.max(filas(interesado, 50), filas(placa, 26)) + lineas.reduce((n, l) => n + filas(l.concepto_nombre, 45), 0) + filas(son, 65)
     + (r.retenido ? filas(`Retenido: ${r.retenido_por}`, 60) : 0);
   return (
     <article className={renglones > 5 ? "tc tc-denso" : "tc"}>
@@ -122,8 +123,10 @@ function Tercio({ r }: { r: ReciboImpreso }) {
       <table className="tc-tabla">
         <thead><tr><th>Código</th><th>Descripción</th><th className="num">Canti</th><th className="num">P.Unit</th><th className="num">Importe {moneda}</th></tr></thead>
         <tbody>
-          <tr><td>{r.concepto_codigo}</td><td>{r.concepto_nombre.toUpperCase()}</td><td className="num">{cantidadCorta(r.cantidad)}</td>
-            <td className="num">{formatearMonto(aCentavos(r.precio))}</td><td className="num">{formatearMonto(aCentavos(r.importe))}</td></tr>
+          {lineas.map((l, i) => (
+            <tr key={i}><td>{l.concepto_codigo}</td><td>{l.concepto_nombre.toUpperCase()}</td><td className="num">{cantidadCorta(l.cantidad)}</td>
+              <td className="num">{formatearMonto(aCentavos(l.precio))}</td><td className="num">{formatearMonto(aCentavos(l.importe))}</td></tr>
+          ))}
           {!!r.retenido && <tr><td /><td>Retenido: {r.retenido_por}</td><td /><td /><td className="num">−{formatearMonto(aCentavos(r.retenido))}</td></tr>}
         </tbody>
       </table>

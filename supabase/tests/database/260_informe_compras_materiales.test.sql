@@ -1,7 +1,8 @@
 begin;
-select plan(17);
+select plan(27);
 
--- Informe «Compras de materiales por periodo»: solo compras (al contado y por pagar), anuladas de las dos formas, bordes de fecha,
+-- Informe «Compras de materiales por periodo» y la compra al contado con número de egreso y comprobante (31-dic, puntos 5 a 7).
+-- Informe: solo compras (al contado y por pagar), anuladas de las dos formas, bordes de fecha,
 -- filtro, páginas, roles y que el total cuadre con lo que entró al stock. El «hoy» se fija paso a paso.
 create function pg_temp.dia(p date) returns void language plpgsql as $$
 begin execute format('create or replace function app.hoy(p_org uuid) returns date language sql stable as %L', format('select %L::date', p)); end $$;
@@ -148,6 +149,47 @@ select pg_temp.como('AUX');
 select throws_ok($$select public.informe_compras_materiales('2027-06-01', '2027-06-15')$$, '42501', null, 'AUX no');
 select pg_temp.como('ADM-B');
 select is(pg_temp.cifras(pg_temp.inf('2027-05-01', '2027-06-15')), '0 0 0 0.00', 'otra organización no ve nada');
+
+-- ============================================================ la compra al contado es un egreso con comprobante
+reset role;
+select pg_temp.como('ADM');
+create function pg_temp.org() returns uuid language sql as $$ select 'aaaaaaaa-0000-0000-0000-000000000001'::uuid $$;
+create function pg_temp.imp(p uuid) returns jsonb language sql as $$ select public.imprimir_recibos(array[p]) -> 0 $$;
+
+select is((select string_agg(distinct o.serie, ',') || ' ' || count(*) from app.operacion o join app.inventario_envio e on e.org_id = o.org_id and e.operacion_id = o.id
+  where o.org_id = pg_temp.org() and o.sentido = 'salida' and o.revierte_a is null), 'EG 4', 'las compras al contado toman la serie de egresos');
+select is((select o.serie from app.operacion o join res r on o.id = (r.j ->> 'operacion_id')::uuid where r.k = 'c1'), 'EG', 'con su número EG');
+select is((select string_agg(distinct o.serie, ',') from app.operacion o where o.org_id = pg_temp.org() and o.sentido = 'entrada' and app.es_venta(o.org_id, o.id)), 'MV',
+  'la venta sigue en MV');
+select is(concat_ws(' / ', pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'egreso', pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'beneficiario',
+    pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'glosa', jsonb_array_length(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas')),
+  'true / Proveedora Ficticia / Compra de 2 × Letrero, 3 × Panter / 2', 'el comprobante dice a quién, qué y cuánto, con todos los artículos');
+select is((select count(*)::int from jsonb_array_elements(public.informe_movimientos('egresos', '2027-06-10', '2027-06-10') -> 'filas') x
+  where x ->> 'concepto' in ('PANTER', 'LETRERO')), 5, 'y salen en el informe de egresos, con la anulada');
+
+-- Una compra anterior al cambio: serie MV y sin detalle. Se imprime como comprobante de egreso.
+create or replace function app.serie_compra(p_org uuid, p_sentido text, p_con_destino boolean, p_conceptos uuid[], p_serie text) returns text
+language sql stable as $$ select p_serie $$;
+insert into ids select 'mv', app.registrar_operacion('{"idempotency_key":"antigua","sentido":"salida","caja":"CAJ","numero_externo":"Nota vieja","lineas":[{"concepto":"PANTER","cantidad":1,"importe":20}]}', false);
+select app.contabilizar_operacion((select v from ids where k = 'mv'));
+insert into app.inventario_envio (org_id, clave, huella, operacion_id, importe) select pg_temp.org(), 'antigua', 'x', v, 20 from ids where k = 'mv';
+select pg_temp.flush();
+select is(concat_ws(' / ', (select serie from app.operacion where id = (select v from ids where k = 'mv')),
+    pg_temp.imp((select v from ids where k = 'mv')) ->> 'egreso', pg_temp.imp((select v from ids where k = 'mv')) ->> 'glosa',
+    pg_temp.imp((select v from ids where k = 'mv')) ->> 'respaldo'),
+  'MV / true / Compra de 1 × Panter / Nota vieja', 'la compra antigua se reimprime como egreso');
+
+-- El botón del asiento: tiene_recibo dice exactamente lo que imprimir_recibos acepta.
+create function pg_temp.imprime(p uuid) returns boolean language plpgsql as $$
+begin perform public.imprimir_recibos(array[p]); return true; exception when sqlstate 'P0001' then return false; end $$;
+select is_empty($$select o.serie, o.numero from app.operacion o where o.org_id = pg_temp.org()
+  and app.tiene_recibo(o.org_id, o.id) <> pg_temp.imprime(o.id)$$, 'tiene_recibo = lo que se puede imprimir');
+select ok((select count(*) filter (where app.tiene_recibo(o.org_id, o.id)) > 0 and count(*) filter (where not app.tiene_recibo(o.org_id, o.id)) > 0
+  from app.operacion o where o.org_id = pg_temp.org()), 'y hay de las dos clases');
+select is((select public.asiento_ficha(a.id) -> 'recibo' ->> 'egreso' from app.asiento a where a.org_id = pg_temp.org()
+  and a.operacion_id = pg_temp.id('c1', 'operacion_id')), 'true', 'el asiento de la compra ofrece el comprobante');
+select is((select count(*)::int from app.asiento a where a.org_id = pg_temp.org() and a.operacion_id is null and public.asiento_ficha(a.id) ? 'recibo'), 0,
+  'un asiento sin operación no ofrece nada');
 
 select * from finish();
 rollback;

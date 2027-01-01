@@ -9,6 +9,7 @@ import { dinero } from "@/lib/reportes";
 import { numeroAsiento, rutaAsiento, rutaLibro, tipoAsiento, UUID } from "@/lib/libros";
 import { leerAsiento } from "../../datos";
 import { LineasAsiento } from "../../hojas";
+import { ImprimirDelAsiento } from "./imprimir";
 
 export const metadata = { title: "Asiento" };
 
@@ -18,7 +19,7 @@ export default function Page({ params }: PageProps<"/contabilidad/asientos/[id]"
 
 // De dónde sale un asiento del Diario: su comprobante, quién y cuándo lo registró, y sus líneas.
 async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id]">["params"] }) {
-  await exigirRol(...LECTURA);
+  const { rol } = await exigirRol(...LECTURA);
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const r = await leerAsiento(await crearCliente(), id);
@@ -29,6 +30,8 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id
     throw new Error("No se pudo leer el asiento.");
   }
   const a = r.asiento;
+  // Quién imprime lo decide imprimir_recibos: Fiscalización no, y Venta no imprime egresos.
+  const recibo = a.recibo && (rol === "ADM" || rol === "CON" || (rol === "VEN" && !a.recibo.egreso)) ? a.recibo : null;
   const suma = (k: "debe" | "haber") => dinero(a.lineas.reduce((t, l) => t + Math.round(l[k] * 100), 0) / 100);
   const datos: [string, React.ReactNode][] = [
     ["Fecha contable", formatearFecha(a.fecha)], ["Registrado el", a.registrado], ["Registrado por", a.usuario], ["Tipo", tipoAsiento(a.tipo)], ["Origen", a.origen], ["N.º comprobante", a.comprobante],
@@ -42,7 +45,10 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id
     <section className="view rep" aria-labelledby="titulo">
       <div className="sec-head">
         <h1 id="titulo" className="h1-caja">Asiento {numeroAsiento(a.numero)}</h1>
-        <div className="rep-acciones"><Link className="btn" href={rutaLibro("diario", { desde: a.fecha, hasta: a.fecha })}>Ver el Diario de ese día</Link></div>
+        <div className="rep-acciones">
+          {recibo && <ImprimirDelAsiento {...recibo} />}
+          <Link className="btn" href={rutaLibro("diario", { desde: a.fecha, hasta: a.fecha })}>Ver el Diario de ese día</Link>
+        </div>
       </div>
       <div className="caja">
         <p className="lib-ficha-glosa">{a.glosa}</p>
