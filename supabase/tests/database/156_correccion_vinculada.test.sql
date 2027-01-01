@@ -1,4 +1,6 @@
 begin;
+-- Fecha fija: en las primeras semanas de un año, «hoy - 40» caía en la gestión anterior y los correlativos se repetían.
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-03-01' $$;
 select plan(43);
 
 -- ROL-03: el recibo correcto queda vinculado al anulado. 900 mal cobrados, anulados y vueltos a cobrar por 200.
