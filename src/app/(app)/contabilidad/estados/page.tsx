@@ -163,7 +163,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <p className="ef-marca"><strong>{MARCA}</strong><span>Sin revisar ni aprobar: no sirve para presentar ante terceros.</span></p>
       <form method="get" className="lib-form" aria-label="Fecha de corte" key={corte}>
         <div className="field"><label htmlFor="ef-corte">Fecha de corte</label><FechaTexto id="ef-corte" name="corte" className="input" defaultValue={corte} max={hoy} required /></div>
-        <button type="submit" className="btn btn-primary">Ver</button>
+        <button type="submit" className="btn">Ver</button>
         <div className="rep-atajos">{atajos.map((a) => <Link key={a.etiqueta} className="btn" href={a.href}>{a.etiqueta}</Link>)}</div>
       </form>
       <AvisoPagina />

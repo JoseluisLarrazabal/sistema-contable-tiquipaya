@@ -176,9 +176,9 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
               <tbody>
                 {leido.filas.slice(0, PREVIA).map((f, i) => (
                   <tr key={i}>
-                    <td className="num">{formatearFecha(f.fecha)}</td>
+                    <td className="mono">{formatearFecha(f.fecha)}</td>
                     <td className="cut">{f.descripcion}</td>
-                    <td className="num">{f.numero_operacion ?? "—"}</td>
+                    <td className="mono">{f.numero_operacion ?? "—"}</td>
                     <td className="num">{f.importe > 0 ? dinero(f.importe) : "—"}</td>
                     <td className="num">{f.importe < 0 ? dinero(-f.importe) : "—"}</td>
                     <td className="num">{f.saldo === null ? "—" : dinero(f.saldo)}</td>

@@ -23,7 +23,7 @@ async function Errores() {
   const filas = (data ?? []) as Fila[];
   return (
     <section className="view soc bit" aria-labelledby="err-titulo">
-      <p className="migas"><Link href="/configuracion">Configuración</Link></p>
+      <p className="migas"><Link href="/configuracion">← Configuración</Link></p>
       <h1 id="err-titulo" className="h1-soc">Errores del sistema</h1>
       <p className="hint">Fallos técnicos que el sistema no esperaba, los 100 más recientes. Uno repetido suma en la misma línea. Si la base de datos no responde no se pueden anotar aquí: quedan en el registro de Vercel.</p>
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron leer los errores. Intenta de nuevo.</p>}

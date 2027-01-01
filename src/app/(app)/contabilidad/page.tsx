@@ -122,7 +122,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   return (
     <section className="view rep" aria-labelledby="titulo">
       <div className="rep-ui">
-        <div className="sec-head">
+        <div className="lib-cab">
           <h1 id="titulo" className="h1-caja">Contabilidad</h1>
           <div className="rep-acciones">
             {escribe(ctx.rol) && <Link href="/contabilidad/estados" className="btn">Estados financieros</Link>}
@@ -200,7 +200,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
           )}
           {libro === "mayor" && <label className="lib-check"><input type="checkbox" name="ocultar" value="1" defaultChecked={ocultar} />Ocultar la columna Fondo</label>}
           {libro === "sumas" && <label className="lib-check"><input type="checkbox" name="todas" value="1" defaultChecked={todas} />Ver también las cuentas sin movimientos ni saldo</label>}
-          <button type="submit" className="btn btn-primary">Ver</button>
+          <button type="submit" className="btn">Ver</button>
           {libro === "diario" && opciones && (
             <details className="lib-mas" open={avanzados > 0}>
               <summary>Más filtros{avanzados > 0 && ` (${avanzados})`}</summary>

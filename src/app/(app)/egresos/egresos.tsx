@@ -445,7 +445,7 @@ export function Egresos({ usuario, soloLectura, inicial, cuentas }: { usuario: s
               {lista.length === 0 ? <tr><td colSpan={6} className="vacio">Todavía no se registró ningún egreso hoy.</td></tr>
                 : lista.map((r) => (
                   <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
-                    <td className="num">{hora(r.created_at)}</td>
+                    <td className="mono">{hora(r.created_at)}</td>
                     <td className="num">{r.serie} {numero(r.numero)}</td>
                     <td className="cut" title={r.beneficiario ?? undefined}>
                       <div className="eg-celda"><span className="eg-nom">{r.beneficiario ?? "—"}</span>{r.anulado && <span className="tag-void">Anulado</span>}</div>

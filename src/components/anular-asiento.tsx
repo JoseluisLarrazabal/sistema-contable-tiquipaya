@@ -99,7 +99,7 @@ function Contenido({ anular, efecto, textos, asiento, alCerrar, alCambiar, ocupa
       <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
       <div className="dlg-botones">
         <button type="button" className="btn" onClick={alCerrar} disabled={pendiente}>Volver</button>
-        <button type="submit" className="btn btn-primary" disabled={pendiente}>{pendiente ? <><Icono nombre="loader-circle" className="spin" />Anulando…</> : t.boton}</button>
+        <button type="submit" className="btn btn-danger" disabled={pendiente}>{pendiente ? <><Icono nombre="loader-circle" className="spin" />Anulando…</> : t.boton}</button>
       </div>
     </form>
   );

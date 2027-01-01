@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
@@ -54,11 +55,16 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sin
 
   return (
     <>
-      <div className="field fr-buscar rep-ui">
+      <div className="fr-cab rep-ui">
+      <div className="field fr-buscar">
         <label htmlFor="fr-q">Buscar por placa, código, móvil o titular</label>
         <input id="fr-q" name="q" className="input" type="search" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => { setTexto(e.target.value); setPagina(0); }} />
       </div>
-      {excel && <div className="rep-acciones rep-ui"><a className="btn" href={`${excel}&${new URLSearchParams({ q: texto.trim() })}`} download><Icono nombre="download" />Descargar Excel</a></div>}
+      <div className="rep-acciones">
+        <BotonImprimir />
+        {excel && <a className="btn" href={`${excel}&${new URLSearchParams({ q: texto.trim() })}`} download><Icono nombre="download" />Descargar Excel</a>}
+      </div>
+      </div>
       <p aria-live="polite" role="status" className="sr-only">{resumen}</p>
       <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={titulo}>
         <header className="rep-cab">

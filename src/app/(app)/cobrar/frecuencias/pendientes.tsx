@@ -8,7 +8,6 @@ import { sumarDias, validarPeriodo } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { avisoAnteriores, FILTROS, inicioEnCurso, leerFiltro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
 import { Icono } from "@/components/icono";
-import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
 import { Lista } from "./lista";
 
@@ -62,6 +61,7 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
     <>
       <div className="rep-ui">
         {children}
+        <div className="fr-cab">
         <nav aria-label="Qué se muestra" className="rep-atajos fr-filtro">
           {Object.entries(FILTROS).map(([k, v]) => <Link key={k} className="btn" href={ruta(k)} aria-current={k === filtro ? "page" : undefined}>{v.corto}</Link>)}
         </nav>
@@ -71,10 +71,10 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
           {campos}
           <div className="field"><label htmlFor="fr-desde">Desde</label><FechaTexto id="fr-desde" name="desde" className="input" defaultValue={desde ?? datos?.desde} max={tope} /></div>
           <div className="field"><label htmlFor="fr-hasta">Hasta</label><FechaTexto id="fr-hasta" name="hasta" className="input" defaultValue={hasta ?? datos?.hasta} max={tope} /></div>
-          <button type="submit" className="btn btn-primary">Ver</button>
+          <button type="submit" className="btn">Ver</button>
         </form>
+        </div>
         {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
-        {datos && <div className="rep-acciones"><BotonImprimir /></div>}
       </div>
       {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} verRecibos={LECTURA.includes(ctx.rol)} aviso={aviso} sinAnteriores={sinAnteriores}
         excel={LECTURA.includes(ctx.rol) ? `/cobrar/frecuencias/excel?${new URLSearchParams({ v: vista, f: filtro, hasta: datos.hasta, ...((enCurso || !!desde) && { desde: datos.desde }) })}` : null} />}

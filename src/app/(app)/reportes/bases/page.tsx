@@ -51,7 +51,8 @@ async function Informe({ searchParams }: { searchParams: PageProps<"/reportes/ba
   return (
     <section className="view rep" aria-labelledby="titulo">
       <div className="rep-ui">
-        <div className="sec-head"><h1 id="titulo" className="h1-caja">Informe a las bases</h1><Link href="/reportes" className="btn">Volver a Reportes</Link></div>
+        <p className="migas"><Link href="/reportes">← Reportes</Link></p>
+        <div className="sec-head"><h1 id="titulo" className="h1-caja">Informe a las bases</h1></div>
         <nav aria-label="Versión del informe" className="rep-tabs">
           {([["resumen", "Para presentar", "Resumen"], ["detalle", "Para fiscalizar", "Detalle"]] as const).map(([v, para, nombre]) => (
             <Link key={v} href={rutaInforme(v, p.ok ? p : undefined)} aria-current={v === version ? "page" : undefined}><small>{para}</small>{nombre}</Link>
@@ -63,7 +64,7 @@ async function Informe({ searchParams }: { searchParams: PageProps<"/reportes/ba
           <FechaTexto id="desde" name="desde" className="input" defaultValue={desde} max={hoy} required />
           <label htmlFor="hasta">Hasta</label>
           <FechaTexto id="hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required />
-          <button type="submit" className="btn btn-primary">Ver</button>
+          <button type="submit" className="btn">Ver</button>
           <span className="rep-atajos">{atajosInforme(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={rutaInforme(version, a)}>{a.etiqueta}</Link>)}</span>
         </form>
         <p className="hint rep-limite">Hasta {MAX_DIAS_INFORME} días. Las dos versiones y los libros salen de los mismos asientos.</p>

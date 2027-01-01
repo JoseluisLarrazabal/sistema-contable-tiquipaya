@@ -137,8 +137,8 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                     {responsables(c.codigo) && <small>Responsable: {responsables(c.codigo)}</small>}</span>
                   <dl className="lines">
                     <dt>Saldo inicial</dt><dd>{monto(c.saldo_inicial, c.moneda)}</dd>
-                    <dt>Entradas</dt><dd>{monto(c.entradas, c.moneda)}</dd>
-                    <dt>Salidas</dt><dd>{monto(c.salidas, c.moneda)}</dd>
+                    <dt>Entradas</dt><dd className={Number(c.entradas) ? "entra" : undefined}>{monto(c.entradas, c.moneda)}</dd>
+                    <dt>Salidas</dt><dd className={Number(c.salidas) ? "sale" : undefined}>{monto(c.salidas, c.moneda)}</dd>
                     {Number(c.anulaciones_previas) !== 0 && <><dt>{previas}</dt><dd>{monto(c.anulaciones_previas, c.moneda)}</dd></>}
                   </dl>
                   <span className={`caja-fin${Number(c.saldo_final) < 0 ? " neg" : ""}`}><span>Saldo final</span><b className="num">{monto(c.saldo_final, c.moneda)}</b></span>
@@ -167,8 +167,8 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                       <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
                       <dl className="lines">
                         <dt>Saldo inicial</dt><dd>{monto(c.saldo_inicial, c.moneda)}</dd>
-                        <dt>Entradas</dt><dd>{monto(c.entradas, c.moneda)}</dd>
-                        <dt>Salidas</dt><dd>{monto(c.salidas, c.moneda)}</dd>
+                        <dt>Entradas</dt><dd className={Number(c.entradas) ? "entra" : undefined}>{monto(c.entradas, c.moneda)}</dd>
+                        <dt>Salidas</dt><dd className={Number(c.salidas) ? "sale" : undefined}>{monto(c.salidas, c.moneda)}</dd>
                         {Number(c.anulaciones_previas) !== 0 && <><dt>{previas}</dt><dd>{monto(c.anulaciones_previas, c.moneda)}</dd></>}
                       </dl>
                       <span className={`caja-fin${Number(c.saldo_final) < 0 ? " neg" : ""}`}><span>Saldo final</span><b className="num">{monto(c.saldo_final, c.moneda)}</b></span>
@@ -208,18 +208,18 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                     {filas.length === 0 && <tr><td className="vacio" colSpan={columnas}>Sin movimientos en {rango ? "estas fechas" : "esta fecha"}.</td></tr>}
                     {filas.map((m) => (
                       <tr key={m.operacion_id} className={m.anulada ? "void" : undefined}>
-                        {rango && <td className="num" data-rotulo="Fecha">{formatearFecha(m.fecha!)}</td>}
-                        <td className="num" data-rotulo="Hora">{m.hora}</td>
-                        <td className="num" data-rotulo="Recibo">
+                        {rango && <td className="mono" data-rotulo="Fecha">{formatearFecha(m.fecha!)}</td>}
+                        <td className="mono" data-rotulo="Hora">{m.hora}</td>
+                        <td className="mono" data-rotulo="Recibo">
                           {aux ? m.recibo : <Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.recibo}</Link>}
                           {m.anulada && <span className="tag-void">Anulada</span>}
                           {m.es_anulacion && <span className="tag-void">Anula {m.anula}</span>}
                         </td>
                         <td data-rotulo="Concepto">{m.concepto}{m.contraparte ? ` · ${m.contraparte}` : ""}</td>
-                        <td className="num" data-rotulo="Placa">{m.placa ? formatearPlaca(m.placa) : ""}</td>
+                        <td className="mono" data-rotulo="Placa">{m.placa ? formatearPlaca(m.placa) : ""}</td>
                         <td data-rotulo="Titular">{m.titular}</td>
-                        <td className="num" data-rotulo="Entrada">{m.entrada == null ? <><span aria-hidden="true">—</span><span className="sr">sin entrada</span></> : celda(m.entrada)}</td>
-                        <td className="num" data-rotulo="Salida">{m.salida == null ? <><span aria-hidden="true">—</span><span className="sr">sin salida</span></> : celda(m.salida)}</td>
+                        <td className={`num${m.entrada == null ? "" : " entra"}`} data-rotulo="Entrada">{m.entrada == null ? <><span aria-hidden="true">—</span><span className="sr">sin entrada</span></> : celda(m.entrada)}</td>
+                        <td className={`num${m.salida == null ? "" : " sale"}`} data-rotulo="Salida">{m.salida == null ? <><span aria-hidden="true">—</span><span className="sr">sin salida</span></> : celda(m.salida)}</td>
                         <td data-rotulo="Usuario">{m.usuario}</td>
                         {!mira && <td>{!m.anulada && !m.es_anulacion && <AnularMovimiento operacion={m.operacion_id} recibo={m.recibo} />}</td>}
                       </tr>

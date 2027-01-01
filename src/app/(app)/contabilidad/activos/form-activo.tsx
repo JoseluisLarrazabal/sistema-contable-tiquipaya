@@ -70,7 +70,7 @@ export function FormActivo({ activo, categorias }: { activo: Activo; categorias:
 // La baja no borra: deja el activo con su motivo, saca su costo y su depreciación de los libros, y el cambio queda en la bitácora.
 export function FormBaja({ activo, recibos, hoy }: { activo: Activo; recibos: Configuracion["recibos"]; hoy: string }) {
   return (
-    <FormAccion accion={darBajaActivo} boton="Dar de baja" aviso secundario>
+    <FormAccion accion={darBajaActivo} boton="Dar de baja" aviso peligro>
       <input type="hidden" name="id" value={activo.id} />
       <Campo id="baja-fecha" name="fecha" etiqueta="Fecha de la baja" type="date" required defaultValue={hoy} min={activo.fecha_compra} max={hoy} ayuda="Antes se registra la depreciación hasta el mes anterior a esta fecha." />
       <Campo id="baja-motivo" name="motivo" etiqueta="Motivo de la baja" required maxLength={200} ayuda="Venta, robo, rotura. Sale en el asiento y queda en la bitácora." />
@@ -100,7 +100,7 @@ export function FormAnularBaja({ id }: { id: string }) {
     <details className="acc">
       <summary>Anular la baja</summary>
       <p className="hint">El activo vuelve a estar en uso, se anula el asiento de la baja y el recibo de la venta queda libre.</p>
-      <FormAccion accion={anularBajaActivo} boton="Anular la baja" aviso secundario>
+      <FormAccion accion={anularBajaActivo} boton="Anular la baja" aviso peligro>
         <input type="hidden" name="id" value={id} />
         <Campo id="anula-motivo" name="motivo" etiqueta="Motivo" required maxLength={200} />
       </FormAccion>
@@ -178,7 +178,7 @@ export function FormAnularMovimiento({ id, tipo, texto }: { id: string; tipo: Ti
     <details className="acc">
       <summary>Anular {texto}</summary>
       <p className="hint">{ANULAR[tipo]} Si hay depreciación registrada desde ese mes, se anula antes.</p>
-      <FormAccion accion={anularMovimiento} boton="Anular" aviso secundario>
+      <FormAccion accion={anularMovimiento} boton="Anular" aviso peligro>
         <input type="hidden" name="id" value={id} />
         <Campo id={`anula-${id}`} name="motivo" etiqueta="Motivo" required maxLength={200} />
       </FormAccion>

@@ -117,7 +117,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
                 </select>
               </div>
             )}
-            <button type="submit" className="btn btn-primary">Ver</button>
+            <button type="submit" className="btn">Ver</button>
           </form>
         )}
         {e.vista === "vehiculo" && !e.vehiculo && errores.length === 0 && <p className="hint">Busca el vehículo para ver qué semanas compró, con qué recibo y a qué precio.</p>}

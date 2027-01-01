@@ -168,7 +168,7 @@ function Movimientos({ filas, veh, movs, corregir }: { filas: Saldo[]; veh?: str
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                   <td data-rotulo="Fecha">{formatearFecha(m.fecha)}</td>
                   <td data-rotulo="Recibo"><Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.serie} {String(m.numero).padStart(6, "0")}</Link>{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.fuera_plazo !== null && <span className="hint"> Fuera de plazo: {m.fuera_plazo}</span>}</td>
-                  <td className="num" data-rotulo="Placa">{m.placa ? formatearPlaca(m.placa) : "—"}</td>
+                  <td className="mono" data-rotulo="Placa">{m.placa ? formatearPlaca(m.placa) : "—"}</td>
                   <td className="num" data-rotulo="Importe">{dinero(m.importe, m.moneda)}</td>
                   <td data-rotulo="Estado">{m.anulado ? "Anulado" : "Vigente"}</td>
                   <td>

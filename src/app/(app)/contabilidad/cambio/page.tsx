@@ -34,7 +34,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   const supabase = await crearCliente();
   if (actua) await tasaDelDia(supabase, fecha); // si la de ese fin de mes falta, se registra la del BCB antes de calcular
   const [h, p, cuentas] = await Promise.all([supabase.rpc("ajustes_cambio"), actua ? supabase.rpc("ajuste_cambio_previo", { p_fecha: fecha }) : null, cuentasCambio()]);
-  const falla = h.error ?? p?.error;
+  const sinPlan = !!p?.error?.message.startsWith("no hay plan de cuentas vigente"); // antes del primer plan no hay libros que ajustar
+  const falla = h.error ?? (sinPlan ? null : p?.error);
   if (falla) throw new Error(`ajuste por tipo de cambio: ${falla.code} ${falla.message}`);
   const hechos = (h.data ?? []) as Hecho[], previo = (p?.data ?? null) as Previo | null;
   const faltanCuentas = !cuentas.ganancia || !cuentas.perdida || !cuentas.fondo;
@@ -44,7 +45,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <h1 id="titulo" className="h1-soc">Ajuste por tipo de cambio</h1>
       <p className="hint">Pone los saldos en dólares (cajas, bancos, custodia, ahorro y deudas sin tasa propia) al tipo de cambio de la fecha. Los dólares no cambian: la diferencia en bolivianos va a ganancia o a pérdida. Las deudas con su propia tasa no se ajustan.</p>
       <AvisoPagina />
-      {previo && (
+      {(previo || sinPlan) && (
         <>
           <form method="get" className="lib-form" aria-label="Fecha del ajuste" key={fecha}>
             <div className="field">
@@ -55,6 +56,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             </div>
             <button type="submit" className="btn">Calcular</button>
           </form>
+          {!previo ? <p className="lib-aviso">Al {formatearFecha(fecha)} todavía no regía el plan de cuentas: no hay saldos que ajustar. Elige una fecha posterior.</p> : <>
           {previo.tc !== null && previo.tc_fecha !== fecha && previo.tc_fecha && <p className="lib-aviso">Última tasa: {tasaDe(previo.tc, previo.tc_fecha)}. No hay una registrada del {formatearFecha(fecha)}.</p>}
           {previo.tc === null ? (
             <p className="lib-aviso">No hay ningún tipo de cambio registrado hasta el {formatearFecha(fecha)}.</p>
@@ -99,6 +101,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               )}
             </>
           )}
+          </>}
         </>
       )}
       <h2 className="sec">Registrados</h2>
@@ -111,7 +114,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             {x.anulada_motivo && ` Se anuló: ${x.anulada_motivo}`}
           </p>
           {actua && !x.anulada_motivo && (
-            <FormAccion accion={anularAjusteCambio} boton="Anular" aviso secundario>
+            <FormAccion accion={anularAjusteCambio} boton="Anular" aviso peligro>
               <input type="hidden" name="id" value={x.id} />
               <Campo id={`motivo-${x.id}`} name="motivo" etiqueta="Motivo" required maxLength={200} ayuda="Hace el asiento contrario con la misma fecha. Primero se anula el más reciente." />
             </FormAccion>

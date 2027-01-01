@@ -53,7 +53,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
 
   return (
     <section className="view" aria-labelledby="titulo">
-      {ctx.rol !== "SEC" && <nav className="migas" aria-label="Ruta"><Link href="/caja">Cajas</Link> <span aria-hidden="true">/</span> <span>Arqueo</span></nav>}
+      {ctx.rol !== "SEC" && <p className="migas"><Link href="/caja">← Cajas y arqueo</Link></p>}
       <h1 id="titulo" className="h1-caja">Arqueo de caja</h1>
       {errLista || errDatos ? (
         <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el arqueo. Intenta de nuevo.</p>

@@ -85,7 +85,7 @@ async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchPa
         <div className="field lib-cuenta"><label htmlFor="bit-q">Buscar</label>
           <input id="bit-q" name="q" type="search" className="input" defaultValue={f.q} minLength={3} maxLength={80} placeholder="Placa, nombre, carnet o recibo" autoComplete="off" spellCheck={false} />
         </div>
-        <button type="submit" className="btn btn-primary">Ver</button>
+        <button type="submit" className="btn">Ver</button>
         {(filtrando || f.desde || f.hasta) && <Link className="enlace bit-limpiar" href="/bitacora">Quitar filtros</Link>}
       </form>
       {errores.map((m) => <p key={m} className="err" role="alert"><Icono nombre="circle-alert" />{m}</p>)}
@@ -96,7 +96,7 @@ async function Bitacora({ searchParams }: Pick<PageProps<"/bitacora">, "searchPa
             <dl className="bit-totales" aria-label="Totales del período">
               {resumen.monedas.flatMap((m) => ([["Entró", m.entro], ["Salió", m.salio], ["Anulado", m.anulado], ["Traspasado entre cajas", m.traspasado], ["Saldos de apertura", m.apertura]] as const)
                 .filter(([rotulo, v]) => v !== 0 || rotulo === "Entró" || rotulo === "Salió")
-                .map(([rotulo, v]) => <div key={m.moneda + rotulo}><dt>{rotulo}</dt><dd className="num">{importe(v, m.moneda)}</dd></div>))}
+                .map(([rotulo, v]) => <div key={m.moneda + rotulo}><dt>{rotulo}</dt><dd className={`num${v && rotulo === "Entró" ? " entra" : v && rotulo === "Salió" ? " sale" : ""}`}>{importe(v, m.moneda)}</dd></div>))}
             </dl>
           )}
           <p className="hint" role="status">{CUENTAS.filter(([k]) => resumen.tipos[k] > 0).map(([k, uno, varios]) => `${resumen.tipos[k].toLocaleString("es-BO")} ${resumen.tipos[k] === 1 ? uno : varios}`).join(" · ")}</p>

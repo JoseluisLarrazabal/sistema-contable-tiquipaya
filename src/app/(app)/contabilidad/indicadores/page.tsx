@@ -69,7 +69,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <form method="get" className="fecha-form rep-form" aria-label="Fecha de corte" key={corte}>
         <label htmlFor="ind-corte">Fecha de corte</label>
         <FechaTexto id="ind-corte" name="corte" className="input" defaultValue={corte} max={hoy} required />
-        <button type="submit" className="btn btn-primary">Ver</button>
+        <button type="submit" className="btn">Ver</button>
         <span className="rep-atajos">{atajos.map((a) => <Link key={a.etiqueta} className="btn" href={a.href}>{a.etiqueta}</Link>)}</span>
       </form>
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}

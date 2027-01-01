@@ -36,11 +36,11 @@ function Tabla({ filas, titulo, ver }: { filas: Historia[]; titulo: string; ver:
       <h2 className="sec">{titulo}</h2>
       <div className="recent">
         <table className="tbl">
-          <thead><tr><th scope="col">{titulo.startsWith("Placas") ? "Placa" : "Titular"}</th><th scope="col" className="num">Desde</th><th scope="col" className="num">Hasta</th></tr></thead>
+          <thead><tr><th scope="col">{titulo.startsWith("Placas") ? "Placa" : "Titular"}</th><th scope="col">Desde</th><th scope="col">Hasta</th></tr></thead>
           <tbody>
             {filas.map((h) => (
               <tr key={`${h.tipo}-${h.vigente_desde}-${h.valor}`}>
-                <td>{ver(h)}</td><td className="num">{formatearFecha(h.vigente_desde)}</td><td className="num">{h.vigente_hasta ? formatearFecha(h.vigente_hasta) : "Vigente"}</td>
+                <td>{ver(h)}</td><td className="mono">{formatearFecha(h.vigente_desde)}</td><td className="mono">{h.vigente_hasta ? formatearFecha(h.vigente_hasta) : "Vigente"}</td>
               </tr>
             ))}
           </tbody>
@@ -84,7 +84,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const ultimo = baja && titularId ? await nombrePersona(titularId) : undefined; // al reactivar se propone
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
+      <p className="migas"><Link href="/socios">← Socios y vehículos</Link></p>
       <header className="soc-head">
         <h1 id="titulo">Vehículo {v.codigo}</h1>
         {bloqueado.some((b) => !b.levantado_el) && <span className="etq etq-falta">Bloqueado</span>}
@@ -134,10 +134,10 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
             <div className="recent" role="region" aria-label="Cambios de categoría" tabIndex={0}>
               <table className="tbl">
                 <caption className="sr-only">Cambios de categoría</caption>
-                <thead><tr><th scope="col">Cambio</th><th scope="col" className="num">Desde</th><th scope="col">Motivo</th></tr></thead>
+                <thead><tr><th scope="col">Cambio</th><th scope="col">Desde</th><th scope="col">Motivo</th></tr></thead>
                 <tbody>
                   {categorias.map((c) => (
-                    <tr key={c.created_at}><td>{c.anterior_nombre ?? "Sin categoría"} → {c.linea_nombre}</td><td className="num">{formatearFecha(c.desde)}</td><td>{c.motivo}</td></tr>
+                    <tr key={c.created_at}><td>{c.anterior_nombre ?? "Sin categoría"} → {c.linea_nombre}</td><td className="mono">{formatearFecha(c.desde)}</td><td>{c.motivo}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -218,10 +218,10 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   </FormAccion>
                 </details>
               )}
-              <details className="acc" name="acciones">
+              <details className="acc acc-peligro" name="acciones">
                 <summary>Dar de baja el vehículo</summary>
                 <AvisosBaja textos={avisosBaja} />
-                <FormAccion accion={darBajaVehiculo} boton="Dar de baja">
+                <FormAccion accion={darBajaVehiculo} boton="Dar de baja" peligro>
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Fecha id="bj-desde" hoy={hoy} etiqueta="Baja desde" />
                   <Motivo id="bj-motivo" obligatorio />

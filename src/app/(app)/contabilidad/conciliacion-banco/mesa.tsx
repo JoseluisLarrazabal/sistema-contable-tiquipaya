@@ -62,7 +62,7 @@ function Tabla({ lado, titulo, e, marcados, marcar }: { lado: Lado; titulo: stri
               return (
                 <tr key={p.id}>
                   <td>{p.tipo !== "despues" && <label className="kdx-marca"><input type="checkbox" checked={marcados.has(p.id)} onChange={(x) => marcar(p.id, x.target.checked)} /><span className="sr">{que}, {dinero(p.importe)}</span></label>}</td>
-                  <td className="num">{formatearFecha(p.fecha)}</td>
+                  <td className="mono">{formatearFecha(p.fecha)}</td>
                   <td className="bco-que">
                     {que}
                     {p.numero && <small>Operación {p.numero}</small>}

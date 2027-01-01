@@ -36,7 +36,7 @@ async function Lista({ searchParams }: Pick<PageProps<"/socios/lista">, "searchP
 
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
+      <p className="migas"><Link href="/socios">← Socios y vehículos</Link></p>
       <div className="sec-head">
         <h1 id="titulo" className="h1-soc">Lista de socios y vehículos</h1>
         {total > 0 && <span className="frm-pie"><a className="btn" href={rutaLista(f, 1, "/socios/lista/excel")}>Descargar en Excel</a></span>}
