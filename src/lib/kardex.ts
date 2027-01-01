@@ -55,7 +55,7 @@ export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] a
 
 export const SIN_MULTAS = "Todavía no se puede entregar: falta configurar los conceptos de multa (Configuración, ficha del concepto).";
 export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: en hoja de ruta esas salen como sin comprar; en las frecuencias cubren las primeras y no se listan.";
-export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", cubierta: "No se debe", condonada: "Condonada", derecho: "Derecho al trabajo", derecho_debe: "Debe derecho al trabajo", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
+export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", cubierta: "No se debe", condonada: "Condonada", derecho: "Derecho al trabajo", derecho_debe: "Debe derecho al trabajo", sin_comprar: "Sin comprar", por_venir: "Pendiente", fuera: "No corresponde" };
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
 
 // La regla del mínimo de la gestión, en una frase (pantalla, papel y Excel).

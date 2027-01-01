@@ -62,7 +62,7 @@ test("la observación del Canastón junta lo que haya", () => {
 });
 
 test("la hoja se compra y la frecuencia se paga; la anulada dice con qué recibo", () => {
-  assert.deepEqual(["comprada", "sin_comprar", "por_venir", "fuera"].map((e) => estadoSemana(e as "fuera", "hoja")), ["Comprada", "Sin comprar", "Por venir", "No corresponde"]);
+  assert.deepEqual(["comprada", "sin_comprar", "por_venir", "fuera"].map((e) => estadoSemana(e as "fuera", "hoja")), ["Comprada", "Sin comprar", "Pendiente", "No corresponde"]);
   assert.deepEqual(["comprada", "sin_comprar", "fuera"].map((e) => estadoSemana(e as "fuera", "frecuencia_semanal")), ["Pagada", "Sin pagar", "No corresponde"]);
   assert.equal(textoAnulacion({ anulacion: null } as never), "Anulada");
   assert.equal(textoAnulacion({ anulacion: { recibo: "HR 000002", fecha: "2027-01-05", motivo: null } } as never), "Anulada con HR 000002 el 05/01/2027");
