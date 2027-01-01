@@ -5,7 +5,7 @@ import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { ETIQUETA_ESTADO, moneda as simbolo } from "./arqueo.ts";
-import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, conElBanco, destinoEntregas, textoFiltro, textoSemanas, variasCajas, conColumnaCaja, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
+import { conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, leerFiltro, notaGestion, NOTA_NIVELACIONES, partesArqueo, REPORTES, mostrarUsd, sumarCajas, conElBanco, conNoMarcadas, destinoEntregas, textoFiltro, textoSemanas, variasCajas, conColumnaCaja, type ArqueoReporte, type CajaReporte, type ClaveReporte, type FiltroCaja, type Ingresos, type Movimiento, type Nivelaciones } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -106,6 +106,9 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte,
       const { retirado, depositado } = conElBanco(d, m);
       if (retirado !== 0) renglon("De los ingresos, retirado de bancos", retirado, null);
       if (depositado !== 0) renglon("De los egresos, depositado en bancos", null, depositado);
+      const fuera = conNoMarcadas(d, m);
+      if (fuera.retirado !== 0) renglon("De los ingresos, recibido de cajas o bancos no marcados", fuera.retirado, null);
+      if (fuera.depositado !== 0) renglon("De los egresos, entregado a cajas o bancos no marcados", null, fuera.depositado);
     }
     const [recibido, entregado] = variasEfectivo ? ["Recibido de otra caja, fuera del total", "Entregado a otra caja, fuera del total"]
       : [`De los ingresos, recibido de ${otra}`, `De los egresos, entregado a ${otra}`];

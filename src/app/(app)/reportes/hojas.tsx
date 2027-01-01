@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { conElBanco, destinoEntregas, conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, conColumnaCaja, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
+import { conElBanco, conNoMarcadas, destinoEntregas, conTraspasos, notaTraspasos, partesCaja, totalBancos, totalesPorLugar, mezclaConceptos, NOTA_MEZCLA, etiquetaNivelacion, filtrarCaja, partesArqueo, textoFiltro, NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, conColumnaCaja, REPORTES, type ArqueoReporte, type CajaPeriodo, type CajaReporte, type FiltroCaja, type Movimiento, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos } from "@/lib/dinero";
 import { ETIQUETA_ESTADO, moneda, textoDiferencia } from "@/lib/arqueo";
@@ -196,8 +196,9 @@ export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingr
   const banco = { BOB: conElBanco(d, "BOB"), USD: conElBanco(d, "USD") };
   // Cambiar de moneda entre cajas también es traspaso: ahí lo que entra en una moneda no sale en la misma.
   const cuadran = [bob, dol].every((k) => !k || Number(k.entregas_recibidas) === Number(k.entregas_hechas));
-  const alBanco = (etq: string, lado: "depositado" | "retirado") => (banco.BOB[lado] !== 0 || (usd && banco.USD[lado] !== 0))
-    && fila(etq, (k) => banco[k.moneda][lado]);
+  const fuera = { BOB: conNoMarcadas(d, "BOB"), USD: conNoMarcadas(d, "USD") };
+  const parte = (etq: string, v: typeof banco, lado: "depositado" | "retirado") => (v.BOB[lado] !== 0 || (usd && v.USD[lado] !== 0))
+    && fila(etq, (k) => v[k.moneda][lado]);
   const filaBanco = (key: string, etq: string, b: (typeof bancos)[number], fuerte = false) => (
     <tr key={key} className={fuerte ? "rep-total" : undefined}>
       <th scope="row">{etq}</th>
@@ -269,7 +270,10 @@ export function HojaCaja({ clave, d, c, f }: { clave: "caja-ahorro" | "caja-ingr
             {fila("Total egresos", (k) => k.egresos)}
             {efectivo.cajas.some((k) => Number(k.anulaciones_previas) !== 0) && fila("Anulaciones de días anteriores", (k) => k.anulaciones_previas)}
             {clave === "caja-ahorro" && fila("Total neto", (k) => k.neto)}
-            {variasEfectivo && <>{alBanco("De los ingresos, retirado de bancos", "retirado")}{alBanco("De los egresos, depositado en bancos", "depositado")}</>}
+            {variasEfectivo && <>
+              {parte("De los ingresos, retirado de bancos", banco, "retirado")}{parte("De los egresos, depositado en bancos", banco, "depositado")}
+              {parte("De los ingresos, recibido de cajas o bancos no marcados", fuera, "retirado")}{parte("De los egresos, entregado a cajas o bancos no marcados", fuera, "depositado")}
+            </>}
             {entregas && (!variasEfectivo
               ? <>{fila(`De los ingresos, recibido de ${otra}`, (k) => k.entregas_recibidas)}{fila(`De los egresos, entregado a ${otra}`, (k) => k.entregas_hechas)}</>
               : cuadran ? fila("Entregas entre cajas (fuera de los totales)", (k) => k.entregas_recibidas)
