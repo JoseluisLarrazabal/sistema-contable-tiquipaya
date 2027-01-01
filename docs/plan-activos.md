@@ -81,6 +81,7 @@ Migraciones `20270307100000_activos_subcuentas` y `20270307200000_activos_compra
 - El asiento de una compra registrada no se puede anotar como la compra de otro activo. El concepto de la compra no lleva fondo ni sale en «Distribución por fondo».
 - En «Ya está en los libros» se puede anotar, opcional, el número del asiento de la compra (lo comprado a crédito): así una mejora no lo cuenta otra vez.
 - **Anular la compra** usa la anulación de egresos. Se rechaza si el activo tiene depreciación, mejora, reclasificación, deterioro o baja vigentes. Si pasa, el activo queda dado de baja («Compra anulada») con la fecha de la anulación, para que el reporte a fechas anteriores siga cuadrando; no se revive.
+- **Compra enlazada por su número de asiento (1-ene-2027):** ese asiento tampoco se anula con depreciación, movimientos o baja vigentes, y con él anulado el activo no se deprecia, no se mueve ni se da de baja. Para reclasificar o dar de baja, la ficha tiene que decir ese número (o el de los saldos de apertura) ([`revision-contable-1-ene.md`](revision-contable-1-ene.md)).
 - La web publicada sigue funcionando entre la migración y el despliegue: `guardar_activo` no cambia de firma y `activos_fijos()` solo agrega columnas.
 
 **Vida útil y grupos**
