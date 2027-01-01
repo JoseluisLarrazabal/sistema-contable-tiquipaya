@@ -25,7 +25,7 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
   const hasta = uno(sp.hasta);
   const hoy = hoyIso();
   // Sin «desde» (o con el inicio de la gestión en curso, que el formulario manda al pulsar «Ver») se muestra esa gestión; sin «hasta», hoy.
-  // Un año adelante: lo pagado por adelantado.
+  // «Desde» y «hasta»: lo que se debe, por el lunes de la semana; lo pagado, por la fecha del cobro.
   const tope = sumarDias(hoy, 366);
   const periodo = validarPeriodo(desde ?? "2000-01-01", hasta ?? (desde && desde > hoy ? desde : hoy), hoy, 40000, tope);
 
@@ -49,7 +49,7 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
   }
   // Lo anterior no se esconde en silencio: va dentro de la hoja, para que también salga impreso.
   const sinAnteriores = enCurso || (periodo.ok && periodo.desde > inicio);
-  const texto = todo ? avisoAnteriores(todo)
+  const texto = todo ? avisoAnteriores(todo, filtro)
     : sinAnteriores && periodo.ok ? `No incluye lo anterior al ${formatearFecha(periodo.desde)}.` : null;
   const c = { org: ctx.orgNombre, usuario: ctx.nombre,
     emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) };
@@ -65,7 +65,7 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
         <nav aria-label="Qué se muestra" className="rep-atajos fr-filtro">
           {Object.entries(FILTROS).map(([k, v]) => <Link key={k} className="btn" href={ruta(k)} aria-current={k === filtro ? "page" : undefined}>{v.corto}</Link>)}
         </nav>
-        <form method="get" className="lib-form" aria-label="Semanas por fecha" key={[vista, filtro, desde, hasta, datos?.desde].join("|")}>
+        <form method="get" className="lib-form" aria-label="Periodo" key={[vista, filtro, desde, hasta, datos?.desde].join("|")}>
           {Object.entries(base.params).filter(([k]) => !(campos && k === "r")).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <input type="hidden" name="f" value={filtro} />
           {campos}

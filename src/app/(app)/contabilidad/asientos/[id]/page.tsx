@@ -9,6 +9,7 @@ import { dinero } from "@/lib/reportes";
 import { numeroAsiento, rutaAsiento, rutaLibro, tipoAsiento, UUID } from "@/lib/libros";
 import { leerAsiento } from "../../datos";
 import { LineasAsiento } from "../../hojas";
+import { ImprimirDelAsiento } from "./imprimir";
 
 export const metadata = { title: "Asiento" };
 
@@ -42,7 +43,10 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id
     <section className="view rep" aria-labelledby="titulo">
       <div className="sec-head">
         <h1 id="titulo" className="h1-caja">Asiento {numeroAsiento(a.numero)}</h1>
-        <div className="rep-acciones"><Link className="btn" href={rutaLibro("diario", { desde: a.fecha, hasta: a.fecha })}>Ver el Diario de ese día</Link></div>
+        <div className="rep-acciones">
+          {a.recibo && <ImprimirDelAsiento {...a.recibo} />}
+          <Link className="btn" href={rutaLibro("diario", { desde: a.fecha, hasta: a.fecha })}>Ver el Diario de ese día</Link>
+        </div>
       </div>
       <div className="caja">
         <p className="lib-ficha-glosa">{a.glosa}</p>

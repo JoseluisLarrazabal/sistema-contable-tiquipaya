@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
-import { resumenLista } from "@/lib/frecuencias-excel";
+import { resumenLista, textoPeriodo } from "@/lib/frecuencias-excel";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
 const POR_PANTALLA = 100;
@@ -49,7 +49,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sin
   const cobrar = puedeCobrar && ve.debe;
   const resumen = resumenLista(t, filtro); // de todo lo filtrado
   const vacio = delFiltro.length ? "Ningún vehículo coincide con la búsqueda."
-    : filtro === "pagaron" ? "Nadie pagó semanas de esas fechas." : filtro === "deben" ? "Nadie debe semanas de esas fechas." : `No hay vehículos que paguen ${hojas ? "hoja de ruta" : "frecuencias"}.`;
+    : filtro === "pagaron" ? "No hay cobros en esas fechas." : filtro === "deben" ? "Nadie debe semanas de esas fechas." : `No hay vehículos que paguen ${hojas ? "hoja de ruta" : "frecuencias"}.`;
   const columnas = 3 + (ve.debe ? 2 : 0) + (ve.pago ? 1 : 0) + (cobrar ? 1 : 0);
 
   return (
@@ -65,7 +65,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sin
           <div>
             <p className="rep-org">{c.org}</p>
             <h2 className="rep-titulo">{titulo}</h2>
-            <p className="rep-periodo">Semanas por su lunes, del {formatearFecha(d.desde)} al {formatearFecha(d.hasta)}{texto.trim() ? ` · Búsqueda: «${texto.trim()}»` : ""}</p>
+            <p className="rep-periodo">{textoPeriodo(filtro, d)}{texto.trim() ? ` · Búsqueda: «${texto.trim()}»` : ""}</p>
           </div>
         </header>
         {aviso && (

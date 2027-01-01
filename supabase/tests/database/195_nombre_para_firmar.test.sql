@@ -3,6 +3,9 @@ begin;
 create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select no_plan();
 
+-- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
+
 -- ARQ-09 y COM-04: el nombre de quien firma en arqueos y pagos. Todos los nombres son ficticios. «Hoy» es el jueves 17-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-17'::date $$;
 

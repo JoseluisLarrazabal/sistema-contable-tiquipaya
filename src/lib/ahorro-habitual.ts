@@ -1,10 +1,16 @@
 // Ahorro habitual en Cobrar (AHO-06). Importes en centavos.
 import { formatearFecha } from "./buscar.ts";
 import { formatearBs } from "./dinero.ts";
+import type { SemanaRef } from "./semanas.ts";
 
 // Lo que cobro_vehiculo dice del titular. inicio: las semanas cuentan desde ese lunes; desde: el mismo día, si todavía no llegó.
 // puede: quien cobra puede registrar ahorro. El importe es el de este vehículo. ahorradas: los lunes que ya tienen ahorro guardado.
-export type Habitual = { persona: string; importe: number | null; inicio: string; desde: string | null; puede: boolean; ahorradas?: string[] };
+// primera: la primera semana con ahorro guardado de lo que hoy tiene ahorrado.
+export type Habitual = { persona: string; importe: number | null; inicio: string; desde: string | null; puede: boolean; ahorradas?: string[]; primera?: SemanaRef | null };
+
+export const ahorraDesde = (s: SemanaRef) => `Ahorra desde la semana ${s.semana} de ${s.gestion}`;
+// Fila de public.ahorro_desde.
+export type PrimeraSemana = SemanaRef & { persona_id: string; vehiculo_id: string };
 
 // Las semanas marcadas que cuentan: las de un lunes desde el inicio del ahorro, aunque se paguen antes de ese día (CTO, 25-dic-2026), y sin
 // las que ya tienen ahorro guardado: no se propone dos veces.
@@ -17,7 +23,9 @@ export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: st
   const partes: string[] = [];
   if (!h?.importe) partes.push("Voluntario.");
   else partes.push(`Ahorro habitual: ${formatearBs(h.importe)} por semana.`);
-  if (h?.desde) partes.push(`El ahorro cuenta desde el ${formatearFecha(h.desde)}; se puede pagar antes.`);
+  if (h?.primera) partes.push(`${ahorraDesde(h.primera)}.`);
+  // con una primera semana ya guardada, decir además desde cuándo cuenta se contradice
+  if (h?.desde && !h.primera) partes.push(`El ahorro cuenta desde el ${formatearFecha(h.desde)}; se puede pagar antes.`);
   const ya = h ? lunes.filter((l) => l >= h.inicio && h.ahorradas?.includes(l)).length : 0;
   if (ya) partes.push(ya === 1 && lunes.length === 1 ? "Esa semana ya tiene ahorro guardado: no se propone." : `Ya hay ahorro guardado de ${ya} de estas semanas: ${ya === 1 ? "no se propone" : "no se proponen"}.`);
   if (h?.importe && !h.puede) partes.push("No se propone porque no puedes registrar ahorro aquí (caja o permiso): pídelo a Contabilidad.");

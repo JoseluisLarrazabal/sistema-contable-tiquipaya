@@ -98,7 +98,8 @@ export type Opciones = { planes: { codigo: string; nombre: string; vigente_desde
 type OtroAsiento = { id: string; numero: number; fecha: string };
 export type FichaAsiento = { id: string; numero: number; fecha: string; tipo: string; glosa: string; comprobante?: string; registrado: string; usuario?: string; origen: string; caja?: string; caja_destino?: string;
   respaldo?: string; motivo?: string; contingencia?: boolean; extraordinario?: boolean; persona?: string; placa?: string; conceptos?: { concepto: string; gestion?: number; semana?: number; importe: number }[];
-  revierte?: OtroAsiento; revertido_por?: OtroAsiento; lineas: LineaDiario[] };
+  revierte?: OtroAsiento; revertido_por?: OtroAsiento; lineas: LineaDiario[];
+  recibo?: { operacion_id: string; texto: string; egreso: boolean; hoja?: boolean } };
 
 // ---- parámetros de la URL
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

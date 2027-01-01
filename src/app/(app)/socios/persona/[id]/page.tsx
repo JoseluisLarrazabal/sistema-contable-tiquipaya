@@ -18,6 +18,7 @@ import { ahorroHabitual } from "../../../ahorros/habitual/datos";
 import { rutaLibro } from "@/lib/libros";
 import { aCentavos } from "@/lib/dinero";
 import { vehiculoDelAhorro } from "@/lib/tesoreria-entrada";
+import { ahorraDesde } from "@/lib/ahorro-habitual";
 import { monto } from "../../../cuentas/comun";
 
 export const metadata = { title: "Persona" };
@@ -35,7 +36,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const mira = soloMira(rol);
   const id = idValido((await params).id);
   const { aviso } = await searchParams;
-  const { persona: p, codigos, ahorrado, movimientos, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
+  const { persona: p, codigos, ahorrado, primeras, movimientos, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual({ persona: id });
@@ -136,7 +137,10 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           <h2 className="sec">Ahorro</h2>
           <p className="hint">{ahorrado.length === 0 ? "Sin ahorro registrado." : <>Saldo: {[...totales].map(([m, c], i) => <span key={m}>{i > 0 && " · "}<b className="num">{monto(c / 100, m)}</b></span>)}</>}</p>
           {ahorrado.length > 0 && <ul className="hint">
-            {ahorrado.map((a) => <li key={`${a.vehiculo_id}-${a.moneda}`}>{vehiculoDelAhorro(a)}{a.anterior ? " (ya es de otro titular)" : a.baja && " (dado de baja)"}: <span className="num">{monto(a.saldo, a.moneda)}</span></li>)}
+            {ahorrado.map((a) => {
+              const s = primeras.find((x) => x.vehiculo_id === a.vehiculo_id);
+              return <li key={`${a.vehiculo_id}-${a.moneda}`}>{vehiculoDelAhorro(a)}{a.anterior ? " (ya es de otro titular)" : a.baja && " (dado de baja)"}: <span className="num">{monto(a.saldo, a.moneda)}</span>{s && `. ${ahorraDesde(s)}.`}</li>;
+            })}
           </ul>}
           {movimientos.length > 0 && <div className="recent" role="region" aria-label="Últimos movimientos de ahorro" tabIndex={0}>
             <table className="tbl">

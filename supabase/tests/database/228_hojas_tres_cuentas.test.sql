@@ -234,7 +234,7 @@ create function pg_temp.ofrece(p_veh text) returns int[] language sql as $$
 create function pg_temp.debe27(p_veh text) returns int[] language sql as $$
   select array_agg(a.semana order by a.semana) from app.frecuencias_atrasadas(pg_temp.org(), pg_temp.v(p_veh), current_setting('test.hoy')::date) a
   where a.gestion = 2027 $$;
-select is(pg_temp.ofrece('m'), '{20,21,22,23,24,25}', 'alta en la semana 20: se ofrece desde la 20');
+select is(pg_temp.ofrece('m'), array(select generate_series(20, 52)), 'alta en la semana 20: se ofrece desde la 20, y por adelantado toda la gestión');
 select matches(pg_temp.frec(60, 'm', 1200, variadic array(select pg_temp.lun(n) from generate_series(1, 24) n)), 'semana del 2026-12-28 no se debe',
   'y no se cobran las anteriores a su alta');
 
@@ -244,10 +244,10 @@ select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('e'), 2027, 0, true, 'vehículo nuevo');
 select public.guardar_hojas_previas(pg_temp.v(x), 2027, n, false, null) from (values ('h', 20), ('j', 4)) t (x, n);
 select pg_temp.adm();
-select is(pg_temp.ofrece('e'), '{24,25}', 'exento: solo la actual y la siguiente');
+select is(pg_temp.ofrece('e'), array(select generate_series(24, 52)), 'exento: desde la actual');
 select matches(pg_temp.frec(61, 'e', 50, pg_temp.lun(1)), 'no se debe', 'al exento no se le cobra la 1');
 select is(pg_temp.frec(62, 'e', 50, pg_temp.lun(24)), 'ok', 'la actual sí se puede pagar');
-select is(pg_temp.ofrece('h'), '{21,22,23,24,25}', 'con 20 del sistema anterior no se ofrecen las cubiertas');
+select is(pg_temp.ofrece('h'), array(select generate_series(21, 52)), 'con 20 del sistema anterior no se ofrecen las cubiertas');
 select matches(pg_temp.frec(63, 'h', 50, pg_temp.lun(20)), 'no se debe', 'ni se cobran');
 
 -- baja en febrero: después no suma semanas, tampoco las que exigiría una vuelta

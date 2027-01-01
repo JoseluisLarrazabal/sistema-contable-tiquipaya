@@ -1,6 +1,9 @@
 begin;
 select plan(180);
 
+-- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
+create or replace function app.exigir_precierre(p_precierre uuid, p_caja uuid) returns void language sql as $$ $$;
+
 -- Cierre por caja (docs/plan-cierre-por-caja.md, parte 2): la auxiliar hace precierre, arqueo y cierre de sus cajas sin frenar ni
 -- esperar a la contadora. El «hoy» se fija y avanza día por día desde el lunes 14-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('t.hoy')::date $$;

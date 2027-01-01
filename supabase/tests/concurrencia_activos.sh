@@ -23,7 +23,7 @@ limpiar() {
     $(for t in $T; do echo "alter table app.$t disable trigger inmutable;"; done)
     delete from app.asiento_linea where org_id = '$ORG';
     $(for t in $B; do echo "alter table app.$t disable trigger no_borrar; delete from app.$t where org_id = '$ORG'; alter table app.$t enable trigger no_borrar;"; done)
-    delete from app.activo_categoria where org_id = '$ORG';
+    delete from app.activo_categoria where org_id = '$ORG'; delete from app.ajuste_cierre where org_id = '$ORG'; -- en enero, el mes pasado es de la gestión anterior y deja ajustes
     delete from app.asiento where org_id = '$ORG'; delete from app.operacion_motivo where org_id = '$ORG';
     delete from app.operacion_detalle where org_id = '$ORG'; delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
     $(for t in $T; do echo "alter table app.$t enable always trigger inmutable;"; done)

@@ -13,7 +13,7 @@ import { MesesCamioneta } from "./meses";
 import { gestionBase, alternar, conExigidas, estaPagada, intentoCobro, listaSemanas, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineasDeEnvio, lineasDeFrecuencias, lineasDeHojas, tituloNivelacion } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
-import { anualElegida, cuantas, cuentaDeSemanas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
+import { anualElegida, cuantas, cuentaDeSemanas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, textoAnterior, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import { escribe, type Rol } from "@/lib/menu";
 import { ayudaAhorro, campoAhorro, habitualDeAtrasadas, habitualPropuesto, porSemana, semanasDeAhorro, textoAhorro } from "@/lib/ahorro-habitual";
 import { guardarHabitual } from "../ahorros/habitual/acciones";
@@ -618,6 +618,9 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
         {papel && datos?.titular && datos.titular !== elegida?.nombre && (
           <div className="niv" role="status"><Icono nombre="circle-alert" /><div><span>En la fecha del recibo el titular era <b>{datos.titular}</b>: el recibo sale a su nombre.</span></div></div>
         )}
+        {carga === "ok" && datos?.anterior && (datos.anterior.estado === "al_dia" || datos.anterior.estado === "exento"
+          ? <p className="hint">{textoAnterior(datos.anterior, datos.cobra)}.</p>
+          : <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{textoAnterior(datos.anterior, datos.cobra)}.</span></p>)}
         {carga === "ok" && !motivoNo && datos && !anual && gestion && <Cuenta datos={datos} gestion={gestion} />}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (

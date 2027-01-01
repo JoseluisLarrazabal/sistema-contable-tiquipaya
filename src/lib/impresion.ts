@@ -40,6 +40,9 @@ export type ReciboImpreso = {
   // Para las firmas, en egresos y recibos de ingreso: nombre cargado de quien lo registró y C.I. del interesado, si se conocen.
   responsable?: string | null;
   documento?: string | null;
+  egreso?: boolean; // lo que sale de la caja; una compra antigua es de serie MV y no trae beneficiario
+  dh?: boolean; // el vehículo es doble herramienta
+  ahorra_desde?: SemanaRef | null; // solo en el ingreso de ahorro: la primera semana ahorrada de ese titular en ese vehículo
   // Si el recibo mueve una deuda: por cobrar o por pagar, y su código (CXC-012).
   deuda?: "cobrar" | "pagar" | null;
   deuda_codigo?: string | null;
@@ -88,7 +91,7 @@ function agrandar({ max, ...c }: CampoHR & { max?: number }): CampoHR {
 // y es el borde inferior (donde empieza el texto) y x el borde izquierdo de la caja ya girada.
 export function camposHR(r: ReciboImpreso): CampoHR[] {
   const f = partesFecha(r.fecha);
-  const titular = (r.titular ?? "").toUpperCase();
+  const titular = (r.titular ?? "").toUpperCase() + (r.dh ? " (DH)" : "");
   const placa = r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : "";
   const linea = r.linea ?? "";
   const num = String(r.numero);
@@ -123,8 +126,8 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
 // Qué formato lleva cada recibo. HR y AH copian formularios preimpresos; EG es el comprobante de egreso, y lo usa también la devolución de ahorro
 // (serie AH con beneficiario); todo lo demás es recibo de ingreso. El papel no sale de aquí: lo decide papelDe.
 export type Formato = "hr" | "ah" | "eg" | "ing";
-export const formatoDe = (r: Pick<ReciboImpreso, "serie" | "beneficiario">): Formato =>
-  r.serie === "HR" ? "hr" : r.serie === "EG" || r.beneficiario ? "eg" : r.serie === "AH" ? "ah" : "ing";
+export const formatoDe = (r: Pick<ReciboImpreso, "serie" | "beneficiario" | "egreso">): Formato =>
+  r.serie === "HR" ? "hr" : r.serie === "EG" || r.egreso || r.beneficiario ? "eg" : r.serie === "AH" ? "ah" : "ing";
 
 // Sello de un recibo en hoja. La hoja de ruta reimpresa no lleva COPIA (pedido de la analista); ANULADO, siempre.
 export const selloDe = (r: ReciboImpreso): "ANULADO" | "COPIA" | null => (r.anulado ? "ANULADO" : r.copia && formatoDe(r) !== "hr" ? "COPIA" : null);
@@ -141,6 +144,7 @@ export type LineaRecibo = { codigo: string; nombre: string; detalle: string; rec
 export type ReciboCobro = {
   cabecera: ReciboImpreso; // titular, placa, línea, fecha, hora y semana del cobro: iguales en todos los recibos del grupo
   numero: string; lineas: LineaRecibo[]; total: number; anulado: "no" | "parcial" | "total"; copia: boolean;
+  ahorraDesde?: SemanaRef | null; // cuando el cobro trae ahorro
 };
 
 const esHoja = (r: ReciboImpreso) => !r.frecuencia && r.serie === "HR";
@@ -204,6 +208,7 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
       total: lineas.reduce((n, l) => n + (l.anulada ? 0 : l.importe), 0),
       anulado: anuladas === 0 ? "no" : anuladas === lineas.length ? "total" : "parcial",
       copia: cobradas.some((r) => r.copia), // el ahorro puede haberse impreso antes solo, desde Ahorros
+      ahorraDesde: nivelados[0]?.ahorra_desde,
     },
     aparte, hojas,
   };
@@ -221,6 +226,7 @@ export type Ticket = {
 // En un recibo en dólares, la tasa con la que entró a los libros.
 export const tasaRecibo = (r: Pick<ReciboImpreso, "tc">) => (r.tc ? `Bs ${tasaTexto(r.tc)} por dólar` : null);
 export const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+const desdeAhorro = (s: SemanaRef | null | undefined): [string, string | null] => ["Ahorra desde", s ? `Semana ${s.semana} de ${s.gestion}` : null];
 const sinVacios = (d: [string, string | null | undefined][]) => d.filter((x): x is [string, string] => !!x[1]);
 
 export function ticketDeCobro(c: ReciboCobro): Ticket {
@@ -229,7 +235,7 @@ export function ticketDeCobro(c: ReciboCobro): Ticket {
     titulo: "Recibo de cobro", numero: c.numero, fecha: r.fecha, hora: r.hora, lineas: c.lineas, total: c.total, enDolares: false,
     sello: c.anulado === "total" ? "ANULADO" : c.copia ? "COPIA" : null,
     datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Categoría", r.linea],
-      ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null]]),
+      ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null], desdeAhorro(c.ahorraDesde)]),
   };
 }
 
@@ -254,7 +260,7 @@ export function ticketDe(r: ReciboImpreso): Ticket {
     lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: r.nivelado ? AHORRO_NIVELADO : l.concepto_nombre,
       detalle: r.nivelado ? detalleSemanas(r.nivelado, r.gestion_cobro) : "", recibos: null, anulada: false,
       cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
-    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Categoría", r.linea], ["Deuda", r.deuda_codigo], ["Periodo", periodoDe(r)],
+    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Móvil", r.movil], ["Categoría", r.linea], ["Deuda", r.deuda_codigo], ["Periodo", periodoDe(r)], desdeAhorro(r.ahorra_desde),
       ["Caja", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
       ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo]]),
     ...(r.deuda && { firmas }),

@@ -1,6 +1,6 @@
 -- «Falta pagar»: la lista de hojas dice lo mismo que la ventanilla. Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027.
 begin;
-select plan(27);
+select plan(30);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -176,6 +176,15 @@ select public.bloquear_socio(pg_temp.v('socio'), pg_temp.v('d'), 'Debe una multa
 select pg_temp.adm();
 select is(jsonb_array_length(pg_temp.fila('d') -> 'debe'), 23, 'en la lista, hasta la semana anterior');
 select is(concat_ws(' ', pg_temp.cuenta('d') ->> 'debe', pg_temp.cuenta('d') ->> 'derecho'), '10 13', 'y en la tarjeta igual');
+
+-- Lo pagado se filtra por la fecha del cobro, no por la semana (31-dic, punto 16): lo de arriba se cobró hoy.
+create function pg_temp.pagadas(p_desde date, p_hasta date) returns int language sql as $$
+  select coalesce(sum(jsonb_array_length(x -> 'pagadas')), 0)::int from jsonb_array_elements(public.hojas_reporte(p_desde, p_hasta) -> 'vehiculos') x $$;
+select pg_temp.adm();
+select is(pg_temp.pagadas('2027-06-10', '2027-06-10'), 1, 'pedir solo hoy trae lo cobrado hoy, aunque sean las semanas 1 a 3');
+select is(pg_temp.pagadas(pg_temp.lun(1), pg_temp.lun(3)), 0, 'y no lo cobrado otro día, aunque cubra esas semanas');
+select is((select count(*)::int from jsonb_array_elements(public.hojas_reporte('2027-06-10', '2027-06-10') -> 'vehiculos') x,
+  jsonb_array_elements(x -> 'debe') d), 0, 'lo que se debe sigue por el lunes de la semana');
 
 select * from finish();
 rollback;

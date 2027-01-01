@@ -76,6 +76,7 @@ test("la ayuda dice cuántas semanas contó", () => {
   assert.match(ayudaAhorro(titular, null, ["2026-12-28"]), /lo marcado es anterior al 04\/01\/2027/);
   assert.match(ayudaAhorro({ ...titular, desde: "2027-01-04" }, null, enero), /El ahorro cuenta desde el 04\/01\/2027; se puede pagar antes\. 2 de 3 semanas/);
   assert.equal(ayudaAhorro(null, null, enero), "Voluntario. Vacío o 0: sin recibo de ahorro.");
+  assert.doesNotMatch(ayudaAhorro({ ...titular, desde: "2027-01-04", primera: { gestion: 2027, semana: 1 } }, null, enero), /El ahorro cuenta desde/);
 });
 
 // Nivelación (CTO, 30-dic): dos campos, las atrasadas y la actual, cada uno con sus semanas.
@@ -118,4 +119,9 @@ test("las semanas con ahorro que dice la base se marcan por lunes", () => {
   const h = { persona: "p", inicio: "2027-01-04", desde: null, puede: true, importe: "10", con_ahorro: [{ gestion: 2027, semana: 2 }, { gestion: 2026, semana: 1 }] };
   assert.deepEqual(leerDatosCobro({ semanas, habitual: h }).habitual?.ahorradas, ["2027-01-11"]);
   assert.equal(leerDatosCobro({ semanas, habitual: { ...h, con_ahorro: [] } }).habitual?.ahorradas, undefined);
+});
+
+test("la ayuda dice desde qué semana ahorra", () => {
+  const h = { persona: "p", importe: 1000, inicio: "2027-01-04", desde: null, puede: true, primera: { gestion: 2027, semana: 1 } };
+  assert.match(ayudaAhorro(h, null, [], ""), /Ahorra desde la semana 1 de 2027\./);
 });

@@ -217,7 +217,7 @@ create function pg_temp.debe(p jsonb) returns text language sql as $$
 select is(pg_temp.debe(pg_temp.rep('r', pg_temp.lun(4), pg_temp.lun(6))), '2027/4 2027/5 2027/6', 'las que debe entre dos fechas');
 select is((pg_temp.rep('r') -> 'pagadas' -> 0 ->> 'semanas') || ' ' || ((pg_temp.rep('r') -> 'pagadas' -> 0 ->> 'recibo') like 'FR %')::text || ' ' || (pg_temp.rep('r') -> 'pagadas' -> 0 ->> 'fecha'),
   '[1, 2, 3] true 2027-06-10', 'las que pagó, con su recibo y la fecha del cobro');
-select is(pg_temp.rep('r', pg_temp.lun(2), pg_temp.lun(2)) -> 'pagadas' -> 0 ->> 'semanas', '[2]', 'el rango es por el lunes de la semana');
+select is(pg_temp.rep('r', '2027-06-10', '2027-06-10') -> 'pagadas' -> 0 ->> 'semanas', '[1, 2, 3]', 'lo pagado se filtra por la fecha del cobro, no por la semana');
 select is(pg_temp.rep('r', pg_temp.lun(2), pg_temp.lun(2)) ->> 'debe', '[]', 'en ese rango no debe');
 select is(pg_temp.rep('r') ->> 'movil', 'S11', 'con su móvil');
 
