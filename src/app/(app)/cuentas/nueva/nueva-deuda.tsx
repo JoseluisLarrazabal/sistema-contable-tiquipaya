@@ -5,6 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
+import { Combobox } from "@/components/combobox";
 import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -208,10 +209,8 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
             )}
             <div className="field">
               <label htmlFor={id("cuenta")}>{tipo ? `Cuenta contable ${TIPOS[tipo].titulo.toLowerCase()}` : "Cuenta donde queda la deuda"}</label>
-              <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable || !sabeMoneda} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta", id("cuenta-h"))} onChange={(e) => poner({ cuenta: e.target.value })}>
-                <option value="">{sabeMoneda ? "Elige la cuenta" : "Elige primero la caja"}</option>
-                {cuentasDeuda.map((c) => <option key={c.cuenta_codigo} value={c.cuenta_codigo}>{c.cuenta_codigo} · {c.nombre}</option>)}
-              </select>
+              <Combobox id={id("cuenta")} value={f.cuenta} disabled={!editable || !sabeMoneda} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta", id("cuenta-h"))} onChange={(cuenta) => poner({ cuenta })}
+                vacio={sabeMoneda ? "Elige la cuenta" : "Elige primero la caja"} opciones={cuentasDeuda.map((c) => ({ value: c.cuenta_codigo, claves: [c.cuenta_codigo, c.nombre ?? ""], label: `${c.cuenta_codigo} · ${c.nombre}` }))} />
               <span id={id("cuenta-h")} className="hint">{cat && sabeMoneda && tipo && cuentasDeuda.length === 0
                 ? <>No hay una cuenta «{TIPOS[tipo].titulo.toLowerCase()}» en {simbolo(moneda)}. <Link href="/configuracion/deudas" className="enlace">Marcar una</Link>.</>
                 : caso === "entregado" && cuentaElegida ? (cuentaElegida.rinde ? "Esta cuenta se rinde: se devuelve el dinero o se justifica con comprobantes." : "Esta cuenta no se rinde: la deuda solo se cobra.") : ""}</span>
@@ -219,10 +218,8 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
             {!def.efectivo && (
               <div className="field">
                 <label htmlFor={id("contrapartida")}>{caso === "reconocida" || caso === "plan" ? "Cuenta del ingreso (motivo de la deuda)" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
-                <select id={id("contrapartida")} className="input" value={f.contrapartida} disabled={!editable} aria-invalid={invalido("contrapartida")} aria-describedby={desc("contrapartida")} onChange={(e) => poner({ contrapartida: e.target.value, fondo: "" })}>
-                  <option value="">Elige la cuenta</option>
-                  {contrapartidas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
-                </select>
+                <Combobox id={id("contrapartida")} value={f.contrapartida} disabled={!editable} aria-invalid={invalido("contrapartida")} aria-describedby={desc("contrapartida")} onChange={(contrapartida) => poner({ contrapartida, fondo: "" })}
+                  vacio="Elige la cuenta" opciones={contrapartidas.map((c) => ({ value: c.codigo, claves: [c.codigo, c.nombre], label: `${c.codigo} · ${c.nombre}` }))} />
               </div>
             )}
             {!def.efectivo && conFondo && (

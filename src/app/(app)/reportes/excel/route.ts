@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   const disponibles = await cajasDelReporte(supabase, clave);
   if (pedidas.some((x) => !disponibles.some((c) => c.codigo === x))) return respuestaTexto("Caja desconocida.", 400);
   const marcadas = disponibles.filter((c) => pedidas.includes(c.codigo));
-  const elegidas = clave === "arqueo" ? (marcadas.length > 0 ? marcadas : disponibles).slice(0, 1) : marcadas.length === 1 ? marcadas : [];
+  const elegidas = clave === "arqueo" && marcadas.length === 0 ? disponibles.slice(0, 1) : marcadas;
   const cabeceraCaja = textoCajas(elegidas, disponibles.length, disponibles.some((c) => c.tipo === "banco"));
   const lectura = await leerReporte(supabase, clave, p.desde, p.hasta, elegidas.map((c) => c.codigo));
   if (!lectura.ok) {
@@ -35,11 +35,15 @@ export async function GET(request: NextRequest) {
     console.error(`reporte ${clave}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
     return respuestaTexto("No se pudo generar el reporte. Intenta de nuevo.", 500);
   }
-  const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" ? hojaIngresos(lectura.clave, lectura.datos, cabeceraCaja)
-    : lectura.clave === "nivelaciones" ? hojaNivelaciones(lectura.datos)
-    : lectura.clave === "arqueo" ? hojaArqueo(lectura.datos, `Caja: ${elegidas[0].nombre} (${elegidas[0].codigo})`)
-    : hojaCaja(lectura.clave, lectura.datos, cabeceraCaja, leerFiltro(q.get("mostrar"), q.get("operacion"), q.get("q")));
-  const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
+  // El arqueo lleva una pestaña por caja; los demás reportes, una sola.
+  const hojas = lectura.clave === "arqueo" ? lectura.datos.map((d) => {
+    const k = d.reporte.cajas[0];
+    return { ...hojaArqueo(d, `Caja: ${k.nombre} (${k.codigo})`), ...(lectura.datos.length > 1 && { nombre: `Arqueo ${k.codigo}`.replace(/[\\/?*[\]:]/g, "-").slice(0, 31) }) };
+  })
+    : [lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" ? hojaIngresos(lectura.clave, lectura.datos, cabeceraCaja)
+      : lectura.clave === "nivelaciones" ? hojaNivelaciones(lectura.datos)
+      : hojaCaja(lectura.clave, lectura.datos, cabeceraCaja, leerFiltro(q.get("mostrar"), q.get("operacion"), q.get("q")))];
+  const buffer = await writeExcelFile(hojas.map((h) => ({ sheet: h.nombre, data: h.filas, columns: h.anchos.map((width) => ({ width })), ...(h.horizontal && { orientation: "landscape" as const }) }))).toBuffer();
   const nombre = `${clave}_${p.desde}${p.desde === p.hasta ? "" : `_${p.hasta}`}.xlsx`;
   return entregarExcel(await crearCliente(), buffer, nombre);
 }

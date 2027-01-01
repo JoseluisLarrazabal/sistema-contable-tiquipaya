@@ -7,7 +7,7 @@ export type Datos =
   | { clave: "resumen-ingresos"; datos: Ingresos }
   | { clave: "caja-ahorro"; datos: CajaReporte }
   | { clave: "caja-ingresos"; datos: CajaReporte }
-  | { clave: "arqueo"; datos: ArqueoReporte }
+  | { clave: "arqueo"; datos: ArqueoReporte[] } // una por caja
   | { clave: "nivelaciones"; datos: Nivelaciones };
 export type Lectura = ({ ok: true } & Datos) | { ok: false; codigo?: string; mensaje: string };
 
@@ -31,7 +31,7 @@ export async function cajasDelReporte(supabase: SupabaseClient, clave: ClaveRepo
 // Quien llama ya validó el periodo; la base lo valida otra vez y exige el rol (CON o ADM).
 export async function leerReporte(supabase: SupabaseClient, clave: ClaveReporte, desde: string, hasta: string, cajas: string[] = []): Promise<Lectura> {
   const args = { p_desde: desde, p_hasta: hasta };
-  if (clave === "arqueo") return leerArqueo(supabase, desde, hasta, cajas[0]);
+  if (clave === "arqueo") return leerArqueos(supabase, desde, hasta, cajas);
   // La base admite varias separadas por coma (un código de caja no lleva comas).
   const ingresos = { ...args, ...(cajas.length > 0 && { p_caja: cajas.join(",") }) };
   const r =
@@ -44,13 +44,16 @@ export async function leerReporte(supabase: SupabaseClient, clave: ClaveReporte,
   return { ok: true, clave, datos: porCaja ? soloCajas(r.data as CajaReporte, cajas) : r.data } as Lectura;
 }
 
-// El dinero sale de reporte_caja, como en «Ingresos y egresos»; los conteos y las firmas, de arqueos_periodo.
-async function leerArqueo(supabase: SupabaseClient, desde: string, hasta: string, codigo: string | undefined): Promise<Lectura> {
-  const caja = (await cajasDelReporte(supabase, "arqueo")).find((c) => c.codigo === codigo);
-  if (!caja) return { ok: false, mensaje: "No hay una caja de efectivo que arquear." };
+// El dinero sale de reporte_caja, como en «Ingresos y egresos»; los conteos y las firmas, de arqueos_periodo. Cada caja se lee aparte.
+async function leerArqueos(supabase: SupabaseClient, desde: string, hasta: string, codigos: string[]): Promise<Lectura> {
+  const cajas = (await cajasDelReporte(supabase, "arqueo")).filter((c) => codigos.includes(c.codigo));
+  if (cajas.length === 0) return { ok: false, mensaje: "No hay una caja de efectivo que arquear." };
   const args = { p_desde: desde, p_hasta: hasta };
-  const [r, a] = await Promise.all([supabase.rpc("reporte_caja", { p_tipo: caja.tipo, ...args }), supabase.rpc("arqueos_periodo", { p_caja: caja.id, ...args })]);
-  const error = r.error ?? a.error;
+  const leidas = await Promise.all(cajas.map(async (caja) => {
+    const [r, a] = await Promise.all([supabase.rpc("reporte_caja", { p_tipo: caja.tipo, ...args }), supabase.rpc("arqueos_periodo", { p_caja: caja.id, ...args })]);
+    return { caja, r, a };
+  }));
+  const error = leidas.map((x) => x.r.error ?? x.a.error).find(Boolean);
   if (error) return { ok: false, codigo: error.code, mensaje: error.message };
-  return { ok: true, clave: "arqueo", datos: { ...(a.data as Omit<ArqueoReporte, "reporte">), reporte: soloCajas(r.data as CajaReporte, [caja.codigo]) } };
+  return { ok: true, clave: "arqueo", datos: leidas.map(({ caja, r, a }) => ({ ...(a.data as Omit<ArqueoReporte, "reporte">), reporte: soloCajas(r.data as CajaReporte, [caja.codigo]) })) };
 }

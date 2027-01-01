@@ -139,3 +139,14 @@ test("REP-04 con una sola caja en dólares: el total sale como en pantalla, sin 
   assert.equal(total[4], 0); // egresos, como en pantalla
   assert.equal(filas.find((f) => f[0] === "Entregado a otra caja, fuera del total" && f[1] === "$us")![4], 100);
 });
+
+test("REP-04 con cajas marcadas: lo movido con lo no marcado tiene su renglón, sin el banco marcado", () => {
+  const de = (codigo: string, x: Partial<CajaReporte["cajas"][number]>) => ({ ...caja.cajas[0], codigo, nombre: codigo, moneda: "BOB" as const, anulaciones_previas: 0, entregas: [], ...x });
+  const filas = hojaCaja("caja-ingresos", { ...caja, movimientos: [], cajas: [
+    de("ING", { egresos: 70, entregas: [{ caja: "BN", recibidas: 0, hechas: 70 }] }),
+    de("DOS", { ingresos: 30, entregas: [{ caja: "TRES", recibidas: 30, hechas: 0 }] })] }).filas.map((f) => f.map((x) => (x as { value: unknown }).value));
+  const fila = (etq: string) => filas.find((f) => f[0] === etq)!;
+  assert.equal(fila("De los egresos, entregado a cajas o bancos no marcados")[4], 70);
+  assert.equal(fila("De los ingresos, recibido de cajas o bancos no marcados")[3], 30);
+  assert.equal(filas.some((f) => f[0] === "De los egresos, depositado en bancos"), false);
+});

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "./ingresos-entrada.ts";
+import { efectivoNoAlcanza, entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "./ingresos-entrada.ts";
 import { leerPendiente } from "./envio-pendiente.ts";
 
 const V = "11111111-1111-4111-8111-111111111111";
@@ -74,4 +74,15 @@ test("un cobro pendiente guardado antes de que existieran la gestión y la moned
   const crudo = JSON.stringify({ usuario: "u1", clave: "56780a4f-947d-46c3-8d8a-2c05262b1b99", aceptado: false, persona: null, entrada: { ...vieja, concepto: "OTRO" } });
   const a = { getItem: () => crudo, setItem() {}, removeItem() { assert.fail("no se borra"); } };
   assert.deepEqual(leerPendiente(a, "ingreso-pendiente", "u1", VACIA_INGRESO, ["gestion", "moneda"])?.entrada, { ...vieja, concepto: "OTRO", gestion, moneda });
+});
+
+test("el efectivo escrito tiene que alcanzar; vacío no se exige, al banco no aplica y un reintento no se traba", () => {
+  const e = { texto: "", total: 20000, aCaja: true, reintento: false };
+  assert.equal(efectivoNoAlcanza(e), null);
+  assert.equal(efectivoNoAlcanza({ ...e, texto: "200" }), null);
+  assert.equal(efectivoNoAlcanza({ ...e, texto: "250,50" }), null);
+  assert.deepEqual(efectivoNoAlcanza({ ...e, texto: "190" }), { falta: 1000 });
+  assert.deepEqual(efectivoNoAlcanza({ ...e, texto: "abc" }), { falta: null });
+  assert.equal(efectivoNoAlcanza({ ...e, texto: "190", aCaja: false }), null);
+  assert.equal(efectivoNoAlcanza({ ...e, texto: "190", reintento: true }), null);
 });

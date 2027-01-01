@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Pedido | CTO, 31-dic, con mensajes del CEO (Ángel) y 17 fotos. «Implementar las correcciones una vez contrastadas contra lo que está en producción» |
-| Estado | En curso. Contrastado con producción (173 migraciones, `f553e46`) el 31-dic a las 21:20 |
+| Estado | En curso: 17 publicado (#227); pantallas en #228; base en preparación. Contrastado con producción (173 migraciones, `f553e46`) el 31-dic a las 21:20 |
 | Ramas | `fix/hoja-ruta-posiciones` (17) · `feat/correcciones-31-dic-base` (4, 5, 6, 7, 12 DH, 15, 16) · `feat/correcciones-31-dic-pantallas` (1, 2, 3, 8, 9, 11, 12 «Pendiente», 13, 14, 16 Excel) |
 
 Las fotos tienen datos personales: no se versionan.

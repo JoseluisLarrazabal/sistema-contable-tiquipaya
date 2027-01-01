@@ -2,13 +2,14 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { Combobox } from "@/components/combobox";
 import { FechaTexto } from "@/components/fecha-texto";
 import { HojaImpresa } from "@/components/hoja-impresa";
 import { Icono } from "@/components/icono";
-import { formatearFecha } from "@/lib/buscar";
+import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
-import { ESTADOS_AHORRO, estadoDeAhorro, leerFiltrosAhorro, type FilaAhorro, type KardexAhorros } from "@/lib/kardex-ahorros";
+import { ESTADOS_AHORRO, estadoDeAhorro, leerFiltrosAhorro, soloSocio, type FilaAhorro, type KardexAhorros } from "@/lib/kardex-ahorros";
 import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
@@ -38,8 +39,16 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
     if (error.code === "42501") redirect("/sin-acceso");
     console.error(`kardex_ahorros: ${error.code} ${error.message}`);
   }
-  const k = error ? null : (data as KardexAhorros);
-  const detalle = [`Del ${formatearFecha(f.desde)} al ${formatearFecha(f.hasta)}`, `saldos al ${formatearFecha(f.hasta)}`, f.estado ? ESTADOS_AHORRO[f.estado].toLowerCase() : "todos los estados"].join(" · ");
+  const todo = error ? null : (data as KardexAhorros);
+  // Los socios que se pueden elegir son los del periodo y el estado pedidos; por eso el filtro va sobre lo ya leído.
+  const socios = [...new Map(todo?.filas.map((x) => [x.persona_id, x])).values()].map((x) => {
+    const placas = [...new Set(todo!.filas.filter((y) => y.persona_id === x.persona_id && y.placa).map((y) => formatearPlaca(y.placa!)))];
+    return { value: x.persona_id, claves: [x.codigo, x.persona], label: [x.persona, x.codigo, ...placas].join(" · "), nombre: `${x.persona} (${x.codigo})` };
+  });
+  const socio = socios.find((s) => s.value === f.persona);
+  if (f.persona && !socio) socios.push({ value: f.persona, claves: [], label: "Socio sin ahorros en este periodo", nombre: "" });
+  const k = todo && f.persona ? soloSocio(todo, f.persona) : todo;
+  const detalle = [socio && `Socio: ${socio.nombre}`, `Del ${formatearFecha(f.desde)} al ${formatearFecha(f.hasta)}`, `saldos al ${formatearFecha(f.hasta)}`, f.estado ? ESTADOS_AHORRO[f.estado].toLowerCase() : "todos los estados"].filter(Boolean).join(" · ");
   const saldoAl = `Saldo al ${formatearFecha(f.hasta)}`;
   const conFicha = LECTURA.includes(ctx.rol);
   const total = (moneda: Moneda) => `Total en ${moneda === "USD" ? "dólares" : "bolivianos"}`;
@@ -52,7 +61,7 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
       </div>
       <Pestanas activa="kardex" rol={ctx.rol} />
       {f.error && <p className="err" role="alert"><Icono nombre="circle-alert" />{f.error}</p>}
-      <form method="get" className="lib-form" aria-label="Periodo y estado" key={`${f.desde}|${f.hasta}|${f.estado}`}>
+      <form method="get" className="lib-form" aria-label="Periodo, estado y socio" key={`${f.desde}|${f.hasta}|${f.estado}|${f.persona}`}>
         <div className="field"><label htmlFor="ka-desde">Desde</label><FechaTexto id="ka-desde" name="desde" className="input" defaultValue={f.desde} max={hoy} /></div>
         <div className="field"><label htmlFor="ka-hasta">Hasta</label><FechaTexto id="ka-hasta" name="hasta" className="input" defaultValue={f.hasta} max={hoy} /></div>
         <div className="field"><label htmlFor="ka-estado">Estado</label>
@@ -61,11 +70,14 @@ async function Kardex({ searchParams }: Pick<PageProps<"/ahorros/kardex">, "sear
             {Object.entries(ESTADOS_AHORRO).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
         </div>
+        <div className="field lib-cuenta"><label htmlFor="ka-socio">Socio</label>
+          <Combobox id="ka-socio" name="persona" vacio="Todos los socios" defaultValue={f.persona ?? ""} opciones={socios} />
+        </div>
         <button type="submit" className="btn">Ver</button>
       </form>
 
       {!k ? <p className="eg-aviso" role="alert">No se pudo leer el kardex. <Link href="/ahorros/kardex" className="enlace">Reintentar</Link></p> : k.filas.length === 0 ? (
-        <p>{f.estado ? `No hay socios ${ESTADOS_AHORRO[f.estado].toLowerCase()} en ese periodo.` : "No hay ahorros en ese periodo."}</p>
+        <p>{f.persona ? "Ese socio no tiene ahorros en ese periodo con ese estado." : f.estado ? `No hay socios ${ESTADOS_AHORRO[f.estado].toLowerCase()} en ese periodo.` : "No hay ahorros en ese periodo."}</p>
       ) : (
         <>
           <dl className="cta-totales" aria-label="Totales por moneda">

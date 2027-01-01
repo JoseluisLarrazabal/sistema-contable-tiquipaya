@@ -1,4 +1,5 @@
 // Kardex de ahorros (/ahorros/kardex): filtros de la URL y el estado de cada fila. Los importes los calcula la base (kardex_ahorros).
+import { aCentavos } from "./dinero.ts";
 import { fechaReal } from "./fechas.ts";
 import { validarPeriodo } from "./reportes.ts";
 
@@ -24,6 +25,7 @@ export function leerFiltrosAhorro(q: Record<string, string | string[] | undefine
   return {
     ...(periodo.ok ? { desde: periodo.desde, hasta: periodo.hasta } : { desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy }),
     estado: estado && Object.hasOwn(ESTADOS_AHORRO, estado) ? (estado as EstadoAhorro) : undefined,
+    persona: uno("persona"),
     error: periodo.ok ? "" : `${periodo.mensaje} Se muestra desde el 1 de enero hasta hoy.`,
   };
 }
@@ -31,3 +33,14 @@ export function leerFiltrosAhorro(q: Record<string, string | string[] | undefine
 // Devuelto en parte: tiene devoluciones en el periodo y todavía le queda saldo.
 export const estadoDeAhorro = ({ saldo, devuelto }: Pick<FilaAhorro, "saldo" | "devuelto">) =>
   Number(saldo) > 0 ? (Number(devuelto) > 0 ? "Devuelto en parte" : "Por devolver") : Number(devuelto) > 0 ? "Devuelto" : "Sin saldo";
+
+// El kardex de un socio: sus filas y sus totales, sumados en centavos y en el orden de la base (bolivianos y después dólares).
+export function soloSocio(k: KardexAhorros, persona: string): KardexAhorros {
+  const filas = k.filas.filter((f) => f.persona_id === persona);
+  const totales = (["BOB", "USD"] as const).flatMap((moneda) => {
+    const de = filas.filter((f) => f.moneda === moneda);
+    const s = (x: "ahorrado" | "devuelto" | "saldo") => de.reduce((a, f) => a + aCentavos(Number(f[x])), 0) / 100;
+    return de.length ? [{ moneda, cantidad: de.length, ahorrado: s("ahorrado"), devuelto: s("devuelto"), saldo: s("saldo") }] : [];
+  });
+  return { filas, totales };
+}

@@ -13,7 +13,7 @@ export const marcarCondonada = condona(async (f, rpc) => {
   const semana = Number(dato(f, "semana"));
   const condonada = dato(f, "condonada") === "si";
   await rpc("condonar_hoja", { p_vehiculo: dato(f, "vehiculo"), p_gestion: Number(dato(f, "gestion")), p_semana: semana, p_condonada: condonada, p_motivo: dato(f, "motivo") });
-  return { ok: condonada ? `Semana ${semana} condonada.` : `La semana ${semana} vuelve a «${dato(f, "libre") === "Por venir" ? "Por venir" : "Sin pagar"}».` };
+  return { ok: condonada ? `Semana ${semana} condonada.` : `La semana ${semana} vuelve a «${dato(f, "libre") === "Pendiente" ? "Pendiente" : "Sin pagar"}».` };
 });
 
 export const entregarCanaston = accion(async (f, rpc) => {

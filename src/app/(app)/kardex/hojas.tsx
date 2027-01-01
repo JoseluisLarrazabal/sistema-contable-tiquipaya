@@ -39,11 +39,11 @@ const EncCobrado = ({ precio = "Precio Bs" }: { precio?: string }) => (
   <><th scope="col">Recibo</th><th scope="col">Cobrado el</th><th scope="col">Usuario</th><th scope="col" className="num">{precio}</th></>
 );
 
-// «Sin pagar» o «Por venir» / «Condonada» de una semana de hoja de ruta. «Pagada» sale solo de un recibo: no se elige.
+// «Sin pagar» o «Pendiente» / «Condonada» de una semana de hoja de ruta. «Pagada» sale solo de un recibo: no se elige.
 function Selector({ k, s }: { k: Kardex; s: Semana }) {
   const esta = s.estado === "condonada";
   const futura = s.lunes > k.hoy; // sin condonación, una semana que no empezó no se debe todavía
-  const libre = futura ? "Por venir" : "Sin pagar";
+  const libre = futura ? "Pendiente" : "Sin pagar";
   const otra = esta ? libre : "Condonada";
   const actual = <span className="kdx-op" aria-current="true">{esta ? "Condonada" : libre}</span>;
   const cambiar = (
@@ -80,7 +80,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
     <article className="rep-hoja rep-v kdx-carta" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
       <Cabecera c={c} titulo={`Kardex de ${que} · gestión ${k.gestion}`} lineas={[
         `Vehículo ${v.codigo} · ${conMovil(placa(v.placa), v.movil)} · ${modalidad(v.modalidad)}${v.linea ? ` · Categoría: ${v.linea}` : ""}`,
-        `${v.baja_fecha ? "Último titular" : "Titular"}: ${v.titular ?? "—"}${v.alta ? ` · En el sindicato desde el ${formatearFecha(v.alta)}` : ""}${v.baja_fecha ? ` · De baja desde el ${formatearFecha(v.baja_fecha)}` : ""}`,
+        `${v.baja_fecha ? "Último titular" : "Titular"}: ${v.titular ?? "—"}${v.baja_fecha ? ` · De baja desde el ${formatearFecha(v.baja_fecha)}` : ""}`,
       ]} />
       {k.cobra === "frecuencia_anual" && k.nivelacion && <div className="kdx-niv"><p><b>{fraseNivelacion(k, dinero)}</b></p></div>}
       {k.semanas.length > 0 && (
@@ -90,7 +90,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
             {!!r.cubiertas && <> · <b>{r.cubiertas}</b> que no se deben (del sistema anterior, niveladas o sobre el mínimo)</>}
             {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}{porLlegar > 0 && ` (${porLlegar} aún no ${porLlegar === 1 ? "llega" : "llegan"})`}</>}
             {derecho > 0 && <> · <b>{derecho}</b> con derecho al trabajo</>}
-            {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
+            {r.por_venir > 0 && <> · <b>{r.por_venir}</b> pendiente{r.por_venir === 1 ? "" : "s"}</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
             {r.anuladas > 0 && <> · <b>{r.anuladas}</b> anuladas, que no cuentan</>}
           </p>

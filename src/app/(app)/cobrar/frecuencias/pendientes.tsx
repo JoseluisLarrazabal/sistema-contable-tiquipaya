@@ -76,7 +76,8 @@ export async function Pendientes({ ctx, vista, sp, base, campos, children }: {
         {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
         {datos && <div className="rep-acciones"><BotonImprimir /></div>}
       </div>
-      {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} verRecibos={LECTURA.includes(ctx.rol)} aviso={aviso} sinAnteriores={sinAnteriores} />}
+      {datos && <Lista key={vista} d={datos} vista={vista} filtro={filtro} c={c} puedeCobrar={puedeCobrar} verRecibos={LECTURA.includes(ctx.rol)} aviso={aviso} sinAnteriores={sinAnteriores}
+        excel={LECTURA.includes(ctx.rol) ? `/cobrar/frecuencias/excel?${new URLSearchParams({ v: vista, f: filtro, hasta: datos.hasta, ...((enCurso || !!desde) && { desde: datos.desde }) })}` : null} />}
     </>
   );
 }

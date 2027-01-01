@@ -6,14 +6,16 @@ import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
+import { resumenLista } from "@/lib/frecuencias-excel";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
 const POR_PANTALLA = 100;
 
 // Hojas de ruta o frecuencias: qué semanas debe cada vehículo y cuáles pagó. Solo informa: «Cobrar» lleva a /cobrar con el vehículo elegido.
-export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sinAnteriores }: {
+export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sinAnteriores, excel }: {
   d: ReporteFrecuencias; vista: Vista; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean; verRecibos: boolean;
   aviso: { texto: string; ver: { href: string; desde: string } | null } | null; sinAnteriores: boolean; // lo que la lista deja fuera
+  excel: string | null; // la descarga de lo que se ve, sin la búsqueda; null: este rol no descarga
 }) {
   const [texto, setTexto] = useState("");
   const [pagina, setPagina] = useState(0);
@@ -45,11 +47,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sin
   const actual = Math.min(pagina, paginas - 1);
   const ve = { debe: filtro !== "pagaron", pago: filtro !== "deben" };
   const cobrar = puedeCobrar && ve.debe;
-  const resumen = [
-    `${t.vehiculos} ${t.vehiculos === 1 ? "vehículo" : "vehículos"}`,
-    ...(ve.debe ? [`${t.semanas} ${t.semanas === 1 ? "semana" : "semanas"} sin pagar`, ...(t.anios ? [`${t.anios} ${t.anios === 1 ? "año" : "años"} de volqueta sin pagar`] : [])] : []),
-    ...(ve.pago ? [`${t.pagadas} ${t.pagadas === 1 ? "semana pagada" : "semanas pagadas"}`, ...(t.aniosPagados ? [`${t.aniosPagados} ${t.aniosPagados === 1 ? "año pagado" : "años pagados"} de volqueta`] : [])] : []),
-  ].join(" · ");
+  const resumen = resumenLista(t, filtro); // de todo lo filtrado
   const vacio = delFiltro.length ? "Ningún vehículo coincide con la búsqueda."
     : filtro === "pagaron" ? "Nadie pagó semanas de esas fechas." : filtro === "deben" ? "Nadie debe semanas de esas fechas." : `No hay vehículos que paguen ${hojas ? "hoja de ruta" : "frecuencias"}.`;
   const columnas = 3 + (ve.debe ? 2 : 0) + (ve.pago ? 1 : 0) + (cobrar ? 1 : 0);
@@ -60,6 +58,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sin
         <label htmlFor="fr-q">Buscar por placa, código, móvil o titular</label>
         <input id="fr-q" name="q" className="input" type="search" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => { setTexto(e.target.value); setPagina(0); }} />
       </div>
+      {excel && <div className="rep-acciones rep-ui"><a className="btn" href={`${excel}&${new URLSearchParams({ q: texto.trim() })}`} download><Icono nombre="download" />Descargar Excel</a></div>}
       <p aria-live="polite" role="status" className="sr-only">{resumen}</p>
       <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={titulo}>
         <header className="rep-cab">
