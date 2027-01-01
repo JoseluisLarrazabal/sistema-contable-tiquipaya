@@ -2,10 +2,13 @@
 create function app.gestion_anterior(p_org uuid, p_vehiculo uuid, p_hoy date) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
-  -- hojas_debidas solo trae las gestiones con algo pendiente: sin fila, no debe.
-  select jsonb_build_object('gestion', x.g - 1, 'estado', coalesce(d.estado, 'al_dia'), 'faltante', coalesce(d.faltante, 0))
+  -- hojas_debidas solo trae las gestiones con algo pendiente: sin fila, no debe hojas. Las de derecho al trabajo van aparte, como en la cuenta.
+  select jsonb_build_object('gestion', x.g - 1, 'estado', case when t.n > 0 and d.estado is null then 'falta' else coalesce(d.estado, 'al_dia') end,
+      'faltante', coalesce(d.faltante, 0))
+    || case when t.n > 0 then jsonb_build_object('derecho', t.n) else '{}'::jsonb end
   from (select app.gestion_en_curso(p_org, p_hoy) as g) x
   left join lateral (select h.estado, h.faltante from app.hojas_debidas(p_org, p_vehiculo, x.g) h where h.gestion = x.g - 1) d on true
+  cross join lateral (select count(*)::int as n from app.derecho_atrasadas(p_org, p_vehiculo, p_hoy) a where a.gestion = x.g - 1) t
 $$;
 revoke execute on function app.gestion_anterior(uuid, uuid, date) from public, anon, authenticated;
 

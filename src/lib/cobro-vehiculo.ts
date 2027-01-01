@@ -21,10 +21,15 @@ export type Nivelacion = {
   pendientes: Pendiente[]; total_pendiente: number | null; sin_datos_de: number | null; bloquea_desde: number | null;
 };
 // Lo que quedó de la gestión anterior. sin_datos y revisar: no se sabe; lo resuelve Contabilidad en la ficha del vehículo.
-export type GestionAnterior = { gestion: number; estado: "al_dia" | "falta" | "revisar" | "sin_datos"; faltante: number };
+// derecho: semanas de derecho al trabajo sin pagar, que no son hojas.
+export type GestionAnterior = { gestion: number; estado: "al_dia" | "falta" | "revisar" | "sin_datos"; faltante: number; derecho?: number };
 export function textoAnterior(a: GestionAnterior, cobra: Cobra | null): string {
-  const debe = () => (cobra === "frecuencia_anual" ? "debe la anualidad" : `debe ${cuantas(a.faltante, cobra === "hoja" || cobra === "derecho_trabajo" ? "hojas" : "semanas")}`);
-  return `Gestión ${a.gestion}: ${a.estado === "al_dia" ? "no debe" : a.estado === "falta" ? debe() : a.estado === "revisar" ? "por revisar en Contabilidad" : "sin datos cargados"}`;
+  const derecho = a.derecho ? `${cuantas(a.derecho, "semanas")} de derecho al trabajo` : "";
+  const hojas = () => (cobra === "frecuencia_anual" ? "la anualidad" : cuantas(a.faltante, cobra === "hoja" || cobra === "derecho_trabajo" ? "hojas" : "semanas"));
+  const otro = a.estado === "revisar" ? "por revisar en Contabilidad" : "sin datos cargados";
+  const dice = a.estado === "falta" ? `debe ${[a.faltante || !derecho ? hojas() : "", derecho].filter(Boolean).join(" y ")}`
+    : a.estado === "al_dia" ? "no debe" : derecho ? `${otro}; debe ${derecho}` : otro;
+  return `Gestión ${a.gestion}: ${dice}`;
 }
 export type DatosCobro = {
   anterior?: GestionAnterior | null;

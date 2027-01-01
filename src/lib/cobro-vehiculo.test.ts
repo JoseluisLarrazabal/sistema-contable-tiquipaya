@@ -208,4 +208,8 @@ test("la línea de la gestión anterior se dice siempre, deba o no", () => {
   assert.equal(textoAnterior({ ...a, faltante: 1 }, "frecuencia_camioneta"), "Gestión 2026: debe 1 semana");
   assert.equal(textoAnterior({ ...a, faltante: 1 }, "frecuencia_anual"), "Gestión 2026: debe la anualidad");
   assert.equal(textoAnterior({ ...a, estado: "al_dia", faltante: 0 }, "hoja"), "Gestión 2026: no debe");
+  // con derecho al trabajo: solo, junto a hojas, y con las hojas por revisar
+  assert.equal(textoAnterior({ ...a, faltante: 0, derecho: 3 }, "derecho_trabajo"), "Gestión 2026: debe 3 semanas de derecho al trabajo");
+  assert.equal(textoAnterior({ ...a, derecho: 1 }, "derecho_trabajo"), "Gestión 2026: debe 5 hojas y 1 semana de derecho al trabajo");
+  assert.equal(textoAnterior({ ...a, estado: "revisar", faltante: 0, derecho: 2 }, "hoja"), "Gestión 2026: por revisar en Contabilidad; debe 2 semanas de derecho al trabajo");
 });

@@ -2,7 +2,7 @@
 -- de la hoja. La marca rige por fecha, no cuenta para ningún beneficio y todo se paga en orden.
 -- Gestión 2027: del lunes 28-dic-2026 (semana 1); la 2028 empieza el 27-dic-2027. El 10-mar-2027 es miércoles de la semana 11.
 begin;
-select plan(82);
+select plan(83);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
   select coalesce((app.contingencia() ->> 'fecha')::date, current_setting('test.hoy')::date) $$;
@@ -268,6 +268,11 @@ select is(public.cobro_vehiculo(pg_temp.v('p')) ->> 'cobra', 'hoja', 'la gestió
 select matches(public.cobro_vehiculo(pg_temp.v('p')) -> 'derecho' ->> 'primero', 'hojas de ruta de la gestión 2026', 'y dice por qué');
 select pg_temp.aux();
 select matches(pg_temp.derecho(26, 'p', 60, pg_temp.lun(11)), 'primero se pagan las hojas de ruta de la gestión 2026', 'no se cobra el derecho antes');
+
+-- al año siguiente, Cobrar no dice «no debe» a quien debe semanas de derecho: 'm' (marcado en la 11) nunca pagó
+select set_config('test.hoy', '2028-01-05', true);
+select is(public.cobro_vehiculo(pg_temp.v('m')) -> 'anterior', '{"gestion": 2027, "estado": "falta", "faltante": 0, "derecho": 42}'::jsonb,
+  'la gestión anterior cuenta las semanas de derecho al trabajo');
 
 select * from finish();
 rollback;
