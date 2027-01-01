@@ -3,10 +3,11 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
+import { Combobox } from "@/components/combobox";
 import { Icono } from "@/components/icono";
 import { FechaTexto } from "@/components/fecha-texto";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
-import { COMPRA_VACIA, leerLineas, validarCompra, type LineaCompra } from "@/lib/inventario-entrada";
+import { cambiarLinea, COMPRA_VACIA, leerLineas, validarCompra, type LineaCompra } from "@/lib/inventario-entrada";
 import type { DocInventario } from "@/lib/inventario-rpc";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { consultarCompra, registrarCompra } from "../acciones";
@@ -15,7 +16,7 @@ import { Hecho } from "../hecho";
 import { EntraA, useCajas } from "../../caja/entra-a";
 import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
-const BLANCA: LineaCompra = { articulo: "", cantidad: "", importe: "" };
+const BLANCA: LineaCompra = { articulo: "", cantidad: "", unitario: "", importe: "" };
 
 export function Comprar({ usuario, datos, cajas: leidas }: { usuario: string; datos: Formulario | null; cajas: CajaCobro[] | null }) {
   const [proveedor, setProveedor] = useState("");
@@ -30,7 +31,7 @@ export function Comprar({ usuario, datos, cajas: leidas }: { usuario: string; da
     alRechazar: () => ir.refresh(),
     alRestaurar: (p) => setProveedor(p?.nombre ?? ""),
     trasDescartar: "lineas",
-    enfocar: { lineas: () => document.querySelector<HTMLSelectElement>(".inv-linea select")?.focus(), persona: () => buscador.current?.enfocar() },
+    enfocar: { lineas: () => document.querySelector<HTMLInputElement>(".inv-linea input")?.focus(), persona: () => buscador.current?.enfocar() },
   });
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
 
@@ -71,24 +72,26 @@ export function Comprar({ usuario, datos, cajas: leidas }: { usuario: string; da
       <fieldset className="eg-ben" disabled={!editable}>
         <legend>Qué se compró</legend>
         {lineas.map((l, i) => {
-          const poneren = (c: Partial<LineaCompra>) => cambiar(lineas.map((x, n) => (n === i ? { ...x, ...c } : x)));
+          const poneren = (c: Partial<LineaCompra>) => cambiar(lineas.map((x, n) => (n === i ? cambiarLinea(x, c) : x)));
           const attr = { "aria-invalid": invalido("lineas"), "aria-describedby": desc("lineas") };
           return (
             <div className="inv-linea" key={i}>
               <div className="field">
                 <label htmlFor={id(`a${i}`)}>Artículo</label>
-                <select id={id(`a${i}`)} className="input" value={l.articulo} {...attr} onChange={(e) => poneren({ articulo: e.target.value })}>
-                  <option value="">Elige el artículo</option>
-                  {articulos.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre} ({a.unidad.toLowerCase()})</option>)}
-                </select>
+                <Combobox id={id(`a${i}`)} value={l.articulo} {...attr} vacio="Elige el artículo" onChange={(articulo) => poneren({ articulo })}
+                  opciones={articulos.map((a) => ({ value: a.codigo, claves: [a.codigo, a.nombre], label: `${a.nombre} (${a.unidad.toLowerCase()})` }))} />
               </div>
               <div className="field">
                 <label htmlFor={id(`c${i}`)}>Cantidad</label>
                 <input id={id(`c${i}`)} className="input num" inputMode="numeric" autoComplete="off" maxLength={6} value={l.cantidad} {...attr} onChange={(e) => poneren({ cantidad: e.target.value })} />
               </div>
               <div className="field">
-                <label htmlFor={id(`i${i}`)}>Costo total (Bs)</label>
-                <input id={id(`i${i}`)} className="input num" inputMode="decimal" autoComplete="off" value={l.importe} {...attr} onChange={(e) => poneren({ importe: e.target.value })} />
+                <label htmlFor={id(`u${i}`)}>Costo unitario (Bs)</label>
+                <input id={id(`u${i}`)} className="input num" inputMode="decimal" autoComplete="off" value={l.unitario} {...attr} onChange={(e) => poneren({ unitario: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor={id(`i${i}`)}>Costo total de compra (Bs)</label>
+                <input id={id(`i${i}`)} className="input num inv-total" value={l.importe} readOnly />
               </div>
               <button type="button" className="btn" aria-label={`Quitar la línea ${i + 1}`} disabled={lineas.length === 1} onClick={() => cambiar(lineas.filter((_, n) => n !== i))}>Quitar</button>
             </div>

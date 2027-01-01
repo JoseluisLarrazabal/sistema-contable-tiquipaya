@@ -1,6 +1,6 @@
 // Forma de la entrada de venta, compra y existencia inicial. Aquí solo se valida que los datos estén completos: precios, existencias y cuentas los decide la base.
 import { conCaja } from "./cajas-cobro.ts";
-import { aCentavos, parsearMonto } from "./dinero.ts";
+import { aCentavos, formatearMonto, parsearMonto } from "./dinero.ts";
 import { UUID } from "./socios-entrada.ts";
 
 export type EntradaVenta = { lineas: string; total: string; persona: string; vehiculo: string; caja: string; respaldo: string; repetida: string }; // respaldo: la boleta, si se cobra en banco; repetida: confirmada para esa caja y boleta
@@ -8,7 +8,7 @@ export type EntradaCompra = { forma: string; lineas: string; persona: string; re
 export type EntradaInicial = { articulo: string; cantidad: string; valor: string; cuenta: string; fondo: string };
 // «que»: se corrigen las unidades (conteo) o el valor total de las que hay; «quedan» y «valen» son lo que mostraba la pantalla.
 export type EntradaConteo = { que: string; valen: string; articulo: string; contadas: string; quedan: string; valor: string; cuenta: string; fondo: string; motivo: string; respaldo: string };
-export type LineaCompra = { articulo: string; cantidad: string; importe: string };
+export type LineaCompra = { articulo: string; cantidad: string; unitario: string; importe: string };
 
 export const VENTA_VACIA: EntradaVenta = { lineas: "{}", total: "", persona: "", vehiculo: "", caja: "", respaldo: "", repetida: "" };
 export const COMPRA_VACIA: EntradaCompra = { forma: "contado", lineas: "[]", persona: "", respaldo: "", cuenta: "", vencimiento: "", caja: "" };
@@ -42,7 +42,16 @@ export function leerCantidades(t: string): Record<string, string> {
 export function leerLineas(t: string): LineaCompra[] {
   const a = json(t);
   if (!Array.isArray(a)) return [];
-  return a.map((x) => ({ articulo: texto(x?.articulo), cantidad: texto(x?.cantidad), importe: texto(x?.importe) }));
+  return a.map((x) => ({ articulo: texto(x?.articulo), cantidad: texto(x?.cantidad), unitario: texto(x?.unitario), importe: texto(x?.importe) }));
+}
+
+// El total de la línea se calcula y es lo que se envía. Lo guardado antes de que se pidiera el unitario trae solo el total: mientras no se
+// escriba un unitario, no se toca.
+export function cambiarLinea(l: LineaCompra, c: Partial<LineaCompra>): LineaCompra {
+  const n = { ...l, ...c };
+  if (!("unitario" in c) && !l.unitario) return n;
+  const cantidad = cantidadEntera(n.cantidad), unitario = centavos(n.unitario);
+  return { ...n, importe: cantidad && unitario ? formatearMonto(cantidad * unitario) : "" };
 }
 
 // La confirmación vale para esa caja y esa boleta: si cambia una, se vuelve a preguntar.
@@ -68,14 +77,14 @@ export function validarVenta(e: EntradaVenta): Valida {
 
 export function validarCompra(e: EntradaCompra): Valida {
   if (e?.forma !== "contado" && e?.forma !== "credito") return mal("forma", "Elige si se pagó al contado o queda al crédito.");
-  const escritas = leerLineas(texto(e.lineas)).filter((l) => l.articulo || l.cantidad.trim() || l.importe.trim());
+  const escritas = leerLineas(texto(e.lineas)).filter((l) => l.articulo || l.cantidad.trim() || l.unitario.trim() || l.importe.trim());
   if (escritas.length < 1 || escritas.length > 20) return mal("lineas", "Agrega de 1 a 20 artículos.");
   const lineas: { articulo: string; cantidad: number; importe: number }[] = [];
   for (const [i, l] of escritas.entries()) {
     const cantidad = cantidadEntera(l.cantidad), importe = centavos(l.importe);
     if (!l.articulo) return mal("lineas", `Línea ${i + 1}: elige el artículo.`);
     if (cantidad === null) return mal("lineas", `Línea ${i + 1}: la cantidad es un número entero mayor que cero.`);
-    if (importe === null) return mal("lineas", `Línea ${i + 1}: escribe cuánto costó, como 1500, 1500,50 o 1.234,00.`);
+    if (importe === null) return mal("lineas", `Línea ${i + 1}: escribe el costo unitario, como 15, 15,50 o 1.234,00.`);
     if (lineas.some((x) => x.articulo === l.articulo)) return mal("lineas", `Línea ${i + 1}: el artículo está repetido; junta las cantidades.`);
     lineas.push({ articulo: l.articulo, cantidad, importe: importe / 100 });
   }

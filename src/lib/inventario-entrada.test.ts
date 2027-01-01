@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONTEO_VACIO, validarConteo, COMPRA_VACIA, INICIAL_VACIA, leerCantidades, validarCompra, validarInicial, validarVenta, VENTA_VACIA } from "./inventario-entrada.ts";
+import { cambiarLinea, leerLineas, CONTEO_VACIO, validarConteo, COMPRA_VACIA, INICIAL_VACIA, leerCantidades, validarCompra, validarInicial, validarVenta, VENTA_VACIA } from "./inventario-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const V = "22222222-2222-4222-8222-222222222222";
@@ -90,4 +90,24 @@ test("venta: la boleta del banco y la caja viajan solo si se escriben", () => {
   assert.equal(confirmada.ok && confirmada.datos.boleta_repetida, true);
   const otra = venta({ caja: "BCO", respaldo: "124", repetida: "BCO|123" });
   assert.ok(otra.ok && !("boleta_repetida" in otra.datos), "otra boleta se vuelve a preguntar");
+});
+
+test("compra: el total de la línea sale de cantidad por costo unitario, en centavos", () => {
+  const blanca = { articulo: "A", cantidad: "", unitario: "", importe: "" };
+  const con = cambiarLinea(cambiarLinea(blanca, { cantidad: "3" }), { unitario: "0,10" });
+  assert.equal(con.importe, "0,30");
+  assert.equal(cambiarLinea(con, { cantidad: "1000" }).importe, "100,00");
+  assert.equal(cambiarLinea(cambiarLinea(con, { cantidad: "20" }), { unitario: "1234,5" }).importe, "24.690,00");
+  assert.equal(cambiarLinea(con, { unitario: "" }).importe, "");
+  assert.equal(cambiarLinea(con, { cantidad: "x" }).importe, "");
+});
+
+test("compra: un envío guardado con el total escrito conserva su importe", () => {
+  const vieja = leerLineas(JSON.stringify([{ articulo: "A", cantidad: "10", importe: "200,50" }]))[0];
+  assert.equal(vieja.unitario, "");
+  assert.equal(cambiarLinea(vieja, { articulo: "B" }).importe, "200,50");
+  assert.equal(cambiarLinea(vieja, { cantidad: "12" }).importe, "200,50");
+  const r = validarCompra({ ...COMPRA_VACIA, lineas: JSON.stringify([vieja]) });
+  assert.ok(r.ok);
+  assert.deepEqual(r.datos.lineas, [{ articulo: "A", cantidad: 10, importe: 200.5 }]);
 });
