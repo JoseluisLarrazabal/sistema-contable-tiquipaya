@@ -1,7 +1,7 @@
 -- CTO, 30-dic: al nivelar semanas se puede nivelar también su ahorro (un segundo depósito, con sus semanas), y el recibo en rollo de un
 -- cobro ya no repite las hojas de ruta.
 begin;
-select plan(63);
+select plan(73);
 
 insert into auth.users (id, email)
 select ('a2480000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, rol || '@test.local'
@@ -214,8 +214,88 @@ select is((select semana - (select semana from junio) from public.ahorro_desde(p
 select is((select (public.cobro_vehiculo(pg_temp.v('v2')) #>> '{habitual,primera,semana}')::int - semana from junio), -2, 'Cobrar también');
 update app.vehiculo set es_doble = true where id = pg_temp.v('v2');
 select is((select string_agg(concat_ws(' ', x ->> 'dh', (x -> 'ahorra_desde' ->> 'semana')::int - (select semana from junio)), '; ' order by x ->> 'serie')
-  from jsonb_array_elements(public.imprimir_recibos(array[pg_temp.op(2, 'actual'), pg_temp.op(2, 'hoja')])) x), 'true -2; true', 'el recibo del ahorro lo dice; la hoja trae la marca DH');
+  from jsonb_array_elements(public.imprimir_recibos(array[pg_temp.op(2, 'actual'), pg_temp.op(2, 'hoja')])) x), 'true 0; true', -- como estaba al cobrar: el cobro del talonario (dos semanas antes) vino después
+  'el recibo del ahorro lo dice; la hoja trae la marca DH');
 select is((public.imprimir_recibos(array[pg_temp.op(8, 'actual')]) -> 0 ->> 'dh'), 'false', 'sin doble herramienta no hay marca');
+
+
+-- ============================================================ desde qué semana ahorra: atrasadas, corrección, reimpresión y dos gestiones
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
+  select coalesce((app.contingencia() ->> 'fecha')::date, nullif(current_setting('test.hoy', true), '')::date, date '2027-06-16') $$;
+create function pg_temp.ahorra(p_clave text, p_veh text, p_persona text default 'juan', p_mas jsonb default '{}') returns jsonb language sql as $$
+  select public.registrar_ahorro(p_clave, jsonb_build_object('persona_id', pg_temp.v(p_persona), 'vehiculo_id', pg_temp.v(p_veh), 'importe', 10, 'moneda', 'BOB') || p_mas) $$;
+create function pg_temp.deposito(p_veh text) returns uuid language sql security definer as $$
+  select id from app.operacion where vehiculo_id = pg_temp.v(p_veh) and serie = 'AH' and sentido = 'entrada' and revierte_a is null order by seq limit 1 $$;
+select pg_temp.como(1);
+insert into ids select 'rita', public.guardar_persona(null, 'S-003', 'Rita Soto', '2345678', 'natural');
+insert into ids select x.k, public.registrar_vehiculo(upper(x.k), 'hoja_ruta', null, x.placa, pg_temp.v(x.dueno), date '2027-06-01')
+from (values ('vt', '3001ABC', 'juan'), ('vu', '3002ABC', 'juan'), ('vw', '3003ABC', 'juan'), ('vr', '3004ABC', 'rita'), ('vg', '3005ABC', 'juan')) x (k, placa, dueno);
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture' from app.vehiculo v cross join generate_series(2020, 2030) g where v.id in (select i.v from ids i where i.k in ('vt', 'vu', 'vw', 'vr', 'vg'));
+select public.cobrar_hojas(pg_temp.g(20), pg_temp.v('vt'), array[date '2027-05-24', date '2027-05-31', date '2027-06-07'], 10, 280, 3);
+select is(pg_temp.desde('vt'), '2027/-3', 'un cobro de solo atrasadas: ahorra desde la primera de ellas');
+
+select pg_temp.ahorra('i3', 'vu');
+select set_config('test.hoy', '2027-07-07', true);
+select pg_temp.como(2);
+select public.corregir_ahorro(pg_temp.deposito('vu'), pg_temp.v('juan'), 'era del otro vehículo', pg_temp.v('vw'));
+select is(pg_temp.desde('vw'), '2027/0', 'corregido: la semana del depósito, no la de la corrección');
+
+select set_config('test.hoy', '2027-06-16', true);
+select pg_temp.como(1);
+select pg_temp.ahorra('i4', 'vr', 'rita');
+select public.registrar_devolucion_ahorro('i4-dev', jsonb_build_object('persona_id', pg_temp.v('rita'), 'importe', 10, 'moneda', 'BOB', 'tipo', 'ordinaria'));
+select is(pg_temp.desde('vr', 'rita'), '', 'devuelto: hoy no ahorra');
+select is((public.imprimir_recibos(array[pg_temp.deposito('vr')]) -> 0 #>> '{ahorra_desde,semana}')::int - (select semana from junio), 0,
+  'el recibo reimpreso dice lo mismo que el original');
+
+select set_config('test.hoy', '2027-12-08', true); -- semana 50
+select pg_temp.como(1);
+select public.abrir_gestion(2028);
+select pg_temp.como(2);
+select pg_temp.ahorra('i1a', 'vg', 'juan', '{"motivo": "fuera de plazo de prueba"}');
+select set_config('test.hoy', '2028-01-05', true); -- semana 2 de 2028
+select pg_temp.ahorra('i1b', 'vg');
+select is((select d ->> 'gestion' || '/' || (d ->> 'semana') from (select app.ahorra_desde('a2480000-0000-0000-0000-0000000000f0', pg_temp.v('vg'), pg_temp.v('juan')) d) x),
+  '2027/50', 'en dos gestiones manda la gestión, no el número de semana');
+
+
+-- ============================================================ el botón del asiento: la hoja de ruta como hoja, y a cada rol lo suyo
+select set_config('test.hoy', '2027-06-16', true);
+create function pg_temp.imprime(p uuid, p_que text) returns boolean language plpgsql as $$
+begin
+  if p_que = 'hoja' then perform public.imprimir_hojas(array[p]); else perform public.imprimir_recibos(array[p]); end if;
+  return true;
+exception when others then return false;
+end $$;
+-- Con la hoja encendida, una hoja de ruta anulada no ofrece nada (ni hoja ni rollo).
+create function pg_temp.difiere() returns setof text language plpgsql as $$
+declare n int; o app.operacion; q text;
+begin
+  foreach n in array array[1, 2, 5] loop
+    perform pg_temp.como(n);
+    for o in select * from app.operacion where org_id = 'a2480000-0000-0000-0000-0000000000f0' loop
+      q := app.recibo_del_asiento(o.org_id, o.id);
+      if (q is not null and not pg_temp.imprime(o.id, q))
+         or (q is null and pg_temp.imprime(o.id, 'recibo') and not (o.serie = 'HR' and exists (select 1 from app.operacion r where r.revierte_a = o.id))) then
+        return next concat_ws(' ', n, o.serie, o.numero, q);
+      end if;
+    end loop;
+  end loop;
+end $$;
+create function pg_temp.boton(p_op uuid) returns jsonb language sql as $$
+  select public.asiento_ficha(a.id) -> 'recibo' from app.asiento a where a.operacion_id = p_op $$;
+select is_empty('select pg_temp.difiere()', 'el botón del asiento = lo que cada rol puede imprimir, hojas incluidas');
+select pg_temp.como(5);
+select is(pg_temp.boton(pg_temp.op(2, 'hoja')) ->> 'hoja', 'true', 'el asiento de una hoja de ruta imprime la hoja');
+update app.org set imprimir_hoja_ruta = false where id = 'a2480000-0000-0000-0000-0000000000f0';
+select is(pg_temp.boton(pg_temp.op(2, 'hoja')) - 'operacion_id' - 'texto', '{"egreso": false}'::jsonb, 'con la hoja apagada, el recibo en rollo');
+update app.org set imprimir_hoja_ruta = true where id = 'a2480000-0000-0000-0000-0000000000f0';
+select ok(pg_temp.boton(pg_temp.op(2, 'actual')) is not null, 'Venta con el ahorro delegado lo imprime');
+select pg_temp.como(1);
+select public.guardar_delegado_cobro(true, false);
+select pg_temp.como(5);
+select is(pg_temp.boton(pg_temp.op(2, 'actual')), null, 'sin la delegación, no se le ofrece');
 
 select * from finish();
 rollback;

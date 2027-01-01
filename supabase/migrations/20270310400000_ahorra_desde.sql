@@ -1,35 +1,66 @@
 -- Puntos 14 y 15 del 31-dic: desde qué semana ahorra cada titular en cada vehículo. Una sola cuenta para Cobrar, el recibo y las fichas.
 
--- La primera semana de lo que hoy tiene: una devolución que deja el saldo en cero empieza la cuenta de nuevo. La semana de cada ahorro es la
--- que niveló; si no, la de las hojas de su mismo cobro; si no (ahorro sin hoja), la de su fecha.
-create function app.ahorra_desde(p_org uuid, p_vehiculo uuid, p_persona uuid) returns jsonb
+-- Las semanas que guardó cada depósito: las que niveló; si no, las hojas de su mismo cobro (o, sin hojas, sus atrasadas). Es la única
+-- fuente: semanas_con_ahorro (lo que Cobrar no vuelve a proponer) sale de aquí.
+create function app.ahorro_semanas(p_org uuid, p_vehiculo uuid, p_persona uuid) returns table (operacion_id uuid, gestion integer, semana integer)
+language sql stable set search_path = ''
+as $$
+  with ah as (
+    select o.id, o.grupo_id, n.semanas
+    from app.operacion o
+    join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
+    left join app.ahorro_nivelado n on n.org_id = o.org_id and n.operacion_id = o.id
+    where o.org_id = p_org and o.vehiculo_id = p_vehiculo and o.persona_id = p_persona and o.sentido = 'entrada' and o.revierte_a is null),
+  cobro as (select ah.id as ahorro_id, ah.grupo_id, o.id from ah join app.operacion o on o.org_id = p_org and o.grupo_id = ah.grupo_id where ah.semanas is null)
+  select ah.id, (s ->> 'gestion')::int, (s ->> 'semana')::int from ah cross join lateral jsonb_array_elements(ah.semanas) s
+  union all
+  select c.ahorro_id, h.gestion, h.semana from cobro c join app.kardex_hoja h on h.org_id = p_org and h.operacion_id = c.id
+  union all
+  select c.ahorro_id, k.gestion, k.semana from cobro c join app.kardex_cobro k on k.org_id = p_org and k.operacion_id = c.id and k.tipo = 'nivelacion' and k.semana is not null
+  where not exists (select 1 from cobro x join app.kardex_hoja h on h.org_id = p_org and h.operacion_id = x.id where x.grupo_id = c.grupo_id)
+$$;
+revoke execute on function app.ahorro_semanas(uuid, uuid, uuid) from public, anon, authenticated;
+
+create or replace function app.semanas_con_ahorro(p_org uuid, p_vehiculo uuid, p_persona uuid) returns table (gestion integer, semana integer)
+language sql stable set search_path = ''
+as $$
+  select distinct s.gestion, s.semana from app.ahorro_semanas(p_org, p_vehiculo, p_persona) s
+  where not exists (select 1 from app.operacion r where r.org_id = p_org and r.revierte_a = s.operacion_id)
+$$;
+
+-- La primera semana de lo que tiene ahorrado: una devolución que deja el saldo en cero empieza la cuenta de nuevo. p_hasta: como estaba al
+-- registrar esa operación, para que un recibo reimpreso diga lo mismo que el original. Un depósito sin semanas de cobro (suelto o corregido)
+-- cuenta por la semana de su línea, y sin ella por la de su fecha.
+create function app.ahorra_desde(p_org uuid, p_vehiculo uuid, p_persona uuid, p_hasta bigint default null) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   with m as materialized (
-    select o.id, o.grupo_id, o.fecha, o.sentido, o.moneda, o.seq,
+    select o.id, o.fecha, o.sentido, o.moneda, o.seq,
            sum(case o.sentido when 'entrada' then o.total else -o.total end) over (partition by o.moneda order by o.seq) as saldo
     from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
     where o.org_id = p_org and o.vehiculo_id = p_vehiculo and o.persona_id = p_persona and o.revierte_a is null
-      and not exists (select 1 from app.operacion r where r.org_id = o.org_id and r.revierte_a = o.id)),
+      and (p_hasta is null or o.seq <= p_hasta)
+      and not exists (select 1 from app.operacion r where r.org_id = o.org_id and r.revierte_a = o.id and (p_hasta is null or r.seq <= p_hasta))),
   vivos as (
     select * from m where m.sentido = 'entrada'
-      and not exists (select 1 from m c where c.moneda = m.moneda and c.seq > m.seq and c.saldo <= 0))
+      and not exists (select 1 from m c where c.moneda = m.moneda and c.seq > m.seq and c.saldo <= 0)),
+  cobradas as materialized (select * from app.ahorro_semanas(p_org, p_vehiculo, p_persona))
   select jsonb_build_object('gestion', s.gestion, 'semana', s.semana)
   from vivos v
-  left join app.ahorro_nivelado n on n.org_id = p_org and n.operacion_id = v.id
-  left join lateral (
-    select jsonb_agg(jsonb_build_object('gestion', h.gestion, 'semana', h.semana)) as semanas
-    from app.operacion c join app.kardex_hoja h on h.org_id = c.org_id and h.operacion_id = c.id and h.anulada_por is null
-    where c.org_id = p_org and c.grupo_id = v.grupo_id and h.vehiculo_id = p_vehiculo) hj on true
   cross join lateral (
-    select (x ->> 'gestion')::int as gestion, (x ->> 'semana')::int as semana from jsonb_array_elements(coalesce(n.semanas, hj.semanas)) x
+    select c.gestion, c.semana from cobradas c where c.operacion_id = v.id
     union all
-    select w.gestion, w.semana from app.semana_operativa(p_org, v.fecha) w where coalesce(n.semanas, hj.semanas) is null and w.semana is not null
+    select l.gestion, l.semana from app.operacion_linea l
+    where l.org_id = p_org and l.operacion_id = v.id and l.semana is not null and not exists (select 1 from cobradas c where c.operacion_id = v.id)
+    union all
+    select w.gestion, w.semana from app.semana_operativa(p_org, v.fecha) w
+    where w.semana is not null and not exists (select 1 from cobradas c where c.operacion_id = v.id)
+      and not exists (select 1 from app.operacion_linea l where l.org_id = p_org and l.operacion_id = v.id and l.semana is not null)
   ) s
-  order by 1 -- jsonb compara por clave: gestion y después semana
+  order by s.gestion, s.semana
   limit 1
 $$;
-revoke execute on function app.ahorra_desde(uuid, uuid, uuid) from public, anon, authenticated;
+revoke execute on function app.ahorra_desde(uuid, uuid, uuid, bigint) from public, anon, authenticated;
 
 create function public.ahorro_desde(p_persona uuid default null, p_vehiculo uuid default null)
 returns table (persona_id uuid, vehiculo_id uuid, gestion integer, semana integer)
@@ -66,6 +97,6 @@ select pg_temp.parchar_31dic('app.cobro_vehiculo_habitual(uuid,uuid,jsonb)', '''
 
 select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])', '''movil'', ve.nro_movil,',
   '''movil'', ve.nro_movil,
-      ''ahorra_desde'', case when ca.tipo = ''ahorro'' and o.sentido = ''entrada'' then app.ahorra_desde(v_org, o.vehiculo_id, o.persona_id) end,');
+      ''ahorra_desde'', case when ca.tipo = ''ahorro'' and o.sentido = ''entrada'' then app.ahorra_desde(v_org, o.vehiculo_id, o.persona_id, o.seq) end,');
 
 drop function pg_temp.parchar_31dic(regprocedure, text, text);

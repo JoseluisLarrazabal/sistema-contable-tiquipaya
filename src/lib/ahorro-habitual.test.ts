@@ -76,6 +76,7 @@ test("la ayuda dice cuántas semanas contó", () => {
   assert.match(ayudaAhorro(titular, null, ["2026-12-28"]), /lo marcado es anterior al 04\/01\/2027/);
   assert.match(ayudaAhorro({ ...titular, desde: "2027-01-04" }, null, enero), /El ahorro cuenta desde el 04\/01\/2027; se puede pagar antes\. 2 de 3 semanas/);
   assert.equal(ayudaAhorro(null, null, enero), "Voluntario. Vacío o 0: sin recibo de ahorro.");
+  assert.doesNotMatch(ayudaAhorro({ ...titular, desde: "2027-01-04", primera: { gestion: 2027, semana: 1 } }, null, enero), /El ahorro cuenta desde/);
 });
 
 // Nivelación (CTO, 30-dic): dos campos, las atrasadas y la actual, cada uno con sus semanas.

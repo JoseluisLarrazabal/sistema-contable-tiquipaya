@@ -24,7 +24,8 @@ export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: st
   if (!h?.importe) partes.push("Voluntario.");
   else partes.push(`Ahorro habitual: ${formatearBs(h.importe)} por semana.`);
   if (h?.primera) partes.push(`${ahorraDesde(h.primera)}.`);
-  if (h?.desde) partes.push(`El ahorro cuenta desde el ${formatearFecha(h.desde)}; se puede pagar antes.`);
+  // con una primera semana ya guardada, decir además desde cuándo cuenta se contradice
+  if (h?.desde && !h.primera) partes.push(`El ahorro cuenta desde el ${formatearFecha(h.desde)}; se puede pagar antes.`);
   const ya = h ? lunes.filter((l) => l >= h.inicio && h.ahorradas?.includes(l)).length : 0;
   if (ya) partes.push(ya === 1 && lunes.length === 1 ? "Esa semana ya tiene ahorro guardado: no se propone." : `Ya hay ahorro guardado de ${ya} de estas semanas: ${ya === 1 ? "no se propone" : "no se proponen"}.`);
   if (h?.importe && !h.puede) partes.push("No se propone porque no puedes registrar ahorro aquí (caja o permiso): pídelo a Contabilidad.");
