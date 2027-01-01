@@ -1,6 +1,9 @@
 begin;
 select plan(218);
 
+-- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
+create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
 -- ============================================================ fixture

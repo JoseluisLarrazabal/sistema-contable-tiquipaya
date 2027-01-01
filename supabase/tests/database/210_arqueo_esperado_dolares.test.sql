@@ -1,6 +1,9 @@
 begin;
 select plan(20);
 
+-- Los conteos de esta prueba son de antes de «sin precierre no hay arqueo» (31-dic; lo prueba 262): aquí se apaga esa exigencia.
+create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$;
+
 -- ARQ-08 (esperado a la vista) y los dólares, que se arquean solo en la caja en dólares (28-dic-2026). Lo contado antes se conserva.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
 insert into auth.users (id, email) values

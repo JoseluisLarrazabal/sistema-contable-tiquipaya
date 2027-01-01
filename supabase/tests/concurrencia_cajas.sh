@@ -65,9 +65,12 @@ limpiar() {
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$CON','$AUX'); commit;" >/dev/null 2>"$OUT/limpiar.err" || true
 }
-cleanup() { limpiar; rm -rf "$OUT"; }
+# Estos conteos no hacen precierre: se apaga «sin precierre no hay arqueo» (lo prueba pgTAP 262) y se repone al salir.
+EXIGIR=$(q -c "select pg_get_functiondef('app.exigir_precierre(uuid)'::regprocedure)")
+cleanup() { q -c "$EXIGIR" >/dev/null; limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
 limpiar
+q -c 'create or replace function app.exigir_precierre(p_precierre uuid) returns void language sql as $$ $$'
 
 ok() { echo "OK: $1"; }
 fallo() { echo "FALLO: $1"; FALLOS=$((FALLOS + 1)); }
@@ -127,7 +130,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','caj-adm@test.local'), (
       insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
         select '$ORG', ('ca1a0000-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, g, 0, true, 'fixture' from generate_series(1, 13) n cross join generate_series(2020, 2200) g;
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from app.hoy('$ORG'))::int + 1) y;
-      select public.configurar_serie(s, s, 0) from unnest(array['HR','IN','CB','AH','NV','MV']) s;
+      select public.configurar_serie(s, s, 0) from unnest(array['HR','IN','CB','AH','NV','MV','EG']) s;
       select public.guardar_caja('IC','Caja contadora','ingresos','BOB','11');
       select public.guardar_caja('IA','Caja auxiliar','ingresos','BOB','12');
       select public.guardar_caja('ID','Caja delegado','ingresos','BOB','13');
