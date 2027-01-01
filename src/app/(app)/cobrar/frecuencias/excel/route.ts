@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     return respuestaTexto("No se pudo generar el archivo. Intenta de nuevo.", 500);
   }
   // Lo anterior no se esconde en silencio: como en la hoja.
-  const aviso = t ? avisoAnteriores(t.data as ReporteFrecuencias) : desde && desde > inicio ? `No incluye lo anterior al ${formatearFecha(desde)}.` : null;
+  const aviso = t ? avisoAnteriores(t.data as ReporteFrecuencias, filtro) : desde && desde > inicio ? `No incluye lo anterior al ${formatearFecha(desde)}.` : null;
   const hoja = hojaPendientes(r.data as ReporteFrecuencias, vista, filtro, ctx.orgNombre, (q.get("q") ?? "").trim().slice(0, 100), aviso);
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), orientation: "landscape" as const }).toBuffer();
   return entregarExcel(await crearCliente(), buffer, `falta-pagar-${vista}-${filtro}_${hoyIso()}.xlsx`);

@@ -19,6 +19,9 @@ test("Excel de falta pagar: lo que se ve según el filtro, un renglón por recib
   assert.equal(todos.at(-1)![0], "Total: 2 vehículos · 3 semanas sin pagar · 2 semanas pagadas");
   assert.equal(hojaPendientes(d, "hojas", "todos", "Org", "", null).filas[5].every((c) => (c as { type: unknown }).type !== "Formula"), true);
   assert.equal(celdas("deben")[4].length, 6);
+  // lo pagado va por la fecha del cobro: el encabezado no dice «por su lunes»
+  assert.deepEqual([celdas("deben"), celdas("pagaron"), todos].map((h) => String(h[2][0]).split(", del ")[0]),
+    ["Semanas por su lunes", "Cobros", "Deudas por el lunes de la semana y pagos por la fecha del cobro"]);
   assert.deepEqual(celdas("pagaron").slice(5, -2).map((f) => f[5]), ["HR 000001", "HR 000002"]);
   assert.equal(celdas("deben", "otra").at(-1)![0], "Total: 1 vehículo · 1 semana sin pagar");
 });

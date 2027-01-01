@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
-import { resumenLista } from "@/lib/frecuencias-excel";
+import { resumenLista, textoPeriodo } from "@/lib/frecuencias-excel";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
 const POR_PANTALLA = 100;
@@ -65,7 +65,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos, aviso, sin
           <div>
             <p className="rep-org">{c.org}</p>
             <h2 className="rep-titulo">{titulo}</h2>
-            <p className="rep-periodo">{ve.debe ? (ve.pago ? "Deudas por el lunes de la semana y pagos por la fecha del cobro" : "Semanas por su lunes") : "Cobros"}, del {formatearFecha(d.desde)} al {formatearFecha(d.hasta)}{texto.trim() ? ` · Búsqueda: «${texto.trim()}»` : ""}</p>
+            <p className="rep-periodo">{textoPeriodo(filtro, d)}{texto.trim() ? ` · Búsqueda: «${texto.trim()}»` : ""}</p>
           </div>
         </header>
         {aviso && (

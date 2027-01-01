@@ -14,13 +14,19 @@ export function resumenLista(t: ReturnType<typeof totales>, filtro: Filtro): str
   ].join(" · ");
 }
 
+// Lo que se debe va por el lunes de la semana y lo pagado por la fecha del cobro: lo dicen la impresión y el Excel.
+export function textoPeriodo(filtro: Filtro, d: { desde: string; hasta: string }): string {
+  const que = { deben: "Semanas por su lunes", pagaron: "Cobros", todos: "Deudas por el lunes de la semana y pagos por la fecha del cobro" }[filtro];
+  return `${que}, del ${formatearFecha(d.desde)} al ${formatearFecha(d.hasta)}`;
+}
+
 export function hojaPendientes(d: ReporteFrecuencias, vista: Vista, filtro: Filtro, org: string, busqueda: string, aviso: string | null): HojaExcel {
   const hojas = vista === "hojas";
   const ve = { debe: filtro !== "pagaron", pago: filtro !== "deben" };
   const vistas = filtrarVehiculos(porFiltro(d.vehiculos, filtro), busqueda);
   const encabezado = ["Placa", "Móvil", hojas ? "Categoría" : "Código", "Titular", ...(ve.debe ? ["Debe", "Semanas que debe"] : []), ...(ve.pago ? ["Semanas pagadas", "Recibo", "Cobrado el"] : [])];
   const filas: Row[] = [[texto(FILTROS[filtro].titulo[vista], true)], [texto(org)],
-    [texto(`Semanas por su lunes, del ${formatearFecha(d.desde)} al ${formatearFecha(d.hasta)}${busqueda ? ` · Búsqueda: «${busqueda}»` : ""}`)],
+    [texto(`${textoPeriodo(filtro, d)}${busqueda ? ` · Búsqueda: «${busqueda}»` : ""}`)],
     ...(aviso ? [[texto(aviso)]] : []), [], encabezado.map((h) => texto(h, true))];
   for (const v of vistas) {
     const quien = [texto(v.placa ? formatearPlaca(v.placa) : "Sin placa"), texto(v.movil), texto(hojas ? v.linea : v.codigo), texto(v.titular)];
