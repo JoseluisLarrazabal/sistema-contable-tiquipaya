@@ -138,8 +138,8 @@ export function deudaDe(d: DatosCobro, hoy = hoyIso()): string | null {
     partes.length && `debe ${partes.join(" y ")}`,
     hojas && `tiene ${hojas} ${hojas === 1 ? "hoja de una semana pasada" : "hojas de semanas pasadas"} sin comprar`,
     porRevisar && "tiene gestiones por revisar",
-    // cobro_vehiculo calcula una sola de las dos deudas (hoja o derecho).
-    d.derecho && "tiene derecho al trabajo: revisa también esas semanas en Cobrar",
+    // cobro_vehiculo trae una sola de las dos clases de semana (hoja o derecho), debidas y pagadas.
+    d.derecho && "tiene derecho al trabajo: revisa también en Cobrar esas semanas, debidas o ya pagadas",
   ].filter(Boolean);
   return frases.length ? frases.join("; ") : null;
 }
@@ -149,7 +149,7 @@ export function adelantoDe(d: DatosCobro, hoy = hoyIso()): string | null {
   const pagadas = d.semanas.filter((s) => s.recibo && s.lunes > hoy);
   if (!pagadas.length) return null;
   const u = pagadas.reduce((a, b) => (b.lunes > a.lunes ? b : a));
-  return `ya pagó ${cuantas(pagadas.length, "semanas")} por adelantado, hasta la semana ${u.semana} de ${u.gestion} (recibo ${u.recibo})`;
+  return `ya pagó ${cuantas(pagadas.length, "semanas")} por adelantado, hasta la semana ${u.semana} de ${u.gestion} (la última, con el recibo ${u.recibo})`;
 }
 
 // desde: la primera gestión cuyas semanas no se pueden vender; null si no bloquea nada.

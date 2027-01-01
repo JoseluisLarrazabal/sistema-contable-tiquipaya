@@ -183,7 +183,7 @@ test("antes de dar de baja se avisa lo que el vehículo debe; al día, nada", ()
   const hojas = [{ ...s52, atrasada: true }, { ...s52, lunes: "2026-12-14", exigida: true, atrasada: true }, { ...s52, atrasada: true, recibo: "HR 1" }, { ...s52, atrasada: true, condonada: true }, s1];
   assert.equal(deudaDe(datos({ semanas: hojas, nivelacion: null })), "tiene 2 hojas de semanas pasadas sin comprar");
   assert.equal(deudaDe(datos({ semanas: [], nivelacion: niv({ estado: "revisar" }) })), "tiene gestiones por revisar");
-  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, derecho: { desde: null, primero: "hojas de 2026" } })), "tiene derecho al trabajo: revisa también esas semanas en Cobrar");
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, derecho: { desde: null, primero: "hojas de 2026" } })), "tiene derecho al trabajo: revisa también en Cobrar esas semanas, debidas o ya pagadas");
   // En la última semana de la gestión la base ya trae la siguiente; desde que empieza, sí cuenta.
   const anual = { debidas: [{ gestion: 2027, estado: "falta" as const, precio: 60000 }], pagadas: [] };
   assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual }), "2026-12-27"), null);
@@ -195,8 +195,8 @@ test("antes de dar de baja se avisa hasta qué semana pagó por adelantado", () 
   const de = (semanas: object[]) => adelantoDe(datos({ semanas }), "2026-12-28");
   assert.equal(de([s52, s1, s2]), null);
   assert.equal(de([{ ...s1, recibo: "FR 1" }, s2]), null); // la semana en curso no es un adelanto
-  assert.equal(de([{ ...s1, recibo: "FR 1" }, { ...s2, recibo: "FR 2" }]), "ya pagó 1 semana por adelantado, hasta la semana 2 de 2027 (recibo FR 2)");
-  assert.equal(de([{ ...s2, semana: 3, lunes: "2027-01-11", recibo: "FR 3" }, { ...s2, recibo: "FR 2" }]), "ya pagó 2 semanas por adelantado, hasta la semana 3 de 2027 (recibo FR 3)");
+  assert.equal(de([{ ...s1, recibo: "FR 1" }, { ...s2, recibo: "FR 2" }]), "ya pagó 1 semana por adelantado, hasta la semana 2 de 2027 (la última, con el recibo FR 2)");
+  assert.equal(de([{ ...s2, semana: 3, lunes: "2027-01-11", recibo: "FR 3" }, { ...s2, recibo: "FR 2" }]), "ya pagó 2 semanas por adelantado, hasta la semana 3 de 2027 (la última, con el recibo FR 3)");
 });
 
 test("encima de la rejilla: pagadas, las que debe y las de gestiones anteriores", () => {

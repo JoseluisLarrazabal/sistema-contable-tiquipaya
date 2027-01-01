@@ -38,7 +38,7 @@ Pendiente aparte: «duda de Ángel, tema de subcuenta» (él la consulta despué
 - **Compras.** Solo las nuevas llevan número de egreso. Las antiguas conservan `MV` y ahora se pueden imprimir.
 - **Gestión anterior en Cobrar.** Un vehículo exento dice «sin deuda cargada», no «no debe»: la lista de deudores de 2026 no llegó.
 - **Frecuencia por adelantado.** Se vende toda la gestión en curso al precio del día; reemplaza el límite del 22 y 23-dic. Todo entra como ingreso del día del cobro, hasta Bs 3.640 por camioneta. Lo cobrado en los últimos días de diciembre para el año siguiente depende de DEC-24.
-- **Baja con semanas pagadas (CTO, 1-ene-2027).** Al dar de baja un vehículo o a un socio, la ficha avisa cuántas semanas pagó por adelantado, hasta cuál y con qué recibo, antes de confirmar. No lo impide ni devuelve el dinero. La anualidad de las volquetas no se avisa.
+- **Baja con semanas pagadas (CTO, 1-ene-2027).** Al dar de baja un vehículo o a un socio, la ficha avisa cuántas semanas pagó por adelantado, hasta cuál y el recibo de la última, antes de confirmar. No lo impide ni devuelve el dinero. La anualidad de las volquetas no se avisa.
 - **«Falta pagar», «Deben», con un solo día.** Las semanas cuentan por su lunes: un viernes solo da cero. El aviso de la pantalla lo explica; «Pagaron» va por la fecha del cobro.
 - **Ahorro de atrasadas.** `semanas_con_ahorro` buscaba un tipo de cobro que no existe (`atrasadas`); ahora usa `nivelacion`, así Cobrar no vuelve a proponer ahorro de semanas que ya lo tienen.
 
