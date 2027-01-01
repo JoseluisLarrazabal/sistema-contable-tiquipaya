@@ -27,13 +27,13 @@ test("camposHR: textos del ejemplo del documento", () => {
   assert.equal(t(317, 151), "90 Bs");
   assert.equal(t(212, 48), "1234 ABC");
   assert.equal(t(200, 30), "PEREZ QUISPE JUAN");
-  assert.equal(t(434, 53), "18705"); // el formulario de la contadora no lleva ceros
+  assert.equal(t(434, 55), "18705"); // el formulario de la contadora no lleva ceros
 });
 
 test("camposHR: 2 pt más de letra sobre el mismo renglón; un nombre largo crece lo que entra", () => {
   const c = camposHR(r);
   assert.deepEqual([...new Set(c.map((k) => k.s))].sort((a, b) => a - b), [9, 10, 11, 13]);
-  assert.deepEqual(c.filter((k) => k.t === "18705").map((k) => [k.x, k.y, k.s]), [[434, 51.3, 13], [236.3, 227, 13]]);
+  assert.deepEqual(c.filter((k) => k.t === "18705").map((k) => [k.x, k.y, k.s]), [[434, 53.3, 13], [236.3, 227, 13]]);
   const nombre = (largo: number) => camposHR({ ...r, titular: "A".repeat(largo) }).filter((k) => k.t.startsWith("AAA")).map((k) => k.s);
   assert.deepEqual(nombre(30), [9, 7.6]);
   assert.deepEqual(nombre(60), [7, 7]); // nunca menos que 7

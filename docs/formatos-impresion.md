@@ -38,8 +38,8 @@ Cuerpo (texto horizontal):
 | Año | 2026 | 304 | 63 | 8 | negrita |
 | Importe | 90 Bs. | 327 | 47 | 9 | negrita |
 | Hora | 14:14 | 428 | 30 | 7 | normal |
-| Número HR | 18705 | 434 | 53 | 11 | negrita |
-| Semana | 45 | 535 | 55 | 11 | negrita |
+| Número HR | 18705 | 434 | 55 | 11 | negrita |
+| Semana | 45 | 535 | 58 | 11 | negrita |
 
 Talón (texto girado 90° en sentido antihorario; se lee de abajo hacia arriba; `x`,`y` = caja ya girada):
 
@@ -49,12 +49,12 @@ Talón (texto girado 90° en sentido antihorario; se lee de abajo hacia arriba; 
 | Importe con decimales (sin girar) | 90.00 | 193 | 111 | 8 (serif) |
 | Número HR | 18705 | 238 | 193–227 | 11 |
 | Semana | 45 | 238 | 138–151 | 11 |
-| Nombre del titular | PEREZ QUISPE JUAN | 268 | 134–240 | 7 |
+| Nombre del titular | PEREZ QUISPE JUAN | 265 | 131–237 | 7 |
 | Importe | 90 Bs | 317 | 125–151 | 9 |
 | Placa | 1234 ABC | 316 | 206–243 | 8 |
-| Año | 2026 | 337 | 127–146 | 8 |
-| Mes | 11 | 337 | 190–199 | 8 |
-| Día | 03 | 337 | 238–248 | 8 |
+| Año | 2026 | 335 | 127–146 | 8 |
+| Mes | 11 | 335 | 190–199 | 8 |
+| Día | 03 | 335 | 238–248 | 8 |
 | Hora | 14:14 | 350 | 100–121 | 7 |
 
 Desde AUX-08 la hoja se imprime aparte del recibo, con su propio botón, y se puede apagar en Configuración.
