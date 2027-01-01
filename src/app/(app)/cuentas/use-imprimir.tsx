@@ -10,22 +10,22 @@ import { imprimirRecibos } from "../cobrar/acciones";
 
 // Igual que /ingresos: la impresión se registra en el servidor antes de abrir el diálogo. `hoja` va en la pantalla.
 export function useImprimir() {
-  const [recibos, setRecibos] = useState<ReciboImpreso[] | null>(null);
+  const [recibos, setRecibos] = useState<{ recibos: ReciboImpreso[]; hoja: boolean } | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [error, setError] = useState("");
 
-  async function imprimir(operacion: string | string[]) {
+  async function imprimir(operacion: string | string[], enHoja = false) {
     if (imprimiendo) return;
     setImprimiendo(true);
     setError("");
     try {
-      const r = await imprimirRecibos({ operaciones: [operacion].flat() });
+      const r = await imprimirRecibos({ operaciones: [operacion].flat() }, enHoja);
       if (!r.ok) {
         setError(r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : r.motivo === "negocio" ? (r.mensaje ?? "No se pudo imprimir.") : "No se pudo preparar la impresión. Vuelve a intentarlo.");
         return;
       }
       try {
-        flushSync(() => setRecibos(r.recibos));
+        flushSync(() => setRecibos({ recibos: r.recibos, hoja: enHoja }));
         window.addEventListener("afterprint", () => setRecibos(null), { once: true });
         await imprimirComo("documento");
       } catch {
@@ -40,5 +40,5 @@ export function useImprimir() {
     }
   }
 
-  return { imprimir, imprimiendo, error, limpiar: () => setError(""), hoja: recibos && <RecibosImpresos recibos={recibos} /> };
+  return { imprimir, imprimiendo, error, limpiar: () => setError(""), hoja: recibos && <RecibosImpresos recibos={recibos.recibos} hoja={recibos.hoja} /> };
 }

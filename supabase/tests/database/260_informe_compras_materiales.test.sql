@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(29);
 
 -- Informe «Compras de materiales por periodo» y la compra al contado con número de egreso y comprobante (31-dic, puntos 5 a 7).
 -- Informe: solo compras (al contado y por pagar), anuladas de las dos formas, bordes de fecha,
@@ -162,10 +162,9 @@ select is((select o.serie from app.operacion o join res r on o.id = (r.j ->> 'op
 select is((select string_agg(distinct o.serie, ',') from app.operacion o where o.org_id = pg_temp.org() and o.sentido = 'entrada' and app.es_venta(o.org_id, o.id)), 'MV',
   'la venta sigue en MV');
 select is(concat_ws(' / ', pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'egreso', pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'beneficiario',
-    -- el orden de las líneas lo pone la compra (por id de artículo): aquí se comparan ordenadas
-    (select string_agg(x, ', ' order by x) from regexp_split_to_table(replace(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'glosa', 'Compra de ', ''), ', ') x),
-    jsonb_array_length(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas')),
-  'true / Proveedora Ficticia / 2 × Letrero, 3 × Panter / 2', 'el comprobante dice a quién, qué y cuánto, con todos los artículos');
+    pg_temp.imp(pg_temp.id('c1', 'operacion_id')) ->> 'glosa', jsonb_array_length(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas')),
+  'true / Proveedora Ficticia / Compra de materiales / 2',
+  'el comprobante dice a quién y trae todos los artículos; con varios, la glosa impresa no los repite');
 select is((select string_agg((x ->> 'cantidad')::float8 || ' × ' || (x ->> 'precio')::float8 || ' = ' || (x ->> 'importe')::float8, '; ' order by x ->> 'concepto_codigo')
   from jsonb_array_elements(pg_temp.imp(pg_temp.id('c1', 'operacion_id')) -> 'lineas') x),
   (select string_agg(l.cantidad::float8 || ' × ' || round(l.importe / l.cantidad, 2)::float8 || ' = ' || l.importe::float8, '; ' order by k.codigo)
@@ -173,6 +172,9 @@ select is((select string_agg((x ->> 'cantidad')::float8 || ' × ' || (x ->> 'pre
   'con el precio de cada unidad, no el total de la línea');
 select is((select count(*)::int from jsonb_array_elements(public.informe_movimientos('egresos', '2027-06-10', '2027-06-10') -> 'filas') x
   where x ->> 'concepto' in ('PANTER', 'LETRERO')), 5, 'y salen en el informe de egresos, con la anulada');
+select is((select string_agg(x, ', ' order by x) from app.operacion_detalle d, regexp_split_to_table(replace(d.glosa, 'Compra de ', ''), ', ') x
+  where d.operacion_id = pg_temp.id('c1', 'operacion_id')), -- el orden de las líneas lo pone la compra (por id de artículo): se comparan ordenadas
+  '2 × Letrero, 3 × Panter', 'la glosa guardada (informes y asiento) sí dice qué se compró');
 
 -- Una compra anterior al cambio: serie MV y sin detalle. Se imprime como comprobante de egreso.
 create or replace function app.serie_compra(p_org uuid, p_sentido text, p_con_destino boolean, p_conceptos uuid[], p_serie text) returns text
@@ -186,12 +188,23 @@ select is(concat_ws(' / ', (select serie from app.operacion where id = (select v
     pg_temp.imp((select v from ids where k = 'mv')) ->> 'respaldo'),
   'MV / true / Compra de 1 × Panter / Nota vieja', 'la compra antigua se reimprime como egreso');
 
--- El botón del asiento: tiene_recibo dice exactamente lo que imprimir_recibos acepta.
+-- El botón del asiento: se ofrece, a cada rol que ve asientos, exactamente lo que imprimir_recibos le acepta.
 create function pg_temp.imprime(p uuid) returns boolean language plpgsql as $$
-begin perform public.imprimir_recibos(array[p]); return true; exception when sqlstate 'P0001' then return false; end $$;
-select is_empty($$select o.serie, o.numero from app.operacion o where o.org_id = pg_temp.org()
-  and app.tiene_recibo(o.org_id, o.id) <> pg_temp.imprime(o.id)$$, 'tiene_recibo = lo que se puede imprimir');
-select ok((select count(*) filter (where app.tiene_recibo(o.org_id, o.id)) > 0 and count(*) filter (where not app.tiene_recibo(o.org_id, o.id)) > 0
+begin perform public.imprimir_recibos(array[p]); return true; exception when others then return false; end $$;
+create function pg_temp.difiere() returns setof text language plpgsql as $$
+declare r text; o app.operacion;
+begin
+  foreach r in array array['ADM', 'CON', 'VEN', 'FIS'] loop
+    perform pg_temp.como(r);
+    for o in select * from app.operacion where org_id = pg_temp.org() loop
+      if (app.recibo_del_asiento(o.org_id, o.id) is not null) <> pg_temp.imprime(o.id) then return next r || ' ' || o.serie || ' ' || o.numero; end if;
+    end loop;
+  end loop;
+  perform pg_temp.como('ADM');
+end $$;
+select is_empty('select pg_temp.difiere()', 'el botón del asiento = lo que cada rol puede imprimir');
+select ok((select count(*) filter (where app.recibo_del_asiento(o.org_id, o.id) is not null) > 0
+       and count(*) filter (where app.recibo_del_asiento(o.org_id, o.id) is null) > 0
   from app.operacion o where o.org_id = pg_temp.org()), 'y hay de las dos clases');
 select is((select public.asiento_ficha(a.id) -> 'recibo' ->> 'egreso' from app.asiento a where a.org_id = pg_temp.org()
   and a.operacion_id = pg_temp.id('c1', 'operacion_id')), 'true', 'el asiento de la compra ofrece el comprobante');

@@ -19,7 +19,7 @@ export default function Page({ params }: PageProps<"/contabilidad/asientos/[id]"
 
 // De dónde sale un asiento del Diario: su comprobante, quién y cuándo lo registró, y sus líneas.
 async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id]">["params"] }) {
-  const { rol } = await exigirRol(...LECTURA);
+  await exigirRol(...LECTURA);
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const r = await leerAsiento(await crearCliente(), id);
@@ -30,8 +30,6 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id
     throw new Error("No se pudo leer el asiento.");
   }
   const a = r.asiento;
-  // Quién imprime lo decide imprimir_recibos: Fiscalización no, y Venta no imprime egresos.
-  const recibo = a.recibo && (rol === "ADM" || rol === "CON" || (rol === "VEN" && !a.recibo.egreso)) ? a.recibo : null;
   const suma = (k: "debe" | "haber") => dinero(a.lineas.reduce((t, l) => t + Math.round(l[k] * 100), 0) / 100);
   const datos: [string, React.ReactNode][] = [
     ["Fecha contable", formatearFecha(a.fecha)], ["Registrado el", a.registrado], ["Registrado por", a.usuario], ["Tipo", tipoAsiento(a.tipo)], ["Origen", a.origen], ["N.º comprobante", a.comprobante],
@@ -46,7 +44,7 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id
       <div className="sec-head">
         <h1 id="titulo" className="h1-caja">Asiento {numeroAsiento(a.numero)}</h1>
         <div className="rep-acciones">
-          {recibo && <ImprimirDelAsiento {...recibo} />}
+          {a.recibo && <ImprimirDelAsiento {...a.recibo} />}
           <Link className="btn" href={rutaLibro("diario", { desde: a.fecha, hasta: a.fecha })}>Ver el Diario de ese día</Link>
         </div>
       </div>
