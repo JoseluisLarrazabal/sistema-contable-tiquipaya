@@ -63,7 +63,11 @@ select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])',
   '|| case when o.serie = ''EG'' or (o.sentido = ''salida'' and (o.serie = ''AH'' or app.es_venta(o.org_id, o.id))) then jsonb_build_object(
            ''egreso'', true,');
 select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])', '''glosa'', d.glosa, ''respaldo'', d.respaldo,',
-  '''glosa'', coalesce(d.glosa, app.glosa_compra(o.org_id, o.id)), ''respaldo'', coalesce(d.respaldo, o.numero_externo),');
+  '''glosa'', case when o.sentido = ''salida'' and app.es_venta(o.org_id, o.id)
+               and (select count(*) from app.operacion_linea x where x.org_id = o.org_id and x.operacion_id = o.id) > 1
+             then ''Compra de materiales'' -- con varios artículos, la tabla ya los dice: repetirlos alarga el papel
+             else coalesce(d.glosa, app.glosa_compra(o.org_id, o.id)) end,
+           ''respaldo'', coalesce(d.respaldo, o.numero_externo),');
 
 -- La compra guarda el costo de la línea, no el precio: el unitario del comprobante sale de dividirlo (antes repetía el total).
 select pg_temp.parchar_31dic('public.imprimir_recibos(uuid[])', 'coalesce(l.precio, l.importe)', 'coalesce(l.precio, round(l.importe / l.cantidad, 2))');
