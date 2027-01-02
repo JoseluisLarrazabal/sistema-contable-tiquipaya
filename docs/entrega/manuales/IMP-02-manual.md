@@ -1,5 +1,7 @@
 # Manual de usuario — índice y plantilla
 
+**Manual terminado (versión 1.0): [`manual-usuario.pdf`](manual-usuario.pdf)**, 57 páginas en carta, para imprimir o mandar por WhatsApp. El mismo contenido, editable y legible en el celular, está en [`manual-usuario.html`](manual-usuario.html). Este archivo queda como el índice que se pidió.
+
 ## Perfiles y usuarios
 
 Cada persona tiene su propio usuario; nunca se usa una cuenta compartida.
@@ -73,3 +75,4 @@ Cada persona tiene su propio usuario; nunca se usa una cuenta compartida.
 |---|---|---|---|
 | 0.1 |  | Anett | Índice inicial |
 | 0.2 | 2026-12-18 | Anett | Perfiles de la contadora y capítulo de puesta en marcha |
+| 1.0 | 2027-01-01 | QUIVO | Manual completo para los seis roles, con capturas de la versión publicada ese día y datos ficticios |
