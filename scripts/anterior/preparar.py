@@ -76,6 +76,8 @@ def movimientos(base, db):
         lineas[f[0]].append(f[1:])
     for i, sub, cliente, fecha, doc, num, estado, total, cobrado, det, g in db.execute(
             f"select CO_ID, CO_IDSUB, CO_CLIENTE, CO_FECHA_VE, CO_DOC, CO_DOCUMEN, CO_ESTADO, CO_TOTFAC, CO_TOTCOB, CO_DETALLE, {gestion} from OI_COBRANZA"):
+        if dia(fecha) < "2000" and not cobrado and not total:  # tres recibos vacíos, sin fecha ni importe
+            continue
         nombre, cod = ficha.get(sub, (None, None))
         suyas = lineas.get(i) or [(None, det or "Sin detalle", None, cobrado)]
         credito = cent(cobrado) == 0 and cent(total) > 0  # lo cobrado después entra como «Cobranza CxC»
