@@ -10,7 +10,7 @@ import { aBs, aCentavos, formatearBs, formatearMonto, parsearMonto, totalCobro, 
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
 import { MesesCamioneta } from "./meses";
-import { gestionBase, alternar, conExigidas, estaPagada, intentoCobro, listaSemanas, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
+import { gestionBase, PAGADA_ANTES, alternar, conExigidas, estaPagada, intentoCobro, listaSemanas, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineasDeEnvio, lineasDeFrecuencias, lineasDeHojas, tituloNivelacion } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { anualElegida, cuantas, cuentaDeSemanas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, textoAnterior, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
@@ -653,8 +653,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
                       {conPasadas && antes?.gestion !== c.gestion && <p className="wk-anio">{c.precio !== undefined ? `Atrasadas de ${c.gestion}` : `Gestión ${c.gestion}`}</p>}
                       <button type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
                         aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
-                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.debe ? ", atrasada" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${c.condonada ? ", condonada" : ""}${fija ? ", obligatoria" : ""}${porque ? `, ${porque}` : ""}`}
-                        title={pagada ? `Pagada: ${c.recibo}` : c.condonada ? "Condonada: no se cobra" : porque ? porque : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
+                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.debe ? ", atrasada" : ""}${c.adelantada ? ", por adelantado" : ""}${c.previa ? `, ${PAGADA_ANTES}, recibo ${c.recibo}, ${formatearFecha(c.pagada_el!)}` : pagada ? `, pagada, recibo ${c.recibo}` : ""}${c.condonada ? ", condonada" : ""}${fija ? ", obligatoria" : ""}${porque ? `, ${porque}` : ""}`}
+                        title={c.previa ? `${PAGADA_ANTES}: recibo ${c.recibo}, ${formatearFecha(c.pagada_el!)}` : pagada ? `Pagada: ${c.recibo}` : c.condonada ? "Condonada: no se cobra" : porque ? porque : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
                         {pagada && <Icono nombre="check" />}{c.semana}
                       </button>
                       </Fragment>
@@ -671,6 +671,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado, alEscrito, 
                   <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes</span>
                 </div>
               </Sueltas>
+              {/* A la vista: la rejilla de camionetas está plegada y el título del botón no se ve sin ratón. */}
+              {semanas.filter((s) => s.previa).map((s) => <p key={s.lunes} className="hint">Semana {s.semana} de {s.gestion}: {PAGADA_ANTES.toLowerCase()}, recibo {s.recibo} del {formatearFecha(s.pagada_el!)}.</p>)}
             </>
           )}
         </div>

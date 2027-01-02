@@ -3,13 +3,15 @@
 import { fechaReal } from "./fechas.ts";
 import { formatearFecha } from "./buscar.ts";
 import { dinero } from "./reportes.ts";
+import { PAGADA_ANTES } from "./semanas.ts";
 import { esRequisitoPago, REQUISITOS, type RequisitoPago } from "./conceptos.ts";
 
 export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_anual";
 // La hoja de ruta se compra por hojas; radiomóviles y camionetas pagan semanas. La volqueta paga por año (no tiene semanas).
 export const unidadDe = (cobra: Cobra) => (cobra === "hoja" ? "hojas" : "semanas");
 export type Anulacion = { recibo: string; fecha: string; hora: string; usuario: string | null; motivo: string | null };
-export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null };
+export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null;
+  previa?: boolean }; // cobrada en el sistema anterior: solo trae recibo y fecha
 export type Condonacion = { motivo: string; usuario: string | null; fecha: string };
 export type Semana = { semana: number; lunes: string; estado: "comprada" | "regularizada" | "cubierta" | "condonada" | "derecho" | "derecho_debe" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; condonacion?: Condonacion | null; anuladas: Compra[] };
 export type Kardex = {
@@ -68,6 +70,7 @@ export function estadoSemana(e: Semana["estado"], cobra: Cobra): string {
   if (cobra !== "hoja" && e === "sin_comprar") return "Sin pagar";
   return ESTADO_SEMANA[e];
 }
+export const textoSemana = (s: Semana, cobra: Cobra) => (s.compra?.previa ? PAGADA_ANTES : estadoSemana(s.estado, cobra));
 export const textoAnulacion = (x: Compra) =>
   x.anulacion ? `Anulada con ${x.anulacion.recibo} el ${formatearFecha(x.anulacion.fecha)}${x.anulacion.motivo ? `: ${x.anulacion.motivo}` : ""}` : "Anulada";
 // Lo nivelado (hojas) o pagado (semanas de frecuencia) tarde libera el cobro pero no el Canastón: el kardex y la lista lo dicen igual.

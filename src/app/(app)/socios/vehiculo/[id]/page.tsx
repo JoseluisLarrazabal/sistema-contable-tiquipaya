@@ -90,6 +90,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         {bloqueado.some((b) => !b.levantado_el) && <span className="etq etq-falta">Bloqueado</span>}
       </header>
       <p><Link href={rutaVehiculo(v.id)}>Ver el kardex: semanas compradas y recibos</Link></p>
+      <p><Link href={`/reportes/historial?vehiculo=${v.id}`}>Ver el historial anterior (2022-2026)</Link></p>
       <AvisoPagina />
       {sp.aviso === "baja" && baja && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
       {sp.aviso === "deshecha" && !baja && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja deshecha: el vehículo sigue como estaba.</span></p>}
@@ -252,7 +253,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               {conPrevias && (
                 <>
                   <h2 className="sec" id="hojas-previas">{porHojas ? "Hojas" : "Semanas"} del sistema anterior</h2>
-                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo si hay que cobrar lo que le falte, y antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>}{tope !== null && <> Se carga hasta la gestión {tope}{porHojas && <>; desde la siguiente, una semana de hoja de ruta se condona en el <Link href={rutaVehiculo(v.id)}>kardex</Link></>}.</>}</p>
+                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. Las de 2026 vienen de la base del sistema anterior; una gestión que no está aquí no se pide ni impide {porHojas ? "vender" : "cobrar"}. Carga o corrige una antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>}{tope !== null && <> Se carga hasta la gestión {tope}{porHojas && <>; desde la siguiente, una semana de hoja de ruta se condona en el <Link href={rutaVehiculo(v.id)}>kardex</Link></>}.</>}</p>
                   {previas.length > 0 && (
                     <div className="recent">
                       <table className="tbl">

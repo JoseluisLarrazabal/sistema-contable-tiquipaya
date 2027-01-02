@@ -6,8 +6,9 @@
 // optativa: de una gestión pasada de un autorizado; la semana en curso no la arrastra.
 // condonada: hoja de ruta que Contabilidad perdonó; no se cobra mientras siga así.
 // bloqueada: de la semana actual en adelante de un socio bloqueado; no se le vende.
+// previa: la cobró el sistema anterior; recibo y pagada_el (solo fecha) son los de allá.
 export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean; adelantada?: boolean;
-  debe?: boolean; orden?: boolean; precio?: number | null; optativa?: boolean; condonada?: boolean; bloqueada?: boolean };
+  debe?: boolean; orden?: boolean; precio?: number | null; optativa?: boolean; condonada?: boolean; bloqueada?: boolean; previa?: boolean };
 
 // La gestión en curso de la lista: la de la primera semana que no viene de una gestión pasada.
 export const gestionBase = (semanas: Semana[]) => (semanas.find((s) => s.precio === undefined) ?? semanas[0])?.gestion;
@@ -32,6 +33,8 @@ function enOrden(antes: Set<string>, n: Set<string>, semanas: Semana[], limite: 
   }
   return n;
 }
+
+export const PAGADA_ANTES = "Pagada en el sistema anterior";
 
 export const estaPagada = (s: Semana) => s.recibo !== null;
 

@@ -4,7 +4,7 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { ESTADO_SEMANA, esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, condonadas, conMovil, gruposCondonados, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type Semana, type SinRequisito } from "@/lib/kardex";
+import { ESTADO_SEMANA, esMedio, estadoSemana, textoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, condonadas, conMovil, gruposCondonados, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type Semana, type SinRequisito } from "@/lib/kardex";
 import { FormAccion } from "@/components/form-accion";
 import { anularEntrega, anularMarca, entregarCanaston, marcarCondonada, marcarPagado } from "./acciones";
 import { BotonDialogo, GrupoSemana, MarcarTodos } from "./canaston";
@@ -27,7 +27,10 @@ function Cabecera({ c, titulo, lineas }: { c: Cab; titulo: string; lineas: strin
 }
 const Pie = ({ c, nota }: { c: Cab; nota?: string }) => <footer className="rep-pie">{nota && <p>{nota}</p>}Emitido el {c.emitido} · {c.usuario}</footer>;
 
-const Cobrado = ({ x }: { x: Compra | null }) => (
+const Cobrado = ({ x }: { x: Compra | null }) => x?.previa ? (
+  // El recibo es del sistema anterior: aquí no hay nada que abrir ni anular.
+  <><td className="mono">{x.recibo}</td><td className="mono">{formatearFecha(x.fecha)}</td><td /><td /></>
+) : (
   <>
     <td className="mono">{x && <Link prefetch={false} href={rutaRecibo(reciboConAnio(x.recibo, x.fecha))}>{x.recibo}</Link>}</td>
     <td className="mono">{x ? `${formatearFecha(x.fecha)} ${x.hora}` : ""}</td>
@@ -142,7 +145,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
                   <td className="kdx-estado">
                     {condona && hoja && (s.estado === "sin_comprar" || s.estado === "condonada" || (s.estado === "por_venir" && empezada))
                       ? <><Selector k={k} s={s} /><span className="kdx-papel">{estadoSemana(s.estado, k.cobra)}</span></>
-                      : estadoSemana(s.estado, k.cobra)}
+                      : textoSemana(s, k.cobra)}
                   </td>
                   {s.condonacion ? <td colSpan={4} className="mono">Condonada el {formatearFecha(s.condonacion.fecha)}</td> : <Cobrado x={s.compra} />}
                 </tr>

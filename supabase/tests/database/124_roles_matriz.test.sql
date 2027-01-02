@@ -14,6 +14,7 @@ create temp table catalogo (tipo text not null, roles text not null, fns text no
 insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'informe_compras_materiales informe_movimientos informe_ventas_materiales'),
   ('consulta', 'ADM CON VEN FIS', 'reporte_nivelaciones'),
+  ('consulta', 'ADM CON VEN FIS', 'anterior_opciones anterior_consultar anterior_resumen anterior_asientos'),
   ('consulta', 'ADM CON VEN FIS', 'arqueos_periodo'),
   ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo cajas_visibles'),
@@ -60,6 +61,7 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
   ('cambio', 'CON', 'condonar_hoja'), -- la única condonación: semanas de hoja de ruta
+  ('cambio', 'CON', 'guardar_semanas_previas quitar_semana_previa'), -- semanas de 2027 que cobró el sistema anterior
   ('cambio', 'CON', 'bloquear_socio desbloquear_socio'),
   ('consulta', 'ADM CON VEN FIS', 'bloqueos'),
   ('consulta', 'CON', 'ultima_gestion_previa'),
