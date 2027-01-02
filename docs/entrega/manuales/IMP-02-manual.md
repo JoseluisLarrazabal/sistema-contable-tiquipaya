@@ -1,6 +1,15 @@
 # Manual de usuario — índice y plantilla
 
-**Manual terminado (versión 1.0): [`manual-usuario.pdf`](manual-usuario.pdf)**, 57 páginas en carta, para imprimir o mandar por WhatsApp. El mismo contenido, editable y legible en el celular, está en [`manual-usuario.html`](manual-usuario.html). Este archivo queda como el índice que se pidió.
+**Manuales terminados (versión 1.1): uno por rol**, en carta para imprimir o mandar por WhatsApp. El HTML de al lado trae lo mismo y se lee en el celular. Este archivo queda como el índice que se pidió.
+
+| Rol | PDF | Páginas | HTML |
+|---|---|---|---|
+| Auxiliar de ventanilla | [`manual-auxiliar.pdf`](manual-auxiliar.pdf) | 16 | [HTML](manual-auxiliar.html) |
+| Secretaría de ahorro | [`manual-secretaria.pdf`](manual-secretaria.pdf) | 11 | [HTML](manual-secretaria.html) |
+| Contabilidad | [`manual-contabilidad.pdf`](manual-contabilidad.pdf) | 56 | [HTML](manual-contabilidad.html) |
+| Administración | [`manual-administracion.pdf`](manual-administracion.pdf) | 52 | [HTML](manual-administracion.html) |
+| Delegado | [`manual-delegado.pdf`](manual-delegado.pdf) | 22 | [HTML](manual-delegado.html) |
+| Fiscalización | [`manual-fiscalizacion.pdf`](manual-fiscalizacion.pdf) | 19 | [HTML](manual-fiscalizacion.html) |
 
 ## Perfiles y usuarios
 
@@ -76,3 +85,4 @@ Cada persona tiene su propio usuario; nunca se usa una cuenta compartida.
 | 0.1 |  | Anett | Índice inicial |
 | 0.2 | 2026-12-18 | Anett | Perfiles de la contadora y capítulo de puesta en marcha |
 | 1.0 | 2027-01-01 | QUIVO | Manual completo para los seis roles, con capturas de la versión publicada ese día y datos ficticios |
+| 1.1 | 2027-01-01 | QUIVO | Un manual por rol en lugar de uno general (CTO), con las pantallas que ve cada uno. Corrige permisos que la 1.0 daba mal |
