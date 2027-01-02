@@ -80,6 +80,21 @@ comparar_sql | psql "$A" -v ON_ERROR_STOP=1 -Atq -F'|' >"$WORK/chk_a.txt"
 echo "== respaldar.sh rechaza una URL con más de una @ sin imprimirla"
 if SUPABASE_DB_URL='postgresql://u:claveSECRETA@x@host:5432/db' AGE_RECIPIENT="$PUB" SUPABASE="$SB" scripts/respaldar.sh "$WORK/x.tar.age" >"$WORK/arroba.out" 2>&1; then fallo "respaldar.sh aceptó una URL con dos @"; fi
 ! grep -q claveSECRETA "$WORK/arroba.out" || fallo "respaldar.sh imprimió la clave"
+echo "== respaldar.sh no pone la clave en los argumentos de psql ni de la CLI"
+mkdir "$WORK/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/args"\nprintf "%%s\\n" "$PGPASSWORD" >>"%s/claves"\n' "$WORK" "$WORK" | tee "$WORK/bin/psql" >"$WORK/bin/supabase"
+chmod +x "$WORK/bin/psql" "$WORK/bin/supabase"
+# los dobles no vuelcan nada, así que el script termina en error después de llamar a todos los comandos
+PATH="$WORK/bin:$PATH" SUPABASE_DB_URL='postgresql://u.ref:cl%40ve%5C1@host:5432/db' AGE_RECIPIENT="$PUB" SUPABASE="$WORK/bin/supabase" scripts/respaldar.sh "$WORK/x.tar.age" >/dev/null 2>&1 || true
+[ "$(grep -c 'postgresql://u.ref@host:5432/db' "$WORK/args")" = 7 ] || fallo "respaldar.sh no llamó a los 7 comandos con la URL sin clave"
+! grep -qF -e 'cl%40ve' -e 'cl@ve' "$WORK/args" || fallo "respaldar.sh puso la clave en los argumentos"
+[ "$(sort -u "$WORK/claves")" = 'cl@ve\1' ] || fallo "PGPASSWORD no llegó decodificada a todos los comandos"
+echo "== respaldar.sh tacha la URL y la clave si un comando las repite en su error, y rechaza un % mal codificado"
+printf '#!/bin/sh\nprintf "%%s\\n" "error con $PGPASSWORD en $1" >&2\nexit 1\n' >"$WORK/bin/psql"
+con_clave() { PATH="$WORK/bin:$PATH" SUPABASE_DB_URL="postgresql://u.ref:$1@host:5432/db" AGE_RECIPIENT="$PUB" SUPABASE="$WORK/bin/supabase" scripts/respaldar.sh "$WORK/x.tar.age" 2>&1 || true; }
+[ "$(con_clave 'cl%40ve%5C1' | tail -1)" = 'error con <clave> en <url>' ] || fallo "respaldar.sh no tachó la clave decodificada o la URL"
+con_clave 'cl%zzve' >"$WORK/mal.out"
+{ grep -q 'mal codificado' "$WORK/mal.out" && ! grep -q 'cl%zzve' "$WORK/mal.out"; } || fallo "respaldar.sh aceptó o imprimió una clave mal codificada"
 echo "== Respaldo de A (mismo script que el workflow)"
 SUPABASE_DB_URL="$A" AGE_RECIPIENT="$PUB" SUPABASE="$SB" scripts/respaldar.sh "$WORK/respaldo.tar.age"
 tar -tf <(age -d -i "$WORK/id.txt" "$WORK/respaldo.tar.age") | sort | tr '\n' ' ' | grep -q 'migraciones.sql' || fallo "el respaldo no trae migraciones.sql"
