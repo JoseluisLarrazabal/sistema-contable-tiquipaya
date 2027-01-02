@@ -52,7 +52,7 @@ Necesita: la llave privada, el respaldo `.tar.age` elegido, y este repo. Los dat
 
 1. **Elegir el respaldo.** Normalmente el más reciente. Si el problema es corrupción de datos, el último **anterior al incidente**, no el más reciente. Bájelo de R2 (`aws s3 cp s3://BUCKET/diario/respaldo-AAAA-MM-DD-HHMM.tar.age . --endpoint-url ENDPOINT`).
 2. **Crear un proyecto Supabase nuevo** (misma región; Postgres 17) y anotar la cadena del pooler de sesión (puerto 5432). Ciérrele el registro público, active «Require current password» y exponga solo `public`, como indica `plan-produccion.md`. Active también «Enforce SSL» (Database → Settings → SSL Configuration): es lo que obliga TLS en los respaldos.
-3. **Aplicar las migraciones.** Nada de `supabase link`: `supabase db push --db-url "$DB_URL"` con la cadena de conexión (el mismo comando de `plan-produccion.md`). No cargue `seed.sql` ni `demo.sql`. El destino debe quedar con exactamente las migraciones del respaldo: si `main` tiene migraciones posteriores al respaldo, haga checkout del commit cuyas migraciones coincidan con las del respaldo, restaure, y después aplique las demás.
+3. **Aplicar las migraciones.** Nada de `supabase link`: `supabase db push --db-url "$DB_URL"` con la cadena de conexión y la clave en `PGPASSWORD`, no en el comando (ver «Migrar producción» en `handoff.md`). No cargue `seed.sql` ni `demo.sql`. El destino debe quedar con exactamente las migraciones del respaldo: si `main` tiene migraciones posteriores al respaldo, haga checkout del commit cuyas migraciones coincidan con las del respaldo, restaure, y después aplique las demás.
 4. **Restaurar los datos:**
    ```bash
    scripts/restaurar-respaldo.sh respaldo-AAAA-MM-DD-HHMM.tar.age ~/ruta/llave-age.txt "$DB_URL"

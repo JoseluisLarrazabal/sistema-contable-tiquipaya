@@ -258,7 +258,7 @@ Avisar a la contadora, si no se hizo: hay diferencias sin explicar en su Excel (
 - **Probado el 20-dic:** respaldo real restaurado con la clave verdadera; «Enforce SSL» activo; corrida manual correcta de punta a punta, con copia en R2 (`respaldo-2026-12-20-2312`).
 - **Corrida automática comprobada:** la del 21-dic empezó a las **12:53**, no a las 03:17 (GitHub atrasa las tareas programadas), y terminó bien, con copia en GitHub y en R2. Hay una copia por día, pero la hora no es fija.
 - PR #1 de ese repo mergeado el 21-dic con aprobación del CTO. El CTO informó que ya configuró en R2 el borrado de `diario/` a los 90 días y el bloqueo de `mensual/`; no se comprobó desde aquí.
-- `scripts/respaldar.sh` tiene una copia idéntica en ese repo: si se cambia una, se cambia la otra.
+- `scripts/respaldar.sh` tiene una copia idéntica en ese repo: si se cambia una, se cambia la otra. **Pendiente desde el 1-ene-2027:** llevar allí la versión que pasa la clave por `PGPASSWORD` y no en los argumentos. `restaurar-respaldo.sh` todavía recibe la URL completa como argumento.
 - **No borrar** `~/smtt-respaldos-clave-privada-age.txt` ni `docs/keys/`: el CTO los conserva a propósito. Nunca se versionan ni se imprimen.
 
 ### Comandos y trampas
@@ -266,7 +266,11 @@ Avisar a la contadora, si no se hizo: hay diferencias sin explicar en su Excel (
 - **Migrar producción**, desde la raíz de `main` y solo con el PR mergeado. Primero con `--dry-run`:
   ```bash
   set -a && . ./.env.produccion && set +a
-  node_modules/.bin/supabase db push --db-url "$SUPABASE_DB_URL" --yes 2>&1 | sed -E 's#postgres(ql)?://[^ ]+#<url>#g'
+  # la clave va en PGPASSWORD y no en el comando, donde la vería cualquier usuario de la máquina
+  # 2>/dev/null: si la URL está mal escrita, Node la imprimiría entera, con la clave
+  export PGPASSWORD="$(node -p 'decodeURIComponent(new URL(process.env.SUPABASE_DB_URL).password)' 2>/dev/null)"
+  URL="$(node -p 'const u=new URL(process.env.SUPABASE_DB_URL);u.password="";u.href' 2>/dev/null)"
+  node_modules/.bin/supabase db push --db-url "${URL:?URL mal escrita en .env.produccion}" --yes 2>&1 | sed -E 's#postgres(ql)?://[^ ]+#<url>#g'
   ```
   Nunca `seed.sql` ni `demo.sql` ahí. Nunca imprimir los valores de `.env.produccion`.
 - **MCP de Supabase:** `supabase-smtt` es este proyecto y se usa solo para leer. El MCP `supabase` a secas es **otro proyecto real (taxi)**: nunca escribir ahí.

@@ -16,31 +16,41 @@ u="${SUPABASE_DB_URL//[^@]/}"
 [ "${#u}" -le 1 ] || { echo "SUPABASE_DB_URL tiene más de una @: la clave debe ir codificada (%40)" >&2; exit 1; }
 
 # La URL no se imprime: la salida de error de cada comando va a un archivo y solo se muestra con la URL, el host y la clave tachados.
-pw="${SUPABASE_DB_URL#*://*:}"; pw="${pw%%@*}"
+cred="${SUPABASE_DB_URL#*://}"; cred="${cred%@*}"
+pw=""; clave=""; url="$SUPABASE_DB_URL"
+if [ -n "$u" ] && [[ "$cred" == *:* ]]; then
+  pw="${cred#*:}"
+  resto="${pw//%[0-9a-fA-F][0-9a-fA-F]/}"
+  if [[ "$resto" == *%* || "$pw" == *%00* ]]; then echo "SUPABASE_DB_URL: la clave tiene un % mal codificado (un % literal se escribe %25)" >&2; exit 1; fi
+  # La clave va en PGPASSWORD, sin codificar, y no en la URL: los argumentos de un comando los ve cualquier usuario de la máquina.
+  clave="${pw//\\/\\\\}"; printf -v clave '%b' "${clave//%/\\x}"
+  url="${SUPABASE_DB_URL%%://*}://${cred%%:*}@${SUPABASE_DB_URL##*@}"
+  export PGPASSWORD="$clave"
+fi
 host="${SUPABASE_DB_URL##*@}"; host="${host%%[:/]*}"
 ejecutar() {
   local destino="$1"; shift
   if ! "$@" >"$T/$destino" 2>"$T/err"; then
     local e; e=$(<"$T/err")
-    e="${e//"$SUPABASE_DB_URL"/<url>}"; [ -n "$pw" ] && e="${e//"$pw"/<clave>}"; [ -n "$host" ] && e="${e//"$host"/<host>}"
+    e="${e//"$SUPABASE_DB_URL"/<url>}"; e="${e//"$url"/<url>}"; [ -n "$pw" ] && e="${e//"$pw"/<clave>}"; [ -n "$clave" ] && e="${e//"$clave"/<clave>}"; [ -n "$host" ] && e="${e//"$host"/<host>}"
     echo "falló: $destino" >&2; echo "$e" >&2; exit 1
   fi
 }
 
 # lista de versiones antes y después del volcado de datos: si una migración se aplicó a mitad, el respaldo no es coherente
 VERSIONES="select version from supabase_migrations.schema_migrations order by 1"
-ejecutar migraciones.txt psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -Atq -c "$VERSIONES"
+ejecutar migraciones.txt psql "$url" -v ON_ERROR_STOP=1 -Atq -c "$VERSIONES"
 # historial completo (la columna statements trae el SQL de cada migración): permite reconstruir sin el repo de código.
 # migraciones.sql = DDL del esquema + filas, para cargarlo tal cual en una base vacía (el volcado solo de datos no crea la tabla)
-ejecutar migraciones_ddl.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --schema supabase_migrations
-ejecutar migraciones_datos.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --data-only --schema supabase_migrations
+ejecutar migraciones_ddl.sql "$SB" db dump --remote="$url" --schema supabase_migrations
+ejecutar migraciones_datos.sql "$SB" db dump --remote="$url" --data-only --schema supabase_migrations
 cat "$T/migraciones_ddl.sql" "$T/migraciones_datos.sql" >"$T/migraciones.sql"
 # datos de app (negocio) y auth (usuarios, identidades): el CLI antepone session_replication_role=replica y usa el pg_dump de la versión del servidor
-ejecutar datos.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --data-only --schema app,auth
-ejecutar migraciones_despues.txt psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -Atq -c "$VERSIONES"
+ejecutar datos.sql "$SB" db dump --remote="$url" --data-only --schema app,auth
+ejecutar migraciones_despues.txt psql "$url" -v ON_ERROR_STOP=1 -Atq -c "$VERSIONES"
 # esquema (app y public, las funciones públicas son la API) y roles: referencia forense; el restaurador exige las migraciones ya aplicadas
-ejecutar esquema.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --schema app,public
-ejecutar roles.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --role-only
+ejecutar esquema.sql "$SB" db dump --remote="$url" --schema app,public
+ejecutar roles.sql "$SB" db dump --remote="$url" --role-only
 
 # Un volcado casi vacío o sin las tablas clave se trata como fallo, para que GitHub avise.
 cmp -s "$T/migraciones.txt" "$T/migraciones_despues.txt" || { echo "las migraciones cambiaron durante el volcado: repita el respaldo" >&2; exit 1; }
