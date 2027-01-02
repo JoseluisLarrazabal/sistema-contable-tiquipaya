@@ -50,4 +50,8 @@ Las cuentas cuadran. Se encontraron y corrigieron dos defectos; ninguno había d
 
 ## No verificado
 
-Impresión en papel, Windows y concurrencia con muchos usuarios a la vez en producción. Del tiempo de «Falta pagar» en producción se ve la mejora cuando se use.
+Impresión en papel, Windows y concurrencia con muchos usuarios a la vez en producción.
+
+## Publicado
+
+El 1-ene-2027 hacia las 20:08, con el PR #232 y el permiso permanente del CTO. Respaldo previo `~/respaldos-smtt/respaldo-2027-01-01-2003.tar.age`, comprobado que se abre. En producción, los cálculos internos de «Falta pagar» tardaron entre 0,45 y 0,58 s cada uno. No se midió la pantalla completa con una sesión real. No hay marcha atrás por migración: se corrige con otra o se restaura el respaldo.
