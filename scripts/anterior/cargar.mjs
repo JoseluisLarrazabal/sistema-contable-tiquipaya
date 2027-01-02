@@ -82,9 +82,9 @@ const idDe = (q) => q.id ?? creadas.get(q.nueva);
 for (const d of plan.deudas) {
   await llamar("crear_obligacion_sin_efectivo", { p_clave: `anterior-${d.origen}`, p_datos: {
     tipo: "cobrar", persona_id: idDe(d.quien), vehiculo_id: d.vehiculo, cuenta: e.CUENTA_DEUDAS, contrapartida: { cuenta: e.CUENTA_PUENTE }, moneda: "BOB",
-    importe: bs(d.cuotas.reduce((t, c) => t + Math.round(c.importe * 100), 0)), fecha: FECHA, respaldo: `Recibo ${d.recibo} del sistema anterior`,
+    importe: Number(bs(d.cuotas.reduce((t, c) => t + Math.round(c.importe * 100), 0))), fecha: FECHA, respaldo: `Recibo ${d.recibo} del sistema anterior`,
     descripcion: `${d.concepto} (saldo del sistema anterior; total Bs ${d.total.toFixed(2)}, pagado Bs ${d.pagado.toFixed(2)})`.slice(0, 500),
-    cuotas: d.cuotas.map((c) => ({ vencimiento: c.vence, importe: c.importe.toFixed(2) })),
+    cuotas: d.cuotas.map((c) => ({ vencimiento: c.vence, importe: Number(c.importe.toFixed(2)) })),
   } });
 }
 const codigo = new Map((await leido()).personas.map((p) => [p.id, p.codigo])), TANDA = 200; // el tope de filas de una carga de apertura

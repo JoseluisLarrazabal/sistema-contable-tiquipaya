@@ -39,7 +39,7 @@ ESQUEMA = {
     "CT_CONTABIL": "CN_SERIE CN_CTA CN_NOM", "CT_DOCUMENT": "DC_SERIE DC_TIP DC_NUM DC_FECHA DC_GLOSA DC_NULO",
     "CT_TRANSA": "TR_ID TR_CORR TR_SERCTA TR_GLOSA TR_MN",
     "OI_DEVOLUAHORRO": "DE_ID DE_IDSOC DE_FECHA DE_MONTO DE_DETALLE DE_ESTADO DE_NRO",
-    "OI_KARDEX": "KA_IDCO KA_IDAUX KA_OP KA_FECHA KA_MN", "IN_INVENTARIO": "IN_CODIGO IN_NOMBRE IN_UNIDAD IN_STOCK IN_PRECOSTO IN_PREVENTA"}
+    "OI_KARDEX": "KA_IDCO KA_IDAUX KA_OP KA_FECHA KA_MN"}
 asiento = {"CT_CONTABIL": [(1, "111", "Caja"), (2, "411", "Ingreso")], "CT_DOCUMENT": [(9, "CI", 1, "2025-01-05", "Cobro", 0)],
            "CT_TRANSA": [(9, 1, 1, "x", 90.0), (9, 2, 2, "x", -90.0)]}
 socio = [(1, "SOCIO DE PRUEBA", "(0) 1234-ABC"), (2, "OTRO DE PRUEBA", "5678DEF")]
@@ -65,8 +65,7 @@ datos = [
                       (3, "2026-06-01", "Cobranza CxC", "", "OTRO DE PRUEBA", "1", "E", 150.0, 0), (4, "2026-06-02", "LUZ", "Mes de mayo", "EMPRESA", "7", "B", -50.0, 0),
                       (5, "2026-05-03", "Ventas", "", "", "3", "E", 20.0, 5)],
      "OI_DEVOLUAHORRO": [(1, 2, "2026-12-01", 5.0, "", "R", 1), (2, 2, "2026-12-01", 15.0, "", "N", 2)],
-     "OI_KARDEX": [(4, 2, "C", "2026-06-01", 100.0), (4, 2, "C", "2026-07-01", 100.0), (4, 2, "C", "2027-01-01", 100.0), (4, 2, "A", "2026-06-01", -150.0)],
-     "IN_INVENTARIO": [("M1", "LETRERO", "PZA", 3, 10.0, 15.0), ("M2", "AGOTADO", "PZA", 0, 10.0, 15.0)]}]
+     "OI_KARDEX": [(4, 2, "C", "2026-06-01", 100.0), (4, 2, "C", "2026-07-01", 100.0), (4, 2, "C", "2027-01-01", 100.0), (4, 2, "A", "2026-06-01", -150.0)]}]
 with tempfile.TemporaryDirectory() as d:
     rutas = []
     for n, tablas in enumerate(datos, 1):
@@ -89,7 +88,6 @@ assert v["semanas"] == {"1234ABC": {"hoja": 3}, "4444XYZ": {"hoja": 1}}, v["sema
 assert v["adelantadas"] == {"1234ABC": [{"cobra": "hoja", "semanas": 1, "fecha": "2026-12-29", "recibo": "HR-2"}]}
 assert [(a["placa"], a["2026"], a["2027"]) for a in v["ahorro"]] == [("5678DEF", 15.0, 0.0)], v["ahorro"]
 assert [x["cuotas"] for x in v["deudas"]] == [[{"vence": "2026-07-01", "importe": 50.0}, {"vence": "2027-01-01", "importe": 100.0}]]
-assert [x["codigo"] for x in v["material"]] == ["M1"]
 # La venta a crédito no suma; su pago sí. El anulado queda en el historial y fuera del total.
 assert k["2026 cobro"] == {"filas": 8, "bs": 630.0} and k["2026 egreso"]["bs"] == 50.0, k
 assert sum(cobros[0] for cobros in k["caja"].values()) == 90 + 630.0

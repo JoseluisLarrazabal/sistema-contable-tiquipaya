@@ -120,7 +120,7 @@ def asientos(base, db, vistos):
 
 
 def vivo(bases):
-    """Lo que sigue operando, por placa: semanas de 2026 y 2027, ahorro, deudas y material."""
+    """Lo que sigue operando, por placa: semanas de 2026 y 2027, ahorro y deudas. El material no: las tres existencias que guarda la base no cuadran entre sí, se cuenta."""
     semanas, adelantadas, ahorro, devuelto = defaultdict(Counter), defaultdict(list), defaultdict(Counter), Counter()
     sin_placa = Counter()
     fichas = {i: (texto(n), placa(c), texto(c, 40)) for i, n, c in bases[-1][1].execute("select PR_IDSUB, PR_NOMBRE, PR_CODIGO from IN_PROVEEDOR")}
@@ -173,10 +173,8 @@ def vivo(bases):
         if viejo or por[GESTION + 1]:
             nombre, _, cod = fichas.get(sub, (None, None, None))
             ahorros.append({"nombre": nombre, "placa": pl, "ficha": cod, str(GESTION): viejo / 100, str(GESTION + 1): por[GESTION + 1] / 100})
-    material = [{"codigo": texto(c, 40), "nombre": texto(n), "unidad": texto(u, 30), "cantidad": s, "costo": p, "precio": v} for c, n, u, s, p, v in
-                db.execute("select IN_CODIGO, IN_NOMBRE, IN_UNIDAD, IN_STOCK, IN_PRECOSTO, IN_PREVENTA from IN_INVENTARIO where IN_STOCK > 0 order by IN_CODIGO")]
     return {"semanas": {p: dict(c) for p, c in semanas.items()}, "adelantadas": dict(adelantadas), "ahorro": ahorros, "deudas": deudas,
-            "a_favor": a_favor, "material": material, "sin_placa": dict(sin_placa),
+            "a_favor": a_favor, "sin_placa": dict(sin_placa),
             "fichas": [{"nombre": n, "placa": p, "ficha": c} for n, p, c in fichas.values()]}
 
 
@@ -209,7 +207,7 @@ def main(rutas, carpeta):
                       "adelantadas": sum(x["semanas"] for l in v["adelantadas"].values() for x in l), "deudas": len(v["deudas"]),
                       "deudas_bs": round(sum(c["importe"] for d in v["deudas"] for c in d["cuotas"]), 2), "a_favor": len(v["a_favor"]),
                       "ahorro_bs": [round(sum(a[str(g)] for a in v["ahorro"]), 2) for g in (GESTION, GESTION + 1)],
-                      "material": len(v["material"]), "material_bs": round(sum(m["cantidad"] * m["costo"] for m in v["material"]), 2), "sin_placa": v["sin_placa"]}
+                      "sin_placa": v["sin_placa"]}
     with open(f"{carpeta}/control.json", "w", encoding="utf-8") as f:
         json.dump(salida, f, ensure_ascii=False, indent=1)
     print(json.dumps(salida, ensure_ascii=False, indent=1))
