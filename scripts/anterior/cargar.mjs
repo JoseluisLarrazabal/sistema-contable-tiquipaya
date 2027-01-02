@@ -4,7 +4,8 @@
 //   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY   el proyecto
 //   CON_CORREO, CON_CLAVE   un usuario de Contabilidad
 //   CARPETA                 la que escribió preparar.py
-//   CUENTA_DEUDAS, CUENTA_PUENTE   por cobrar a socios y patrimonio de apertura
+//   CUENTA_DEUDAS, CUENTA_PUENTE, CUENTA_PRESTAMO   por cobrar a socios, patrimonio de apertura y préstamos por pagar en dólares
+// La base no dice el saldo de lo que debe el sindicato: va a mano en CARPETA/prestamos.json, [{ origen, nombre, concepto, importe, tasa }], en dólares.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -20,13 +21,14 @@ function salir(m) {
 process.on("uncaughtException", (x) => salir(x.message));
 const args = process.argv.slice(2), aplicar = args.includes("--aplicar");
 if (args.some((a) => a !== "--aplicar")) salir("el único argumento es --aplicar.");
-const faltan = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "CON_CORREO", "CON_CLAVE", "CARPETA", "CUENTA_DEUDAS", "CUENTA_PUENTE"].filter((v) => !e[v]);
+const faltan = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "CON_CORREO", "CON_CLAVE", "CARPETA", "CUENTA_DEUDAS", "CUENTA_PUENTE", "CUENTA_PRESTAMO"].filter((v) => !e[v]);
 if (faltan.length) salir(`faltan variables de entorno: ${faltan.join(", ")}.`);
 const destino = new URL(url);
 if (destino.protocol !== "https:" && !["127.0.0.1", "localhost"].includes(destino.hostname)) salir("NEXT_PUBLIC_SUPABASE_URL debe usar https:// (http solo en local).");
 const carpeta = realpathSync(e.CARPETA);
 for (let d = carpeta; d !== dirname(d); d = dirname(d)) if (existsSync(join(d, ".git"))) salir("la carpeta tiene datos personales: guárdala fuera de cualquier repositorio.");
 const vivo = JSON.parse(readFileSync(join(carpeta, "vivo.json"), "utf8"));
+vivo.prestamos = JSON.parse(readFileSync(join(carpeta, "prestamos.json"), "utf8"));
 console.log(`Proyecto: ${destino.host}\nModo: ${aplicar ? "APLICAR (escribe)" : "solo revisar (no escribe)"}`);
 
 const sb = createClient(url, publicable, { auth: { persistSession: false, autoRefreshToken: true } });
@@ -61,6 +63,7 @@ console.log(`Organización: ${ctx.org_nombre}
 Semanas de ${GESTION}: ${plan.previas.length} vehículos por anotar (${plan.previas.filter((p) => p.hojas === 0).length} con 0).
 Semanas de ${GESTION + 1} ya cobradas: ${plan.adelantadas.reduce((n, a) => n + a.semanas.length, 0)} de ${plan.adelantadas.length} cobros, y ${plan.anuales.length} volquetas con el año pagado.
 Deudas: ${plan.deudas.length} por Bs ${bs(totalDeuda)}. Ahorro: ${plan.ahorros.length} personas, Bs ${bs(plan.ahorros.reduce((t, a) => t + a.centavos, 0))}.
+Préstamos por pagar: ${plan.prestamos.length} por USD ${plan.prestamos.reduce((t, d) => t + d.importe, 0).toFixed(2)}.
 Personas nuevas: ${plan.nuevas.size}.`);
 const celda = (x) => `"${String(x ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
 const detalle = join(carpeta, "por-revisar.csv");
@@ -87,6 +90,9 @@ for (const d of plan.deudas) {
     cuotas: d.cuotas.map((c) => ({ vencimiento: c.vence, importe: Number(c.importe.toFixed(2)) })),
   } });
 }
+for (const d of plan.prestamos) await llamar("crear_obligacion_sin_efectivo", { p_clave: `anterior-prestamo-${d.origen}`, p_datos: {
+  tipo: "pagar", persona_id: idDe(d.quien), cuenta: e.CUENTA_PRESTAMO, contrapartida: { cuenta: e.CUENTA_PUENTE }, moneda: "USD", importe: d.importe, tasa_pactada: d.tasa, fecha: FECHA, descripcion: d.concepto,
+} });
 const codigo = new Map((await leido()).personas.map((p) => [p.id, p.codigo])), TANDA = 200; // el tope de filas de una carga de apertura
 for (let i = 0; i < plan.ahorros.length; i += TANDA) {
   const k = `anterior-ahorro-${i / TANDA + 1}`;

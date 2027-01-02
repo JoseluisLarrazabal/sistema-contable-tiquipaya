@@ -57,11 +57,12 @@ export function planificar(vivo, hay) {
     return { nueva: clave(nombre) };
   }
   const deudas = vivo.deudas.map((d) => ({ ...d, quien: persona(d), vehiculo: porPlaca.get(d.placa)?.id ?? null }));
+  const prestamos = (vivo.prestamos ?? []).map((d) => ({ ...d, quien: persona(d) }));
   const ahorros = new Map();
   for (const a of vivo.ahorro) {
     const quien = persona(a), k = quien.id ?? quien.nueva, x = ahorros.get(k) ?? { quien, centavos: 0 };
     x.centavos += Math.round((a[GESTION] + a[GESTION + 1]) * 100);
     ahorros.set(k, x);
   }
-  return { previas, adelantadas, anuales, deudas, ahorros: [...ahorros.values()].filter((a) => a.centavos > 0), nuevas, dudas };
+  return { previas, adelantadas, anuales, deudas, prestamos, ahorros: [...ahorros.values()].filter((a) => a.centavos > 0), nuevas, dudas };
 }

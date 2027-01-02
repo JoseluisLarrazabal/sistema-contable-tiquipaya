@@ -22,6 +22,7 @@ test("qué se escribe de la base anterior", () => {
   assert.deepEqual(p.dudas.map((d) => d.dato), ["3333CCC", "4444DDD", "6666FFF", "9999ZZZ"]);
   assert.deepEqual(p.adelantadas.map((a) => a.semanas), [[1], [2, 3]]);
   assert.deepEqual(p.anuales.map((a) => a.id), [7]);
+  assert.deepEqual(planificar({ ...vivo, prestamos: [{ nombre: "OTRA PERSONA", importe: 10 }] }, hay).prestamos.map((d) => d.quien), [{ id: "p9" }]);
   // La deuda sigue a la persona, no a la placa que hoy es de otro.
   assert.deepEqual(p.deudas.map((d) => d.quien), [{ id: "t2" }, { nueva: "SOLO EN LA BASE" }, { id: "p9" }]);
   assert.deepEqual(p.ahorros, [{ quien: { id: "t2" }, centavos: 3150 }]);

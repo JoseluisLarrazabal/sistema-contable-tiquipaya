@@ -14,7 +14,7 @@ Cargar la base del sistema anterior hasta el 31-dic-2026 (el último cobro es de
    - La volqueta paga el año de una vez: se anota con 52 en `app.hoja_previa` de 2027. Dos recibos anuales de 2027 del mismo vehículo cuentan como 2026 y 2027.
 5. **Planes de pago vivos:** `crear_obligacion_sin_efectivo`, con sus cuotas pendientes. **Ahorro:** saldos de apertura (`registrar_apertura`); entra a la caja de ahorros con su pasivo, así que al cargar lo contado esa caja no se carga otra vez ([`plan-apertura.md`](plan-apertura.md)).
    - **Material: no sale de la base.** Las tres existencias que guarda no cuadran entre sí y hay artículos en negativo. Entra con un conteo, como la caja.
-   - **Préstamo del sindicato:** pendiente, falta el acreedor y la tasa a la que se lleva a libros.
+   - **Préstamo del sindicato (CTO, 2-ene):** se carga en dólares a nombre de quien cobra el interés mensual en la base, a la tasa oficial del 31-dic-2026. Se corrige después en Cuentas: la persona o la cuenta con «Pasar a otra cuenta o persona»; la tasa o el importe, anulando el origen y registrándola de nuevo, mientras no tenga pagos.
 6. **Caja y bancos:** la base no guarda el saldo. Entran con lo contado y los extractos al 31-dic, cuando estén.
 7. **Historial 2022-2026:** tablas aparte, solo lectura, fuera de los libros, cajas, numeración y estados financieros.
 8. **Numeración:** empieza en 1, como cada año en el sistema anterior.
