@@ -4,7 +4,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Actualizado el 1-ene-2027. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 2-ene-2027. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
@@ -22,7 +22,7 @@ Actualizado el 1-ene-2027. Con este archivo, los planes que enlaza, Linear y git
 
 **Revisión de UI/UX (CTO, 1-ene-2027): [`revision-ui-1-ene.md`](revision-ui-1-ene.md).** Espacios, colores con significado fijo, volver, tablas y movimiento corto en toda la app, sin migración y sin cambiar el papel. Ahí está qué significa cada color: lo nuevo debe respetarlo.
 
-**Retomar aquí (2-ene-2027): continuidad desde el sistema anterior, aprobada por el CTO.** Se carga su base hasta el 31-dic-2026 con sus deudores; se acabó el «0 km». Plan, decisiones y pasos: [`plan-continuidad.md`](plan-continuidad.md). Rama `feat/continuidad-sistema-anterior`. En producción no se cargó nada todavía.
+**Retomar aquí (2-ene-2027): continuidad desde el sistema anterior, aprobada por el CTO.** Se carga su base hasta el 31-dic-2026 con sus deudores; se acabó el «0 km». Plan, decisiones y pasos: [`plan-continuidad.md`](plan-continuidad.md). Programas, tablas y pantallas hechos y ensayados completos en una copia local (resultado en el plan). **En producción no se cargó nada todavía.** Falta, en orden: publicar; permiso del CTO para borrar los movimientos de prueba del 31-dic; respaldo; cargar lo vivo y comprobar; cargar el historial. Después: caja, bancos y material con lo contado, y el préstamo del sindicato.
 
 **Correcciones del 31-dic por la noche (CTO y CEO, 17 puntos con captura): [`plan-correcciones-31-dic.md`](plan-correcciones-31-dic.md).** Publicada la posición de la hoja de ruta (#227): falta confirmarla con una hoja impresa. En #228, sin migración: buscador en las cuentas de una deuda nueva, en «Comprar material» y en «Existencia inicial»; en Reportes se marcan otra vez varias cajas, también bancos, y «Arqueo» saca una hoja por caja sin sumarlas; lo movido con cajas no marcadas tiene su renglón; el Kardex de ahorros se filtra por socio; la compra pide costo unitario (hasta 4 decimales) y calcula el total; «Otros ingresos» tiene efectivo y vuelto, y no registra si no alcanza; el Kardex dice «Pendiente» y ya no muestra la fecha de carga como ingreso al sindicato; «Falta pagar» baja en Excel (los roles que ya descargan; la auxiliar no). **Límite:** con más de 100 unidades hay totales de factura que 4 decimales no alcanzan. Con ocho migraciones, que van antes que la web: sin precierre no hay arqueo; la compra de material lleva número de egreso y comprobante; el asiento imprime su recibo, comprobante u hoja; «DH» en la hoja de ruta; desde qué semana ahorra, en Cobrar, en el recibo y en las fichas; «Pagaron» por la fecha del cobro; frecuencia por adelantado de toda la gestión en curso; y Cobrar dice siempre cómo quedó la gestión anterior. Al dar de baja un vehículo o a un socio, la ficha avisa de las semanas ya pagadas (CTO, 1-ene). **Queda por decidir:** DEC-24, antes de diciembre de 2027.
 

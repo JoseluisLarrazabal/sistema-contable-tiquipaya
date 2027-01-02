@@ -11,7 +11,10 @@ Cargar la base del sistema anterior hasta el 31-dic-2026 (el último cobro es de
    - Las `F` de 2026 dicen gestión 2025 porque ese año el parámetro no se actualizó; en 2024 y 2025 llevaban el año en curso.
 3. **La regla no cambia:** quien no llegó a 48 nivela antes de su primera hoja de 2027. De 2025 hacia atrás no se exige.
 4. **Semanas de 2027 ya cobradas allá:** tabla nueva `app.semana_previa`. Cuentan como pagadas, sin operación de caja ni número de recibo de aquí.
-5. **Planes de pago vivos, ahorro y préstamo del sindicato:** saldos de apertura (`registrar_apertura`), con sus cuotas. Material: existencia inicial.
+   - La volqueta paga el año de una vez: se anota con 52 en `app.hoja_previa` de 2027. Dos recibos anuales de 2027 del mismo vehículo cuentan como 2026 y 2027.
+5. **Planes de pago vivos:** `crear_obligacion_sin_efectivo`, con sus cuotas pendientes. **Ahorro:** saldos de apertura (`registrar_apertura`); entra a la caja de ahorros con su pasivo, así que al cargar lo contado esa caja no se carga otra vez ([`plan-apertura.md`](plan-apertura.md)).
+   - **Material: no sale de la base.** Las tres existencias que guarda no cuadran entre sí y hay artículos en negativo. Entra con un conteo, como la caja.
+   - **Préstamo del sindicato:** pendiente, falta el acreedor y la tasa a la que se lleva a libros.
 6. **Caja y bancos:** la base no guarda el saldo. Entran con lo contado y los extractos al 31-dic, cuando estén.
 7. **Historial 2022-2026:** tablas aparte, solo lectura, fuera de los libros, cajas, numeración y estados financieros.
 8. **Numeración:** empieza en 1, como cada año en el sistema anterior.
@@ -35,6 +38,17 @@ Cargar la base del sistema anterior hasta el 31-dic-2026 (el último cobro es de
 
 ## Verificación
 pgTAP y concurrencia en verde, `tsc`, pruebas y build; totales del ensayo iguales a los de origen; en pantalla, un deudor no compra 2027 hasta nivelar, una semana de 2027 ya pagada no se ofrece y una deuda viva se cobra por cuotas.
+
+## Ensayo del 2-ene-2027 (copia local de producción)
+- Historial: 246.511 líneas y 74.677 asientos en 15 segundos; los totales de los cinco años son iguales a los de origen. Ocupa 146 MB; la base completa queda en 188 MB.
+- Lo vivo: carga en segundos, cuadra con el origen y repetirla no duplica nada.
+- En ventanilla: quien debe 2026 no compra 2027, nivela y entonces compra; la semana ya pagada se rechaza con su recibo anterior; una deuda se cobra por partes.
+- 64 de los 74.677 asientos ya venían descuadrados: se muestran como estaban, no entran a los libros.
+
+## Cómo se carga
+1. `python3 -I scripts/anterior/leer.py base.sql salida.db` (las tres) y `python3 -I scripts/anterior/preparar.py 1.db 2.db 3.db carpeta`, fuera del repositorio.
+2. `node --env-file=… scripts/anterior/cargar.mjs`, y otra vez con `--aplicar`.
+3. `PGPASSWORD=… scripts/anterior/historial.sh carpeta URL-sin-clave ORGANIZACIÓN`, y otra vez con `--aplicar`.
 
 ## Cómo se revierte
 Lo vivo entra por cargas que se anulan con motivo; el historial se vacía sin tocar nada más. Antes de cargar se hace un respaldo.
