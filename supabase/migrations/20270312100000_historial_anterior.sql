@@ -74,11 +74,11 @@ as $$
   from regexp_split_to_table(translate(lower(btrim(p_texto)), 'áéíóúüñ', 'aeiouun'), '\s+') p
 $$;
 
--- El único sitio con las condiciones de los movimientos: lo usan la lista y el resumen. Con cuerpo SQL estándar y sin «set search_path» para que
--- el planificador la abra dentro de quien la llama (los nombres quedan resueltos al crearla).
+-- El único sitio con las condiciones de los movimientos: lo usan la lista y el resumen. Cada uno la llama una sola vez: con «set search_path» el
+-- planificador no la abre dentro de quien la llama y cada llamada recorre la tabla.
 create function app.anterior_filtrado(p_org uuid, p_desde date, p_hasta date, p_tipo text, p_concepto text, p_texto text, p_vehiculo uuid, p_persona uuid)
 returns setof app.anterior_movimiento
-language sql stable parallel safe
+language sql stable parallel safe set search_path = ''
 begin atomic
   select * from app.anterior_movimiento m
   where m.org_id = p_org
@@ -157,21 +157,20 @@ begin
     raise exception 'pide una página de 1 a 5000 filas' using errcode = 'P0001';
   end if;
 
+  with f as materialized (select * from app.anterior_filtrado(v_org, p_desde, p_hasta, p_tipo, p_concepto, v_texto, p_vehiculo, p_persona))
   select jsonb_build_object(
            'total', count(*) filter (where v_anulados or not m.anulado),
            'anulados', count(*) filter (where m.anulado),
            'ingresos', coalesce(sum(m.importe) filter (where m.tipo = 'cobro' and not m.anulado), 0),
            'egresos', coalesce(sum(m.importe) filter (where m.tipo = 'egreso' and not m.anulado), 0),
-           'devoluciones', coalesce(sum(m.importe) filter (where m.tipo = 'devolucion_ahorro' and not m.anulado), 0))
+           'devoluciones', coalesce(sum(m.importe) filter (where m.tipo = 'devolucion_ahorro' and not m.anulado), 0),
+           'filas', (select coalesce(jsonb_agg(to_jsonb(x) - 'org_id' order by x.fecha desc, x.base, x.tipo, x.origen_id desc, x.linea), '[]'::jsonb)
+                     from (select * from f where v_anulados or not f.anulado
+                           order by f.fecha desc, f.base, f.tipo, f.origen_id desc, f.linea
+                           limit p_limite offset (p_pagina - 1)::bigint * p_limite) x))
     into v_res
-  from app.anterior_filtrado(v_org, p_desde, p_hasta, p_tipo, p_concepto, v_texto, p_vehiculo, p_persona) m;
-
-  return v_res || jsonb_build_object('filas', (
-    select coalesce(jsonb_agg(to_jsonb(x) - 'org_id' order by x.fecha desc, x.base, x.tipo, x.origen_id desc, x.linea), '[]'::jsonb)
-    from (select m.* from app.anterior_filtrado(v_org, p_desde, p_hasta, p_tipo, p_concepto, v_texto, p_vehiculo, p_persona) m
-          where v_anulados or not m.anulado
-          order by m.fecha desc, m.base, m.tipo, m.origen_id desc, m.linea
-          limit p_limite offset (p_pagina - 1)::bigint * p_limite) x));
+  from f m;
+  return v_res;
 end $$;
 
 -- [{anio, tipo, concepto, lineas, importe}] con los mismos filtros, sin lo anulado. El año es el de la fecha en que se cobró o pagó.
