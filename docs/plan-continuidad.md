@@ -54,6 +54,7 @@ pgTAP y concurrencia en verde, `tsc`, pruebas y build; totales del ensayo iguale
 - **Borrado:** la migración encontró exactamente lo inventariado. Movimientos, asientos, deudas, existencias y numeración en cero; socios y vehículos, intactos; ninguna protección quedó apagada.
 - **Lo vivo:** lo cargó el CTO con el usuario de Contabilidad. Semanas, deudas, ahorro y saldos por cuenta son iguales a los del ensayo.
 - **Historial:** 246.511 líneas y 74.677 asientos en 1,5 minutos, con los mismos totales por año que el origen. La base queda en 216 MB.
+- **Respaldo posterior:** `~/respaldos-smtt/respaldo-2027-01-02-0231-continuidad-cargada.tar.age`, descifrado y con las tablas nuevas dentro. Pesa diez veces más que antes: ver [`respaldo.md`](respaldo.md).
 - **Límite conocido:** buscar un nombre en los cinco años a la vez tarda entre 2,5 y 5,3 segundos; el máximo por consulta es 8. Con un año elegido, menos de 1. Si llega a cortarse, hace falta un índice de texto.
 - **No comprobado:** las pantallas de producción con un usuario real; se probaron en la copia local con los mismos datos.
 
