@@ -67,7 +67,7 @@ Préstamos por pagar: ${plan.prestamos.length} por USD ${plan.prestamos.reduce((
 Personas nuevas: ${plan.nuevas.size}.`);
 const celda = (x) => `"${String(x ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
 const detalle = join(carpeta, "por-revisar.csv");
-writeFileSync(detalle, "\uFEFF" + [["que", "dato", "motivo"], ...plan.dudas.map((d) => [d.que, d.dato, d.motivo]), ...[...plan.nuevas.values()].map((n) => ["persona nueva", n, ""])].map((f) => f.map(celda).join(";")).join("\r\n"), { mode: 0o600 });
+writeFileSync(detalle, "\uFEFF" + [["que", "dato", "motivo", "nota"], ...plan.dudas.map((d) => [d.que, d.dato, d.motivo, d.nota]), ...[...plan.nuevas.values()].map((n) => ["persona nueva", n, "", ""])].map((f) => f.map(celda).join(";")).join("\r\n"), { mode: 0o600 });
 for (const [m, l] of Object.entries(Object.groupBy(plan.dudas, (d) => `${d.que}: ${d.motivo}`))) console.log(`  ${l.length} · ${m}`);
 console.log(`Detalle: ${detalle}`);
 if (!aplicar) {

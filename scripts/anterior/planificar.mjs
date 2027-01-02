@@ -20,7 +20,8 @@ export const parecido = (a, b) => {
 };
 
 export function planificar(vivo, hay) {
-  const dudas = [], duda = (que, dato, motivo) => dudas.push({ que, dato, motivo });
+  // «motivo» sale contado en la consola: sin nombres ni importes. Lo propio de cada caso va en «nota», solo al archivo.
+  const dudas = [], duda = (que, dato, motivo, nota = "") => dudas.push({ que, dato, motivo, nota });
   const porPlaca = new Map(hay.vehiculos.filter((v) => v.placa_actual).map((v) => [placa(v.placa_actual), v]));
   const previa = new Map(hay.previas.filter((p) => p.gestion === GESTION).map((p) => [p.vehiculo_id, p]));
   const enBase = new Set(vivo.fichas.map((f) => f.placa).filter(Boolean));
@@ -35,9 +36,9 @@ export function planificar(vivo, hay) {
     const dosAnuales = v.modalidad === "volqueta" && !suyas && (vivo.adelantadas[p] ?? []).filter((c) => c.cobra === "frecuencia_volqueta").length > 1;
     const pagadas = suyas?.[COBRA[v.modalidad]] ?? (dosAnuales ? 52 : 0);
     if (suyas && !pagadas) { duda("semanas de 2026", p, `aquí es ${v.modalidad} y allá pagó como ${Object.keys(suyas).join(" y ")}: no se toca`); continue; }
-    if (suyas && Object.keys(suyas).length > 1) duda("semanas de 2026", p, `cambió de modalidad: pagó ${Object.entries(suyas).map(([k, n]) => `${n} como ${k}`).join(" y ")}; se cargan ${Math.min(pagadas, 52)}`);
+    if (suyas && Object.keys(suyas).length > 1) duda("semanas de 2026", p, "pagó con dos modalidades: se carga solo la de hoy", `pagó ${Object.entries(suyas).map(([k, n]) => `${n} como ${k}`).join(" y ")}; se cargan ${Math.min(pagadas, 52)}`);
     const hojas = Math.min(pagadas, 52), ya = previa.get(v.id);
-    if (ya && !ya.exento && ya.hojas !== hojas && ya.motivo !== MOTIVO) { duda("semanas de 2026", p, `aquí se anotaron ${ya.hojas} a mano y la base dice ${hojas}: queda lo de aquí`); continue; }
+    if (ya && !ya.exento && ya.hojas !== hojas && ya.motivo !== MOTIVO) { duda("semanas de 2026", p, "se anotó otra cantidad a mano: queda lo de aquí", `aquí ${ya.hojas}, la base dice ${hojas}`); continue; }
     if (!ya || ya.exento || ya.hojas !== hojas) previas.push({ id: v.id, placa: p, hojas });
   }
   for (const p of Object.keys(vivo.semanas)) if (!porPlaca.has(p)) duda("semanas de 2026", p, "esa placa no está en el sistema");
@@ -66,11 +67,11 @@ export function planificar(vivo, hay) {
     if (iguales.length === 1) return { id: iguales[0].id };
     if (iguales.length > 1) { // no se adivina a quién cargarle dinero: la carga se detiene
       homonimos.add(nombre);
-      duda("persona", nombre, `hay ${iguales.length} con ese nombre y ninguna es titular de la placa ${p ?? ""}`);
+      duda("persona", nombre, "hay más de una con ese nombre y ninguna es titular de la placa", `${iguales.length} personas, placa ${p ?? "sin placa"}`);
       return {};
     }
     if (v?.titular_id && parecido(v.titular_nombre, nombre)) {
-      duda("persona", nombre, `se carga al titular de la placa, escrito aquí «${v.titular_nombre}»`);
+      duda("persona", nombre, "se carga al titular de la placa, escrito aquí con una diferencia", v.titular_nombre);
       return { id: v.titular_id };
     }
     nuevas.set(clave(nombre), nombre);
@@ -84,7 +85,7 @@ export function planificar(vivo, hay) {
     x.centavos += Math.round((a[GESTION] + a[GESTION + 1]) * 100);
     ahorros.set(k, x);
   }
-  for (const a of vivo.a_favor ?? []) duda("pago de más", a.nombre, `pagó Bs ${a.sobra.toFixed(2)} más que su deuda (recibo ${a.recibo}): no se carga`);
-  for (const s of vivo.fichas_sin_placa ?? []) duda("semanas de 2026", s.nombre, `${s.semanas} semanas pagadas en una ficha sin placa: no se cargan`);
+  for (const a of vivo.a_favor ?? []) duda("pago de más", a.nombre, "pagó más que su deuda: no se carga", `Bs ${a.sobra.toFixed(2)}, recibo ${a.recibo}`);
+  for (const s of vivo.fichas_sin_placa ?? []) duda("semanas de 2026", s.nombre, "semanas pagadas en una ficha sin placa: no se cargan", `${s.semanas} semanas`);
   return { homonimos, previas, adelantadas, anuales, deudas, prestamos, ahorros: [...ahorros.values()].filter((a) => a.centavos > 0), nuevas, dudas };
 }

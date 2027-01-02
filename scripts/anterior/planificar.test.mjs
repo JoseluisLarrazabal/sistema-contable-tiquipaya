@@ -43,6 +43,8 @@ test("lo corregido a mano y lo que no se carga queda a la vista", () => {
   const p = planificar({ ...vivo, a_favor: [{ nombre: "A", sobra: 5, recibo: "R-1" }], fichas_sin_placa: [{ nombre: "B", semanas: 3 }] }, { ...hay, previas: [{ vehiculo_id: 2, gestion: 2026, hojas: 35, exento: false, motivo: "Corrección" }] });
   assert.ok(!p.previas.some((x) => x.id === 2));
   for (const d of ["2222BBB", "A", "B"]) assert.ok(p.dudas.some((x) => x.dato === d), d);
+  // La consola imprime «motivo»: no lleva nada propio de la persona.
+  assert.ok(p.dudas.every((d) => !/\d{3}|PEREZ|PÉREZ/.test(d.motivo.replace(/2026|2027/g, ""))));
   // Dos recibos semanales de hoja no son dos anuales de volqueta.
   const q = planificar({ ...vivo, adelantadas: { "7777GGG": [1, 2].map((n) => ({ cobra: "hoja", semanas: 1, fecha: "2026-12-30", recibo: `HR-${n}` })) } }, hay);
   assert.equal(q.previas.find((x) => x.id === 7).hojas, 0);
