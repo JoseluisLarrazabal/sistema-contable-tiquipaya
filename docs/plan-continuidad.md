@@ -28,7 +28,9 @@ Cargar la base del sistema anterior hasta el 31-dic-2026 (el último cobro es de
 - Muchas funciones unen `app.semana_pagada` con `app.operacion`: una semana previa no tiene operación.
 - Cargar primero 2026 y después 2027: `guardar_hojas_previas` rechaza una gestión si la siguiente ya tiene pagos.
 - La devolución de ahorro no se anotaba en la caja vieja.
-- Un código de socio puede cambiar de persona entre bases: se cruza por placa y nombre de cada época.
+- Un código de socio puede cambiar de persona entre bases. Si el nombre coincide es la misma ficha y sus semanas van con la placa de hoy (quien cambió de vehículo en 2026); si no, se cruza por placa.
+- El ahorro de la segunda base quedó devuelto: el saldo sale solo de la tercera.
+- Solo se carga lo que la base dice: un vehículo que no aparece en ella conserva su exención de 2026 y va a una lista. Los dados de baja no se tocan.
 - Las bases y todo archivo derivado viven fuera de git y se borran al terminar.
 
 ## Verificación
