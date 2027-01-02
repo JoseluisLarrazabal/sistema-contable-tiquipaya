@@ -24,7 +24,7 @@ Cargar la base del sistema anterior hasta el 31-dic-2026 (el último cobro es de
 2. Historial: tablas, consulta y Excel.
 3. Programa de carga: lee los tres `.sql`, revisa sin escribir y luego aplica. Se puede repetir.
 4. Ensayo en una copia local. Los totales por año y concepto deben ser iguales a los de la base vieja; se mide cuánto ocupa.
-5. Respaldo de producción y limpieza de los movimientos de prueba (**pide confirmación del CTO**).
+5. Respaldo de producción y limpieza de los movimientos de prueba del 31-dic: migración `20270312200000`, **autorizada por el CTO el 2-ene-2027** (20 operaciones, 23 asientos, 2 deudas, 1 arqueo, 1 hoja condonada, 2 ahorros habituales, 3 existencias y su rastro en la bitácora). Se detiene si hay una fila de más o de menos.
 6. Publicar, cargar lo vivo, comprobar y cargar el historial.
 
 ## Trampas
