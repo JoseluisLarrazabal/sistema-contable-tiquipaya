@@ -85,9 +85,11 @@ q -c "insert into auth.users (id, email) values ('$ADM','ca-adm@test.local'), ('
       select public.guardar_activo_categoria('{\"codigo\":\"EQ\",\"nombre\":\"Equipos\",\"deprecia\":true,\"vida_util_anios\":4,\"cuenta_activo\":\"12\",\"cuenta_gasto\":\"51\",\"cuenta_acumulada\":\"13\",\"fondo\":\"ADM\"}');" >/dev/null
 MES=$(q -c "select date_trunc('month', app.hoy('$ORG'))::date - 1") # último día del mes pasado
 HOY=$(q -c "select app.hoy('$ORG')")
-activo() { q -c "$(jwt $CON) select public.guardar_activo(null, '{\"categoria\":\"EQ\",\"nombre\":\"$1\",\"fecha_compra\":\"$MES\",\"costo\":4800}')" | tail -1; }
+activo() { q -c "$(jwt $CON) select public.guardar_activo(null, '{\"categoria\":\"EQ\",\"nombre\":\"$1\",\"fecha_compra\":\"$MES\",\"costo\":4800,\"asiento_numero\":\"$COMPRA\",\"asiento_anio\":\"${MES:0:4}\"}')" | tail -1; }
 cobro() { q -c "$(jwt $CON) select public.registrar_ingreso('$1', '{\"concepto\":\"APORTE\",\"importe\":$2,\"fondo\":\"ADM\",\"pagador\":\"$1\"}') ->> 'operacion_id'" | tail -1; }
 baja() { echo "public.dar_baja_activo('$1', '{\"fecha\":\"$HOY\",\"motivo\":\"$3\",\"recibo\":\"$2\"}')"; }
+q -c "$(jwt $CON) select app.crear_asiento('$MES', 'ingreso', 'Compra de los dos', '[{\"cuenta\":\"12\",\"debe\":9600},{\"cuenta\":\"14\",\"haber\":9600}]')" >/dev/null # sin su compra en los libros no se dan de baja
+COMPRA=$(q -c "select numero from app.asiento where org_id='$ORG' and glosa='Compra de los dos'")
 A1=$(activo uno); A2=$(activo dos); R1=$(cobro ca-r1 100); R2=$(cobro ca-r2 120)
 
 # ---------------------------------------------------------------- (a) dos depreciaciones del mismo mes

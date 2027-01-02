@@ -159,6 +159,7 @@ select is(pg_temp.saldo('1230801'), 4210.00, 'sin mover el saldo de la cuenta: b
 
 -- Baja de lo que venía de antes: sale de la cuenta lo que no tiene subcuenta, y las subcuentas quedan en cero.
 select is(pg_temp.depreciar('2027-05-31'), 'ok', 'depreciación de abril y mayo');
+update app.activo_fijo set asiento_id = (select id from app.asiento where glosa = 'Saldos anteriores ficticios') where id = pg_temp.v('v'); -- sin el asiento de su compra no sale de su cuenta
 select is(pg_temp.err(format('select public.dar_baja_activo(%L, %L)', pg_temp.v('v'), '{"fecha":"2027-06-02","motivo":"Se quemó"}')), 'ok', 'baja de v');
 select is(pg_temp.saldo('1240105', 'v'), 0.00, 'su subcuenta en cero');
 select is(pg_temp.err(format('select public.dar_baja_activo(%L, %L)', pg_temp.v('b'), '{"fecha":"2027-06-02","motivo":"Se quemó"}')), 'ok', 'baja de b');

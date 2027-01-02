@@ -128,6 +128,8 @@ select is(pg_temp.en_reporte('2027-12-31', 'AF-0001') ->> 'periodo', '1000.00', 
 select is((select (x ->> 'registro')::numeric from jsonb_array_elements(public.reporte_activos('2028-01-31') -> 'cuadre') x where x ->> 'cuenta' = '13'), -2370.97, 'la acumulada del registro, por cuenta');
 
 -- ============================================================ la baja saca todo el costo
+select is(pg_temp.err($$select app.crear_asiento('2027-01-20', 'ajuste', 'Compra ficticia', '[{"cuenta":"12","debe":5800},{"cuenta":"14","haber":5800}]')$$), 'ok', 'su compra está en los libros');
+update app.activo_fijo set asiento_id = (select id from app.asiento where glosa = 'Compra ficticia') where id = pg_temp.v('a'); -- sin el asiento de su compra no sale de su cuenta
 select is(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a'), '{"fecha":"2028-02-10","motivo":"Se quemó"}')$$), 'ok', 'baja con residual');
 select results_eq($$select c.codigo, l.debe, l.haber from app.activo_fijo f join app.asiento_linea l on l.asiento_id = f.baja_asiento_id join app.cuenta c on c.id = l.cuenta_id
   where f.id = pg_temp.v('a') order by l.n$$, $$values ('13', 1070.97, 0.00), ('52', 4729.03, 0.00), ('12', 0.00, 5800.00)$$, 'el valor neto es costo − acumulada: el residual también se da de baja');

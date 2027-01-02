@@ -52,7 +52,7 @@ export function FormActivo({ activo, categorias }: { activo: Activo; categorias:
       <Campo id="ubicacion" name="ubicacion" etiqueta="Ubicación" maxLength={100} defaultValue={activo.ubicacion ?? ""} />
       <Campo id="responsable" name="responsable" etiqueta="Responsable" maxLength={100} defaultValue={activo.responsable ?? ""} />
       {!comprado && <>
-        <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo.asiento_numero ? String(activo.asiento_numero) : ""} ayuda={activo.asiento_anulado ? "Este asiento se anuló después de anotarlo. Escribe el que lo reemplaza, o déjalo vacío." : "Opcional. Si la compra se anotó en un asiento, escribe su número: se comprueba contra los que existen."} />
+        <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo.asiento_numero ? String(activo.asiento_numero) : ""} ayuda={activo.asiento_anulado ? "Este asiento se anuló después de anotarlo. Escribe el que lo reemplaza, o déjalo vacío." : "El de la compra, o el de los saldos de apertura. Hace falta para reclasificarlo o darlo de baja. Vacío si nunca estuvo en los libros."} />
         <Campo id="asiento_anio" name="asiento_anio" etiqueta="Año del asiento" inputMode="numeric" maxLength={4} defaultValue={activo.asiento_fecha?.slice(0, 4) ?? ""} ayuda="Solo si el número se repite: cada año la numeración empieza de nuevo." />
       </>}
       <div className="field">

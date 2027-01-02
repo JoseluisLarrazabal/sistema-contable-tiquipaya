@@ -157,6 +157,7 @@ select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a'), '{"fe
 savepoint anio; -- el recibo de un año y la baja de otro repartirían la ganancia
 select matches(pg_temp.err(format($$select public.dar_baja_activo(pg_temp.v('t'), '{"fecha":"2027-12-20","motivo":"Se vendió","recibo":"%s"}')$$, pg_temp.v('venta'))), '^P0001: El recibo de la venta es del 10/02/2028 y la baja del 20/12/2027', 'la venta y la baja son del mismo año');
 rollback to anio;
+update app.activo_fijo set asiento_id = (select id from app.asiento where glosa = 'Compra') where id in (pg_temp.v('a'), pg_temp.v('t')); -- sin el asiento de su compra no sale de su cuenta
 select is(pg_temp.err(format($$select public.dar_baja_activo(pg_temp.v('a'), '{"fecha":"2028-02-10","motivo":"Se vendió","recibo":"%s"}')$$, pg_temp.v('venta'))), 'ok', 'se vende');
 select results_eq($$select x.* from app.activo_fijo f, pg_temp.asiento_de(f.baja_asiento_id) x where f.id = pg_temp.v('a')$$,
   $$values ('13', 2166.67, 0.00, null), ('41', 5833.33, 0.00, 'F1'), ('12', 0.00, 8000.00, null)$$, 'salen el costo y lo acumulado; lo que valía se descuenta de lo cobrado');
@@ -189,6 +190,7 @@ select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"
 update dia set d = '2028-03-20';
 select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('b'), '{"fecha":"2028-03-15","motivo":"Se quemó"}')$$), '^P0001: Registra primero la depreciación al 29/02/2028', 'antes se deprecia hasta el mes anterior');
 select is(pg_temp.dep('2028-02-29'), '266.67', 'febrero');
+update app.activo_fijo set asiento_id = (select id from app.asiento where glosa = 'Saldo del equipo') where id = pg_temp.v('b');
 select is(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('b'), '{"fecha":"2028-03-15","motivo":"Se quemó"}')$$), 'ok', 'y se da de baja');
 select results_eq($$select x.* from app.activo_fijo f, pg_temp.asiento_de(f.baja_asiento_id) x where f.id = pg_temp.v('b')$$,
   $$values ('13', 1400.00, 0.00, null), ('13', 2400.00, 0.00, null), ('52', 1000.00, 0.00, 'F1'), ('12', 0.00, 4800.00, null)$$, 'lo que valía es pérdida (la acumulada: lo de su subcuenta y lo anterior)');

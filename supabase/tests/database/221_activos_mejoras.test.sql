@@ -94,8 +94,8 @@ create function pg_temp.activo(p_k text, p_cat text, p_compra date, p_costo nume
 
 select pg_temp.egreso('c_m', '2027-01-01', '1230801', 4800), pg_temp.egreso('c_v', '2027-01-01', '1230801', 2400), pg_temp.egreso('c_r', '2027-01-01', '1230801', 4320),
        pg_temp.egreso('c_d', '2027-01-01', '1230801', 4800), pg_temp.egreso('c_f', '2027-01-01', '1230801', 1200), pg_temp.egreso('c_o', '2027-03-01', '1230303', 30000);
-select pg_temp.activo('m', 'EQ', '2027-01-01', 4800, pg_temp.num('c_m')), pg_temp.activo('v', 'EQ', '2027-01-01', 2400), pg_temp.activo('r', 'EQ', '2027-01-01', 4320),
-       pg_temp.activo('d', 'EQ', '2027-01-01', 4800, '{"valor_residual":480}'), pg_temp.activo('f', 'EQ', '2027-01-01', 1200, '{"vida_util_anios":1}'),
+select pg_temp.activo('m', 'EQ', '2027-01-01', 4800, pg_temp.num('c_m')), pg_temp.activo('v', 'EQ', '2027-01-01', 2400, pg_temp.num('c_v')), pg_temp.activo('r', 'EQ', '2027-01-01', 4320, pg_temp.num('c_r')),
+       pg_temp.activo('d', 'EQ', '2027-01-01', 4800, '{"valor_residual":480}' || pg_temp.num('c_d')), pg_temp.activo('f', 'EQ', '2027-01-01', 1200, '{"vida_util_anios":1}'),
        pg_temp.activo('o', 'OBRA', '2027-03-01', 30000, pg_temp.num('c_o'));
 
 create function pg_temp.calculo(p_k text, p_hasta date) returns numeric language sql as $$
