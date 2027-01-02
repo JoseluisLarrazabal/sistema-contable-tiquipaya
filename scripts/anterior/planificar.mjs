@@ -21,7 +21,9 @@ export function planificar(vivo, hay) {
     const p = placa(v.placa_actual), suyas = vivo.semanas[p];
     if (v.baja_fecha) { if (suyas) duda("semanas de 2026", p, "el vehículo está de baja aquí"); continue; }
     if (!suyas && !enBase.has(p)) { duda("semanas de 2026", p, "la base anterior no conoce esta placa: no se toca"); continue; }
-    const pagadas = suyas?.[COBRA[v.modalidad]] ?? 0;
+    // Una volqueta que no pagó 2026 y tiene dos recibos anuales de 2027: nadie paga dos veces el mismo año, uno es el de 2026.
+    const dosAnuales = v.modalidad === "volqueta" && (vivo.adelantadas[p]?.length ?? 0) > 1;
+    const pagadas = suyas?.[COBRA[v.modalidad]] ?? (dosAnuales ? 52 : 0);
     if (suyas && !pagadas) { duda("semanas de 2026", p, `aquí es ${v.modalidad} y allá pagó como ${Object.keys(suyas).join(" y ")}: no se toca`); continue; }
     const hojas = Math.min(pagadas, 52), ya = previa.get(v.id);
     if (!ya || ya.exento || ya.hojas !== hojas) previas.push({ id: v.id, placa: p, hojas });
@@ -35,7 +37,7 @@ export function planificar(vivo, hay) {
     let desde = 1;
     for (const c of cobros) {
       if (c.cobra !== COBRA[v.modalidad]) { duda("semanas de 2027", p, `aquí es ${v.modalidad} y allá pagó como ${c.cobra}`); continue; }
-      if (c.cobra === "frecuencia_volqueta") { anuales.push({ id: v.id, placa: p, recibo: c.recibo, fecha: c.fecha }); continue; }
+      if (c.cobra === "frecuencia_volqueta") { if (!anuales.some((a) => a.id === v.id)) anuales.push({ id: v.id, placa: p, recibo: c.recibo, fecha: c.fecha }); continue; }
       const hasta = Math.min(52, desde + c.semanas - 1);
       adelantadas.push({ id: v.id, placa: p, semanas: Array.from({ length: hasta - desde + 1 }, (_, i) => desde + i), fecha: c.fecha, recibo: c.recibo });
       desde = hasta + 1;
