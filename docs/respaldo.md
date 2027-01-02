@@ -33,6 +33,8 @@ Todo se cifra con `age` en la máquina temporal de GitHub Actions, antes de subi
 **Cloudflare R2**, que es privado: una copia en `diario/respaldo-AAAA-MM-DD-HHMM.tar.age` y, si en `mensual/` todavía no hay ninguna de ese mes, otra en `mensual/`.
 
 ## Retención
+
+**Tamaño desde el 2-ene-2027:** con el historial del sistema anterior, cada copia pasó de 13 a 145 MB, porque no va comprimida (comprimida serían unos 15). El respaldo completo del 2-ene tardó 10 minutos desde una conexión doméstica; el workflow se corta a los 20. Con 90 copias diarias son unos 13 GB en R2. Pendiente de decisión del CTO: comprimir antes de cifrar, que cambia `respaldar.sh`, su copia en el repo de respaldos y `restaurar-respaldo.sh`, que debe seguir abriendo las copias viejas.
 - Mínimo 5 años (DEC-11).
 - GitHub: desde el 28-dic-2026 no guarda copias, porque el repo es público. Quedan cinco releases del 20 al 23-dic.
 - R2: una regla de ciclo de vida del bucket borra `diario/` a los **90 días**. `mensual/` no se borra y se recomienda un bucket lock en `mensual/`. El workflow nunca borra en R2.
