@@ -5,7 +5,7 @@
 | Fecha | 29-dic-2026 |
 | Pedido | CTO, 29-dic: «le daremos acceso a cajas y arqueo, pero solo que vea sus propias cajas, debe poder hacer el arqueo para cerrar su caja la auxiliar» y «la auxiliar puede hacer cajas, arqueo, precierre y demás, pero de sus propias cajas según órdenes de la contadora». También la caja especial de ahorros |
 | Cambia | El principio «el día es de todo el sindicato, no de una caja» de [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md). Lo demás de ese plan sigue |
-| Estado | Terminado y en producción el 29-dic: parte 1 en #200, parte 2 en #205 (migración `20270228000000`). Dos revisiones independientes; la segunda encontró que un faltante se podía ajustar dos veces (regla 15), corregido antes de publicar. Sin verificar: recorrido con las sesiones reales y dos ajustes simultáneos en la misma caja. Ninguna caja tiene banco de destino en producción: hasta configurarlo, el cierre no genera pase |
+| Estado | Terminado y en producción el 29-dic: parte 1 en #200, parte 2 en #205 (migración `20270228000000`). Dos revisiones independientes; la segunda encontró que un faltante se podía ajustar dos veces (regla 15), corregido antes de publicar. Sin verificar: recorrido con las sesiones reales y dos ajustes simultáneos en la misma caja. El banco de destino de las cajas de la Contadora y la Auxiliar se puso el 1-ene-2027 (`20270311000000`) |
 
 ## Parte 1: ver y contar
 

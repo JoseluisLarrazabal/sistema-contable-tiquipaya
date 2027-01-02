@@ -276,7 +276,7 @@ Pedido de la contadora (23-dic, chat y apuntes de Anett, punto 5). Migración `2
 - **Reintento con otra glosa:** si se cortó la conexión y el día ya se había cerrado, el sistema avisa que quedaron la glosa y los pases del primer envío; no los cambia.
 - **Límite conocido:** mover la fecha de un pase impide otro precierre hasta esa fecha, también si el pase es de ahorro. La pantalla lo dice.
 - **Diferencia con el pedido:** la contadora pidió cambiar la fecha antes de confirmar; se cambia después, con motivo.
-- **En producción** no pasa nada solo hasta que se carguen los bancos: `catalogos.csv` ya dice a cuál va cada caja.
+- **En producción**, las cajas de la Contadora y la Auxiliar pasan solas desde `20270311000000` (1-ene-2027). Las del Delegado y de Secretaria siguen sin banco de destino.
 - **No incluido:** cambiar el concepto del pase. La contadora lo nombró en el chat, pero un pase solo puede ser caja contra banco.
 
 ## Arqueos juntos y tres firmas (ARQ-09, COM-04): cómo quedó

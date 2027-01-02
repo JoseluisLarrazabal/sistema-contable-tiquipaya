@@ -39,14 +39,32 @@ Las cuentas cuadran. Se encontraron y corrigieron dos defectos; ninguno había d
 - Los egresos se pagan solo en bolivianos; la pantalla no ofrece la caja en dólares.
 - Aportes patronales, RC-IVA y bono de antigüedad no se calculan: decisión del 22-dic, «sin impuestos».
 
-## Falta configurar en producción (del sindicato)
+## Configuración en producción
 
-1. **Cierre del día:** banco de destino de cada caja y cuentas de faltante y sobrante del arqueo.
-2. **Cierre de gestión:** cuentas de resultado, excedente y déficit.
-3. **Dólares:** cuentas de ganancia y pérdida por tipo de cambio, y su fondo.
-4. **Planillas:** parámetros laborales, conceptos, cuentas y trabajadores, si se van a usar.
-5. **Gestión 2026:** fecha límite de regularización, y el dato de hojas de 2 vehículos.
-6. Hay conceptos de egreso sin fondo: esos gastos salen como «sin fondo» en el informe por fondos.
+El 1-ene-2027 el CTO pidió revisar qué de esta lista ya estaba respondido y después aplicarlo («aplica lo ya respondido»). Varios puntos no eran faltantes.
+
+**Aplicado con `20270311000000_bancos_de_destino_y_cuentas_del_cambio`:**
+
+- **Banco de cada caja.** Al cerrar el día, las cajas generales de la Contadora y de la Auxiliar pasan al banco general (22-dic), y sus cajas de ahorro, al banco de ahorros (23-dic, SIS-198; reemplaza el «a mano» del 22-dic). La de dólares no se deposita (22-dic, SIS-145). Las del Delegado y de Secretaria quedan sin destino: están en cero, no tienen responsable y las respuestas solo nombran las cuatro cajas de arriba. `catalogos.csv` les propone banco general y de ahorros; si se usan, se elige en la pantalla.
+- **Ajuste por tipo de cambio:** ganancia `4210202` y pérdida `6310202` ([lineamiento enviado por el CEO, 22-dic](fuentes/lineamiento-caja-me-custodia-v1.md)). Sin el fondo, el ajuste todavía no se puede registrar.
+
+Se cambia en Configuración, «Traspasos y ahorro en dólares». La migración no pisa lo que ya estuviera elegido.
+
+**Al cerrar el primer día,** pasa al banco todo lo contado en esas cajas, también los cobros de prueba que no se hayan limpiado. El ahorro pasa salvo que se desmarque; para devolverlo en efectivo hay que traerlo antes del banco con un traspaso.
+
+**Ya estaba resuelto, no falta nada:**
+
+- **Faltante y sobrante:** la contadora revisa la causa y autoriza el ajuste (22-dic, SIS-145). Las cuentas `6410101` y `4310103` ya rigen.
+- **Fecha límite del Canastón:** último sábado de la semana 52 (contadora, 17-dic); el sistema ya lo calcula.
+- **Gastos «sin fondo»:** es lo que pidió la contadora («no hay fondos en egresos», 24-dic, SIS-190).
+
+**Falta una respuesta del sindicato:**
+
+1. Fondo del ajuste por tipo de cambio, y fondo de sueldos, aguinaldos y finiquitos. Propuesta: Administración.
+2. Cierre de gestión: resultado `3310101`, excedentes `3210101` y déficits `3210102` son propuesta nuestra (SIS-167).
+3. Planillas: trabajadores con cargo, sueldo y fecha de ingreso; bonos y descuentos; salario mínimo; 3 meses de desahucio y aguinaldo proporcional desde 3 meses (SIS-175).
+4. Lista de quién debe hojas y frecuencias de 2026: la pasa el CTO.
+5. Si 2 vehículos cargados a mano el 28 y el 31-dic son reales o de prueba (las placas las tiene el CTO).
 
 ## No verificado
 

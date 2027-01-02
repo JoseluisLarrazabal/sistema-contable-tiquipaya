@@ -16,7 +16,7 @@ Actualizado el 1-ene-2027. Con este archivo, los planes que enlaza, Linear y git
 
 ### Siguiente paso concreto
 
-**Revisión contable y funcional (CTO, 1-ene-2027): [`revision-contable-1-ene.md`](revision-contable-1-ene.md).** Las cuentas cuadran. Dos correcciones, migraciones `20270310800000_falta_pagar_rapido` y `20270310900000_activo_compra_anulada`. **Sigue, del lado del sindicato:** la configuración que falta (ahí está la lista), antes del primer cierre del día y del primer ajuste en dólares.
+**Revisión contable y funcional (CTO, 1-ene-2027): [`revision-contable-1-ene.md`](revision-contable-1-ene.md).** Las cuentas cuadran. Dos correcciones, migraciones `20270310800000_falta_pagar_rapido` y `20270310900000_activo_compra_anulada`. **Configuración ya respondida (CTO, 1-ene: «aplica lo ya respondido»):** `20270311000000_bancos_de_destino_y_cuentas_del_cambio` pone el banco de destino de las cuatro cajas de la Contadora y la Auxiliar y las cuentas del ajuste por tipo de cambio. **Sigue, del lado del sindicato:** las cinco respuestas que faltan (ahí está la lista); el ajuste en dólares espera su fondo.
 
 **Revisión de UI/UX (CTO, 1-ene-2027): [`revision-ui-1-ene.md`](revision-ui-1-ene.md).** Espacios, colores con significado fijo, volver, tablas y movimiento corto en toda la app, sin migración y sin cambiar el papel. Ahí está qué significa cada color: lo nuevo debe respetarlo.
 
