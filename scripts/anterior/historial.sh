@@ -11,6 +11,8 @@ case "$DB" in *:*:*@*) echo "la clave va en PGPASSWORD, no en la URL" >&2; exit 
 for f in movimientos.csv asientos.csv; do [ -s "$CARPETA/$f" ] || { echo "falta $f" >&2; exit 1; }; done
 cd "$CARPETA" # \copy no admite variables en la ruta
 psql "$DB" -X -q -v ON_ERROR_STOP=1 -v org="$ORG" -v fin="$FIN" -P footer=off <<'SQL'
+\set VERBOSITY terse
+\set SHOW_CONTEXT never
 begin;
 set local statement_timeout = 0;
 create temp table org on commit drop as select id from app.org where id::text = :'org' or nombre = :'org';

@@ -92,7 +92,9 @@ begin atomic
       -- La placa, desde 3 caracteres: con «12» saldrían medio millar de placas al buscar un recibo.
       or (p_texto ~ '[0-9]' and length(regexp_replace(p_texto, '[^A-Za-z0-9]', '', 'g')) >= 3
           and upper(translate(m.placa, ' -.', '') collate "C") like '%' || upper(regexp_replace(p_texto, '[^A-Za-z0-9]', '', 'g')) || '%')
-      or (p_texto ~ '^[0-9]+$' and ltrim(m.numero, '0') = ltrim(p_texto, '0')));
+      or (p_texto ~ '^[0-9]+$' and ltrim(m.numero, '0') = ltrim(p_texto, '0'))
+      -- El recibo como lo muestran las pantallas: «HR-4521» o «HR 4521».
+      or (p_texto ~ '^[A-Za-z]{1,3}[ -]*[0-9]+$' and m.serie = upper(substring(p_texto, '^[A-Za-z]+')) and ltrim(m.numero, '0') = ltrim(substring(p_texto, '[0-9]+$'), '0')));
 end;
 
 create function app.anterior_validar(p_desde date, p_hasta date, p_texto text) returns void

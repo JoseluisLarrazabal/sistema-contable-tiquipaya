@@ -34,6 +34,10 @@ Cargar la base del sistema anterior hasta el 31-dic-2026 (el último cobro es de
 - Un código de socio puede cambiar de persona entre bases. Si el nombre coincide es la misma ficha y sus semanas van con la placa de hoy (quien cambió de vehículo en 2026); si no, se cruza por placa.
 - El ahorro de la segunda base quedó devuelto: el saldo sale solo de la tercera.
 - Solo se carga lo que la base dice: un vehículo que no aparece en ella conserva su exención de 2026 y va a una lista. Los dados de baja no se tocan.
+- A quién se le carga una deuda o un ahorro: titular con el mismo nombre, el único con ese nombre, o el titular escrito parecido (queda en `por-revisar.csv`). Compartir apellidos no alcanza; con dos personas del mismo nombre la carga se detiene.
+- Una carga anulada no vuelve a entrar con la misma clave: el programa se detiene y lo dice.
+- Quitar una semana de 2027 mal cargada, o volver a 0 el año de una volqueta, no tiene pantalla: lo hace soporte con `quitar_semana_previa` y `guardar_hojas_previas`. Solo admiten la gestión 2027 y cobros hasta el 31-dic-2026.
+- Límite conocido: si un vehículo con semanas previas de 2027 cambia después de modalidad, esas semanas cuentan para la nueva.
 - Las bases y todo archivo derivado viven fuera de git y se borran al terminar.
 
 ## Verificación

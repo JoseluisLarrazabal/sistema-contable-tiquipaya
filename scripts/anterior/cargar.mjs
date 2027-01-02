@@ -10,12 +10,12 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { tapar } from "../carga-configuracion-datos.mjs";
-import { GESTION, planificar } from "./planificar.mjs";
+import { GESTION, MOTIVO, planificar } from "./planificar.mjs";
 
 const e = process.env, url = e.NEXT_PUBLIC_SUPABASE_URL, publicable = e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const FECHA = `${GESTION}-12-31`, MOTIVO = "Base del sistema anterior al 31/12/2026";
+const FECHA = `${GESTION}-12-31`;
 function salir(m) {
-  console.error(`\nDetenido: ${tapar(m, [url, publicable, e.CON_CLAVE])}\nLo ya cargado queda: corrige y repite, se salta solo.`);
+  console.error(`\nDetenido: ${tapar(m, [url, publicable, e.CON_CLAVE]).replace(/\b\d{3,4}[ -]?[A-Z]{3}\b/g, "(placa)")}\nLo ya cargado queda: corrige y repite, se salta solo.`);
   process.exit(1);
 }
 process.on("uncaughtException", (x) => salir(x.message));
@@ -55,7 +55,7 @@ if (ctx?.rol !== "CON") salir(`CON_CORREO tiene que ser un usuario con rol CON (
 const leido = async () => ({
   personas: await leer("v_personas", "id,codigo,nombre", ["id"]),
   vehiculos: await leer("v_vehiculos", "id,placa_actual,titular_id,titular_nombre,modalidad,baja_fecha", ["id"]),
-  previas: await leer("v_hojas_previas", "vehiculo_id,gestion,hojas,exento", ["vehiculo_id", "gestion"]),
+  previas: await leer("v_hojas_previas", "vehiculo_id,gestion,hojas,exento,motivo", ["vehiculo_id", "gestion"]),
 });
 const plan = planificar(vivo, await leido());
 const bs = (c) => (c / 100).toFixed(2), totalDeuda = plan.deudas.flatMap((d) => d.cuotas).reduce((t, c) => t + Math.round(c.importe * 100), 0);
@@ -75,6 +75,11 @@ if (!aplicar) {
   process.exit(0);
 }
 
+if (plan.deudas.some((d) => d.dolares)) salir("hay deudas en dólares y esta carga las registra en bolivianos.");
+if (plan.homonimos.size) salir(`${plan.homonimos.size} nombres corresponden a más de una persona: mira el detalle y corrige antes de cargar.`);
+// Con la misma clave la base devuelve lo ya registrado, aunque después se haya anulado.
+const vigente = (r, que) => r?.anulado || r?.anulada ? salir(`${que} ya se cargó y está anulado: la misma clave no lo registra otra vez.`) : r;
+
 // 2026 va antes que 2027: con semanas de la gestión siguiente, la base ya no deja corregir la anterior.
 for (const p of plan.previas) await llamar("guardar_hojas_previas", { p_vehiculo: p.id, p_gestion: GESTION, p_hojas: p.hojas, p_exento: false, p_motivo: MOTIVO });
 for (const a of plan.adelantadas) await llamar("guardar_semanas_previas", { p_vehiculo: a.id, p_gestion: GESTION + 1, p_semanas: a.semanas, p_fecha: a.fecha, p_recibo: a.recibo, p_motivo: MOTIVO });
@@ -83,21 +88,25 @@ const creadas = new Map();
 for (const [k, nombre] of plan.nuevas) creadas.set(k, await llamar("guardar_persona", { p_id: null, p_codigo: null, p_nombre: nombre.replace(/\s*\(.*?\)\s*/g, " ").trim(), p_documento: null, p_tipo: "natural", p_es_cliente: true, p_direccion: null }));
 const idDe = (q) => q.id ?? creadas.get(q.nueva);
 for (const d of plan.deudas) {
-  await llamar("crear_obligacion_sin_efectivo", { p_clave: `anterior-${d.origen}`, p_datos: {
+  vigente(await llamar("crear_obligacion_sin_efectivo", { p_clave: `anterior-${d.origen}`, p_datos: {
     tipo: "cobrar", persona_id: idDe(d.quien), vehiculo_id: d.vehiculo, cuenta: e.CUENTA_DEUDAS, contrapartida: { cuenta: e.CUENTA_PUENTE }, moneda: "BOB",
     importe: Number(bs(d.cuotas.reduce((t, c) => t + Math.round(c.importe * 100), 0))), fecha: FECHA, respaldo: `Recibo ${d.recibo} del sistema anterior`,
     descripcion: `${d.concepto} (saldo del sistema anterior; total Bs ${d.total.toFixed(2)}, pagado Bs ${d.pagado.toFixed(2)})`.slice(0, 500),
     cuotas: d.cuotas.map((c) => ({ vencimiento: c.vence, importe: Number(c.importe.toFixed(2)) })),
-  } });
+  } }), `la deuda del recibo ${d.recibo}`);
 }
-for (const d of plan.prestamos) await llamar("crear_obligacion_sin_efectivo", { p_clave: `anterior-prestamo-${d.origen}`, p_datos: {
+for (const d of plan.prestamos) vigente(await llamar("crear_obligacion_sin_efectivo", { p_clave: `anterior-prestamo-${d.origen}`, p_datos: {
   tipo: "pagar", persona_id: idDe(d.quien), cuenta: e.CUENTA_PRESTAMO, contrapartida: { cuenta: e.CUENTA_PUENTE }, moneda: "USD", importe: d.importe, tasa_pactada: d.tasa, fecha: FECHA, descripcion: d.concepto,
-} });
+} }), "el préstamo");
 const codigo = new Map((await leido()).personas.map((p) => [p.id, p.codigo])), TANDA = 200; // el tope de filas de una carga de apertura
 for (let i = 0; i < plan.ahorros.length; i += TANDA) {
   const k = `anterior-ahorro-${i / TANDA + 1}`;
-  if (await llamar("apertura_por_clave", { p_clave: k })) continue;
-  const datos = { fecha: FECHA, puente: e.CUENTA_PUENTE, filas: plan.ahorros.slice(i, i + TANDA).map((a, n) => ({ fila: n + 1, tipo: "ahorro", persona: codigo.get(idDe(a.quien)), haber: bs(a.centavos), detalle: "Saldo del sistema anterior" })) };
+  const ya = vigente(await llamar("apertura_por_clave", { p_clave: k }), `la tanda ${k}`), tanda = plan.ahorros.slice(i, i + TANDA);
+  if (ya) {
+    if (ya.filas !== tanda.length || Math.round(ya.haber * 100) !== tanda.reduce((t, a) => t + a.centavos, 0)) salir(`la tanda ${k} ya está cargada con otras personas o importes: anúlala y cárgala con otra clave.`);
+    continue;
+  }
+  const datos = { fecha: FECHA, puente: e.CUENTA_PUENTE, filas: tanda.map((a, n) => ({ fila: n + 1, tipo: "ahorro", persona: codigo.get(idDe(a.quien)), haber: bs(a.centavos), detalle: "Saldo del sistema anterior" })) };
   const r = await llamar("revisar_apertura", { p_datos: datos });
   if (r.errores?.length) salir(`ahorro: ${r.errores.length} filas con error (la primera: ${r.errores[0].mensaje})`);
   await llamar("registrar_apertura", { p_clave: k, p_datos: datos, p_revision: r.revision });

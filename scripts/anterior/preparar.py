@@ -122,7 +122,7 @@ def asientos(base, db, vistos):
 def vivo(bases):
     """Lo que sigue operando, por placa: semanas de 2026 y 2027, ahorro y deudas. El material no: las tres existencias que guarda la base no cuadran entre sí, se cuenta."""
     semanas, adelantadas, ahorro, devuelto = defaultdict(Counter), defaultdict(list), defaultdict(Counter), Counter()
-    sin_placa = Counter()
+    sin_placa, fichas_sin_placa = Counter(), Counter()
     fichas = {i: (texto(n), placa(c), texto(c, 40)) for i, n, c in bases[-1][1].execute("select PR_IDSUB, PR_NOMBRE, PR_CODIGO from IN_PROVEEDOR")}
     for base, db in bases:
         if "CO_GESTION" not in columnas(db, "OI_COBRANZA"):
@@ -141,6 +141,7 @@ def vivo(bases):
                 n = 52 if cod == "10003" else round(cant)
                 if not pl:
                     sin_placa[COBRA[cod]] += n
+                    fichas_sin_placa[ficha.get(sub, (None,))[0]] += n
                 elif real == GESTION:
                     semanas[pl][COBRA[cod]] += n
                 else:
@@ -174,12 +175,18 @@ def vivo(bases):
             nombre, _, cod = fichas.get(sub, (None, None, None))
             ahorros.append({"nombre": nombre, "placa": pl, "ficha": cod, str(GESTION): viejo / 100, str(GESTION + 1): por[GESTION + 1] / 100})
     return {"semanas": {p: dict(c) for p, c in semanas.items()}, "adelantadas": dict(adelantadas), "ahorro": ahorros, "deudas": deudas,
-            "a_favor": a_favor, "sin_placa": dict(sin_placa),
+            "a_favor": a_favor, "sin_placa": dict(sin_placa), "fichas_sin_placa": [{"nombre": k or "(sin nombre)", "semanas": n} for k, n in fichas_sin_placa.items()],
             "fichas": [{"nombre": n, "placa": p, "ficha": c} for n, p, c in fichas.values()]}
 
 
 def main(rutas, carpeta):
-    os.makedirs(carpeta, mode=0o700, exist_ok=True)
+    d = os.path.realpath(carpeta)
+    while d != os.path.dirname(d):
+        if os.path.exists(f"{d}/.git"):
+            sys.exit("la carpeta tendrá datos personales: elige una fuera de cualquier repositorio")
+        d = os.path.dirname(d)
+    os.umask(0o077)
+    os.makedirs(carpeta, exist_ok=True)
     bases = [(n, sqlite3.connect(f"file:{r}?mode=ro", uri=True)) for n, r in enumerate(rutas, 1)]
     control, vistos = defaultdict(lambda: [0, 0]), set()
     with open(f"{carpeta}/movimientos.csv", "w", newline="", encoding="utf-8") as f:

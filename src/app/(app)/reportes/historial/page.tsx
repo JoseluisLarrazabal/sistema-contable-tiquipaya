@@ -80,7 +80,7 @@ async function Historial({ searchParams }: Pick<PageProps<"/reportes/historial">
             </p>
           )}
           {errores.map((m) => <p key={m} className="err" role="alert"><Icono nombre="circle-alert" />{m}</p>)}
-          {ok && !hayFilas && <p className="hint" role="status">Nada coincide con los filtros.</p>}
+          {ok && !hayFilas && <p className="hint" role="status">{f.v === "movimientos" && (ok as Consulta).anulados > 0 ? "Lo que coincide está anulado. Marca «Incluir anulados» para verlo." : "Nada coincide con los filtros."}</p>}
           {hayFilas && (f.v === "resumen" ? <PorConcepto filas={ok as Resumen} />
             : f.v === "asientos" ? <ListaAsientos f={f} d={ok as Asientos} />
             : <ListaMovimientos f={f} d={ok as Consulta} />)}

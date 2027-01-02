@@ -1,6 +1,6 @@
 -- Historial anterior (solo consulta): filtros, totales con lo anulado fuera, roles, otra organización y que nadie escriba por la API.
 begin;
-select plan(36);
+select plan(38);
 
 create temp table quien (rol text primary key, id uuid);
 insert into quien values ('ADM', 'a0000000-0000-0000-0000-00000000000a'), ('CON', 'a0000000-0000-0000-0000-00000000000c'),
@@ -41,6 +41,7 @@ values ('aaaaaaaa-0000-0000-0000-000000000001', 1, 1, '2022-03-01', 'INGRESO', '
        ('aaaaaaaa-0000-0000-0000-000000000001', 2, 1, '2023-01-01', 'EGRESO', '46', 'Pago ficticio', 10, 10, '[]'),
        ('bbbbbbbb-0000-0000-0000-000000000001', 1, 1, '2022-01-01', 'INGRESO', '1', 'De la otra', 1, 1, '[]');
 
+update app.anterior_movimiento set serie = 'HR' where numero = '000123';
 create function pg_temp.c(p_texto text default null, p_anulados boolean default false, p_tipo text default null, p_concepto text default null,
                           p_desde date default null, p_hasta date default null, p_vehiculo uuid default null, p_persona uuid default null) returns jsonb language sql as $$
   select public.anterior_consultar(p_desde, p_hasta, p_tipo, p_concepto, p_texto, p_anulados, p_vehiculo, p_persona) $$;
@@ -66,6 +67,8 @@ select is((pg_temp.c('maria penaranda') ->> 'total')::int, 3, 'por nombre, sin t
 select is((pg_temp.c('GUTIÉRREZ') ->> 'total')::int, 2, 'por nombre, con tilde y mayúsculas');
 select is((pg_temp.c('1234 abc') ->> 'total')::int, 3, 'por placa, escrita de otra forma');
 select is((pg_temp.c('123') ->> 'total')::int, 4, 'un número: el recibo 123 (con y sin ceros, de dos bases) y las placas que lo contienen');
+select is((pg_temp.c('hr-123') ->> 'total')::int, 2, 'el recibo con su serie, como lo muestran las pantallas');
+select is((pg_temp.c('NR 123') ->> 'total')::int, 0, 'la serie tiene que ser la del recibo');
 select is((pg_temp.c('7') ->> 'total')::int, 1, 'un número corto es solo el recibo, no las placas');
 select is((pg_temp.c('100%') ->> 'total')::int, 0, 'el comodín se busca como letra');
 select is((pg_temp.c(p_vehiculo => 'dddddddd-0000-0000-0000-000000000001') ->> 'total')::int, 3, 'por vehículo');

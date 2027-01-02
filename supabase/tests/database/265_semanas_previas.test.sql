@@ -1,7 +1,7 @@
 -- Semanas de 2027 que el sistema anterior ya cobró (28 al 31-dic-2026): cuentan como pagadas, sin operación de caja ni recibo de aquí.
 -- El reloj se simula con app.hoy(uuid). Gestión 2027: la semana 1 empieza el lunes 28-dic-2026 y la 2 el 4-ene-2027.
 begin;
-select plan(67);
+select plan(72);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-01-06', true);
@@ -96,8 +96,12 @@ select pg_temp.con();
 select matches(pg_temp.err($$select pg_temp.cargar('dia', '{1}', '1', 2026)$$), 'en las hojas previas', 'hasta 2026 va por cantidad');
 select matches(pg_temp.err($$select pg_temp.cargar('dia', '{53}')$$), 'de 1 a 52', 'solo semanas 1 a 52');
 select matches(pg_temp.err($$select pg_temp.cargar('volq', '{1}')$$), 'paga por semana', 'la volqueta paga por año');
+select matches(pg_temp.err($$select pg_temp.cargar('dia', '{1}', '1', 2028)$$), 'solo llegó a cobrar semanas de la gestión 2027', 'después de 2027 no hay nada del sistema anterior');
+select matches(pg_temp.err($$select public.guardar_semanas_previas(pg_temp.v('dia'), 2027, '{1}', '2027-01-04', '1', 'Prueba')$$), 'hasta el 31/12/2026', 'ni cobrado después del 31-dic-2026');
 select lives_ok($$select pg_temp.cargar(x, '{1}') from unnest(array['dia', 'debe', 'vuelve']) x$$, 'CON carga la semana 1');
 select lives_ok($$select pg_temp.cargar('radio', '{1,2,3,4}', '900200')$$, 'y las frecuencias de un radiomóvil');
+select is(pg_temp.err(format('select public.guardar_hojas_previas(%L, 2026, 35, false, %L)', pg_temp.v('debe'), 'Corrección')), 'ok', '2026 se puede corregir con semanas previas de 2027');
+select lives_ok(format('select public.guardar_hojas_previas(%L, 2026, 30, false, %L)', pg_temp.v('debe'), 'Corrección'), 'y volver a como estaba');
 select lives_ok($$select pg_temp.cargar('dia', '{1,1}')$$, 'repetir la carga no falla');
 select is((select count(*)::int from app.semana_previa where vehiculo_id = pg_temp.v('dia')), 1, 'ni duplica');
 select matches(pg_temp.err($$select pg_temp.cargar('dia', '{1}', '777')$$), 'ya está cargada con el recibo 900123', 'otro recibo no se pisa en silencio');
@@ -209,6 +213,7 @@ select matches(pg_temp.anual('volq', 30), 'se carga solo hasta la gestión 2026'
 select matches(pg_temp.anual('volq', 52, ' '), 'se carga solo hasta la gestión 2026', 'y con motivo');
 select matches(pg_temp.anual('volq', 0, 'x', true), 'se carga solo hasta la gestión 2026', 'una exención de 2027 no');
 select matches(pg_temp.anual('volq', 0), 'se carga solo hasta la gestión 2026', 'ni un 0 sin nada cargado');
+select matches(pg_temp.anual('volq', 52, p_g => 2028), 'se carga solo hasta la gestión 2026', 'ni un año posterior a 2027');
 select pg_temp.adm();
 select matches(pg_temp.anual('volq', 52), '^42501: ', 'solo CON');
 select is(pg_temp.debidas('volq') #>> '{0,gestion}', '2027', 'antes de cargar se ofrece la anual 2027');

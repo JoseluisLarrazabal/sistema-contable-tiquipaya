@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import type { NextRequest } from "next/server";
 import writeExcelFile from "write-excel-file/node";
 import { entregarExcel, respuestaTexto } from "@/lib/descarga";
@@ -11,7 +12,8 @@ import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 
 // shortcut: el libro se arma en memoria; si hiciera falta bajar más de una vez, escribirlo por partes.
-const TOPE = 20_000;
+// Un asiento ocupa unas cinco filas.
+const TOPE = { movimientos: 20_000, asientos: 10_000 };
 const POR_CONSULTA = 5000;
 const bs = (n: number) => formatearBs(aCentavos(n));
 
@@ -46,7 +48,7 @@ export async function GET(request: NextRequest) {
     const asientos = f.v === "asientos";
     const datos: (Consulta["filas"][number] | Asientos["filas"][number])[] = [];
     let primera: Consulta | Asientos | undefined;
-    for (let pagina = 1; datos.length < TOPE; pagina++) {
+    for (let pagina = 1; datos.length < TOPE[asientos ? "asientos" : "movimientos"]; pagina++) {
       const paginado = { p_pagina: pagina, p_limite: POR_CONSULTA };
       const r = await pedir(asientos ? "anterior_asientos" : "anterior_consultar", asientos
         ? { p_desde: f.desde ?? null, p_hasta: f.hasta ?? null, p_texto: f.q ?? null, ...paginado }
@@ -80,7 +82,8 @@ export async function GET(request: NextRequest) {
   const hoja = [[texto(`Historial anterior (2022-2026): ${VISTAS[f.v]}`, true)], [texto(ctx.orgNombre)], [texto(textoFiltros(f))],
     ...resumen.map((t) => [texto(t)]), [texto("Del sistema anterior, solo de consulta: no entra en los libros.")], [],
     columnas.map(([h]) => texto(h, true)), ...filas];
-  const buffer = await writeExcelFile(hoja, { sheet: "Historial", columns: columnas.map(([, width]) => ({ width })), orientation: "landscape" as const,
-    stickyRowsCount: hoja.length - filas.length }).toBuffer();
-  return entregarExcel(await crearCliente(), buffer, `historial_anterior_${f.v}_${hoyIso()}.xlsx`);
+  // En flujo: Vercel corta en 4,5 MB una respuesta entera.
+  const archivo = await writeExcelFile(hoja, { sheet: "Historial", columns: columnas.map(([, width]) => ({ width })), orientation: "landscape" as const,
+    stickyRowsCount: hoja.length - filas.length }).toStream();
+  return entregarExcel(await crearCliente(), Readable.toWeb(archivo as Readable) as ReadableStream, `historial_anterior_${f.v}_${hoyIso()}.xlsx`, textoFiltros(f));
 }

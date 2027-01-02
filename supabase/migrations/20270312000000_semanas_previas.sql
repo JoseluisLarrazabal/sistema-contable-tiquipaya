@@ -153,11 +153,15 @@ select pg_temp.parchar_previas('public.kardex_vehiculo(uuid,integer)',
   '''compra'', case when f.vivo is not null then app.kardex_detalle(v_org, f.vivo, v_tz)
                           when f.previa_recibo is not null then jsonb_build_object(''previa'', true, ''recibo'', f.previa_recibo, ''fecha'', f.previa_fecha) end,');
 
--- La volqueta paga el año de una vez: si el sistema anterior ya le cobró una gestión posterior, se anota con 52 (y vuelve a 0 si fue un error).
+-- Corregir 2026 con semanas previas de 2027: no impiden, porque quien debe 2026 sigue sin comprar otra de 2027.
+select pg_temp.parchar_previas('public.guardar_hojas_previas(uuid,integer,integer,boolean,text)',
+  'h.vehiculo_id = p_vehiculo and h.gestion > p_gestion;', 'h.vehiculo_id = p_vehiculo and h.gestion > p_gestion and h.operacion_id is not null;');
+
+-- La volqueta paga el año de una vez: si el sistema anterior ya le cobró la gestión siguiente, se anota con 52 (y vuelve a 0 si fue un error).
 select pg_temp.parchar_previas('public.guardar_hojas_previas(uuid,integer,integer,boolean,text)',
   'if p_gestion > app.ultima_gestion_previa() then',
-  'if p_gestion > app.ultima_gestion_previa() and not coalesce(
-       (select app.cobra_modalidad(v.modalidad) = ''frecuencia_anual'' from app.vehiculo v where v.org_id = v_org and v.id = p_vehiculo for update)
+  'if p_gestion > app.ultima_gestion_previa() and not coalesce(p_gestion = app.ultima_gestion_previa() + 1
+       and (select app.cobra_modalidad(v.modalidad) = ''frecuencia_anual'' from app.vehiculo v where v.org_id = v_org and v.id = p_vehiculo for update)
        and not coalesce(p_exento, false) and btrim(coalesce(p_motivo, '''')) <> ''''
        and (p_hojas = 52 or p_hojas = 0 and exists (select 1 from app.hoja_previa hp where hp.org_id = v_org and hp.vehiculo_id = p_vehiculo and hp.gestion = p_gestion)),
        false) then');
@@ -181,12 +185,15 @@ begin
   if p_gestion <= app.ultima_gestion_previa() then
     raise exception 'hasta la gestión %, lo del sistema anterior se carga por cantidad, en las hojas previas', app.ultima_gestion_previa() using errcode = 'P0001';
   end if;
+  if p_gestion > app.ultima_gestion_previa() + 1 then
+    raise exception 'el sistema anterior solo llegó a cobrar semanas de la gestión %', app.ultima_gestion_previa() + 1 using errcode = 'P0001';
+  end if;
   if coalesce(cardinality(p_semanas), 0) = 0 or array_ndims(p_semanas) <> 1
      or exists (select 1 from unnest(p_semanas) s where s is null or s not between 1 and 52) then
     raise exception 'indica las semanas cobradas, de 1 a 52' using errcode = 'P0001';
   end if;
-  if p_fecha is null or not isfinite(p_fecha) or p_fecha > app.hoy(v_org) then
-    raise exception 'indica la fecha en que se cobraron (no puede ser futura)' using errcode = 'P0001';
+  if p_fecha is null or not isfinite(p_fecha) or p_fecha > make_date(app.ultima_gestion_previa(), 12, 31) then
+    raise exception 'indica la fecha en que las cobró el sistema anterior (hasta el 31/12/%)', app.ultima_gestion_previa() using errcode = 'P0001';
   end if;
   if v_recibo = '' or length(v_recibo) > 40 then
     raise exception 'indica el número del recibo anterior (hasta 40 letras)' using errcode = 'P0001';
