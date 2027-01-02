@@ -1,0 +1,38 @@
+# Plan: continuidad desde el sistema anterior
+
+**Aprobado por el CTO el 2-ene-2027.** Reemplaza el arranque en «0 km» y lo del 28-dic («nada más de 2026»). Repositorio público: aquí no van nombres, placas, carnets ni importes reales; los totales de control se guardan fuera, junto a la base vieja.
+
+## Objetivo
+Cargar la base del sistema anterior hasta el 31-dic-2026 (el último cobro es de esa mañana; por la tarde no cobraron), tal como está y con sus deudores. Lo vivo sigue operando aquí; lo demás queda como historial de consulta.
+
+## Decisiones
+1. **Nada se verifica con la contadora:** su base es la fuente.
+2. **Hojas de 2026 por vehículo** en `app.hoja_previa`, en lugar de las exenciones de 2026. Cuentan las ventas de la gestión 2026, las «hojas de rutas pasadas» (estado `F`) cobradas en 2026 y el concepto 10010. Tope de 52.
+   - Las `F` de 2026 dicen gestión 2025 porque ese año el parámetro no se actualizó; en 2024 y 2025 llevaban el año en curso.
+3. **La regla no cambia:** quien no llegó a 48 nivela antes de su primera hoja de 2027. De 2025 hacia atrás no se exige.
+4. **Semanas de 2027 ya cobradas allá:** tabla nueva `app.semana_previa`. Cuentan como pagadas, sin operación de caja ni número de recibo de aquí.
+5. **Planes de pago vivos, ahorro y préstamo del sindicato:** saldos de apertura (`registrar_apertura`), con sus cuotas. Material: existencia inicial.
+6. **Caja y bancos:** la base no guarda el saldo. Entran con lo contado y los extractos al 31-dic, cuando estén.
+7. **Historial 2022-2026:** tablas aparte, solo lectura, fuera de los libros, cajas, numeración y estados financieros.
+8. **Numeración:** empieza en 1, como cada año en el sistema anterior.
+
+## Pasos
+1. Semanas previas de 2027 (base y pantallas que las muestran).
+2. Historial: tablas, consulta y Excel.
+3. Programa de carga: lee los tres `.sql`, revisa sin escribir y luego aplica. Se puede repetir.
+4. Ensayo en una copia local. Los totales por año y concepto deben ser iguales a los de la base vieja; se mide cuánto ocupa.
+5. Respaldo de producción y limpieza de los movimientos de prueba (**pide confirmación del CTO**).
+6. Publicar, cargar lo vivo, comprobar y cargar el historial.
+
+## Trampas
+- Muchas funciones unen `app.semana_pagada` con `app.operacion`: una semana previa no tiene operación.
+- Cargar primero 2026 y después 2027: `guardar_hojas_previas` rechaza una gestión si la siguiente ya tiene pagos.
+- La devolución de ahorro no se anotaba en la caja vieja.
+- Un código de socio puede cambiar de persona entre bases: se cruza por placa y nombre de cada época.
+- Las bases y todo archivo derivado viven fuera de git y se borran al terminar.
+
+## Verificación
+pgTAP y concurrencia en verde, `tsc`, pruebas y build; totales del ensayo iguales a los de origen; en pantalla, un deudor no compra 2027 hasta nivelar, una semana de 2027 ya pagada no se ofrece y una deuda viva se cobra por cuotas.
+
+## Cómo se revierte
+Lo vivo entra por cargas que se anulan con motivo; el historial se vacía sin tocar nada más. Antes de cargar se hace un respaldo.
