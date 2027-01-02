@@ -90,6 +90,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         {bloqueado.some((b) => !b.levantado_el) && <span className="etq etq-falta">Bloqueado</span>}
       </header>
       <p><Link href={rutaVehiculo(v.id)}>Ver el kardex: semanas compradas y recibos</Link></p>
+      <p><Link href={`/reportes/historial?vehiculo=${v.id}`}>Ver el historial anterior (2022-2026)</Link></p>
       <AvisoPagina />
       {sp.aviso === "baja" && baja && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
       {sp.aviso === "deshecha" && !baja && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja deshecha: el vehículo sigue como estaba.</span></p>}

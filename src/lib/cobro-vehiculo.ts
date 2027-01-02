@@ -149,7 +149,7 @@ export function adelantoDe(d: DatosCobro, hoy = hoyIso()): string | null {
   const pagadas = d.semanas.filter((s) => s.recibo && s.lunes > hoy);
   if (!pagadas.length) return null;
   const u = pagadas.reduce((a, b) => (b.lunes > a.lunes ? b : a));
-  return `ya pagó ${cuantas(pagadas.length, "semanas")} por adelantado, hasta la semana ${u.semana} de ${u.gestion} (la última, con el recibo ${u.recibo})`;
+  return `ya pagó ${cuantas(pagadas.length, "semanas")} por adelantado, hasta la semana ${u.semana} de ${u.gestion} (la última, con el recibo ${u.recibo}${u.previa ? " del sistema anterior" : ""})`;
 }
 
 // desde: la primera gestión cuyas semanas no se pueden vender; null si no bloquea nada.

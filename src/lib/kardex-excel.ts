@@ -5,7 +5,7 @@ import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 import { formatearFecha, formatearPlaca } from "./buscar.ts";
 import { dinero } from "./reportes.ts";
 import { ETIQUETA_MODALIDAD } from "./socios-entrada.ts";
-import { estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, textoCondonacion, conMovil, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, unidadDe, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "./kardex.ts";
+import { textoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, textoCondonacion, conMovil, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, unidadDe, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "./kardex.ts";
 
 const ent = (n: number | null | undefined, negrita = false) => num(n, "0", negrita);
 const encabezado = (h: string[]): Row => h.map((x) => ({ ...texto(x, true), wrap: true }));
@@ -13,7 +13,9 @@ const titulo = (t: string, ...lineas: string[]): Row[] => [[texto(t, true)], ...
 const placa = (p: string | null) => texto(p ? formatearPlaca(p) : "Sin placa");
 const modalidad = (m: string) => ETIQUETA_MODALIDAD[m] ?? m;
 
-const cobrado = (x: Compra | null) => x
+const cobrado = (x: Compra | null) => x?.previa
+  ? [texto(x.recibo), fecha(x.fecha), texto(""), texto(""), texto(""), texto("")]
+  : x
   ? [texto(x.recibo), fecha(x.fecha), texto(x.hora), texto(x.usuario), num(x.precio), num(x.importe)]
   : [texto(""), texto(""), texto(""), texto(""), texto(""), texto("")];
 const COBRADO = ["Recibo", "Cobrado el", "Hora", "Usuario", "Precio Bs", "Importe Bs"];
@@ -30,7 +32,7 @@ export function hojaKardex(k: Kardex, org: string): HojaExcel {
     ...(k.nivelacion.niveladas_tarde ? [[texto(`${fraseTarde(k.nivelacion.niveladas_tarde, u)}.`)]] : []), []);
   filas.push(encabezado(["Semana", "Lunes", "Estado", ...COBRADO, "Observación"]));
   for (const s of k.semanas) {
-    filas.push([ent(s.semana), fecha(s.lunes), texto(estadoSemana(s.estado, k.cobra)), ...cobrado(s.compra), texto(s.condonacion ? `Condonada el ${textoCondonacion(s.condonacion)}` : "")]);
+    filas.push([ent(s.semana), fecha(s.lunes), texto(textoSemana(s, k.cobra)), ...cobrado(s.compra), texto(s.condonacion ? `Condonada el ${textoCondonacion(s.condonacion)}` : "")]);
     for (const x of s.anuladas) filas.push([ent(s.semana), fecha(s.lunes), texto("Anulada"), ...cobrado(x), texto(textoAnulacion(x))]);
   }
   if (k.nivelaciones.length) {
